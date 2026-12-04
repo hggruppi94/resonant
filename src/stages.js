@@ -1,0 +1,57 @@
+// The six hand-built stages. Each one is pure data, so the game, the tests and (later)
+// any tool that drafts new stages all read the same shape.
+export const SCALES = {
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  lydian: [0, 2, 4, 6, 7, 9, 11],
+  penta: [0, 2, 4, 7, 9],
+  minpenta: [0, 3, 5, 7, 10],
+};
+export const SCALE_NAMES = {
+  major: 'Major', minor: 'Minor', dorian: 'Dorian', lydian: 'Lydian',
+  penta: 'Major pentatonic', minpenta: 'Minor pentatonic',
+};
+export const SHAPES = ['orb', 'cube', 'star', 'jelly', 'ring', 'petal'];
+export const PATTERNS = ['rain', 'stream', 'spiral', 'bloom'];
+
+// palette: [background, primary, accent, light]. bpm sets both the song and how fast
+// targets fly in, so the stages climb in tempo from Tidal to Ember.
+export const STAGES = [
+  { id: 'tidal', name: 'Tidal', line: 'A reef that glows at midnight, breathing in slow minor tones.', boss: 'The Lantern Mother',
+    palette: ['#03201f', '#19c3b1', '#ff7a59', '#f4f1e6'], scale: 'minpenta', bpm: 96, root: 50, shapes: ['jelly', 'orb'], waves: ['rain', 'stream', 'bloom', 'spiral'] },
+  { id: 'verdant', name: 'Verdant', line: 'A forest growing in fast-forward, every petal a bright chord.', boss: 'The First Seed',
+    palette: ['#0a1a0c', '#5fd36a', '#ff8fb1', '#f5fbe9'], scale: 'penta', bpm: 104, root: 55, shapes: ['petal', 'orb'], waves: ['bloom', 'rain', 'spiral', 'stream'] },
+  { id: 'frost', name: 'Frost', line: 'An ice cathedral ringing like struck glass.', boss: 'The Glass Bell',
+    palette: ['#0a1620', '#9fe3ff', '#c7b8ff', '#ffffff'], scale: 'lydian', bpm: 110, root: 57, shapes: ['cube', 'star'], waves: ['stream', 'spiral', 'rain', 'bloom'] },
+  { id: 'orbit', name: 'Orbit', line: 'Rings of light circling a sleeping planet.', boss: 'The Halo Engine',
+    palette: ['#060a1f', '#5b8cff', '#ffd36e', '#f2f4ff'], scale: 'lydian', bpm: 116, root: 53, shapes: ['ring', 'star'], waves: ['spiral', 'bloom', 'stream', 'rain'] },
+  { id: 'neon', name: 'Neon', line: 'Rain over a city that hums in the dark.', boss: 'The Static Saint',
+    palette: ['#120818', '#ff3d9a', '#2ee6d6', '#fbefff'], scale: 'minor', bpm: 124, root: 48, shapes: ['cube', 'ring'], waves: ['rain', 'spiral', 'stream', 'bloom'] },
+  { id: 'ember', name: 'Ember', line: 'A volcano singing its loudest song.', boss: 'The Magma Choir',
+    palette: ['#1c0904', '#ff5a1f', '#ffc23d', '#fff1dc'], scale: 'dorian', bpm: 132, root: 52, shapes: ['star', 'petal'], waves: ['stream', 'bloom', 'spiral', 'rain'] },
+];
+
+// Returns a list of problems with a stage, empty when it is playable. The tests run every
+// stage through this, and anything that generates stages later must pass it too.
+export function validateStage(s) {
+  const bad = [];
+  const hex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+  if (!s || typeof s !== 'object') return ['not an object'];
+  if (!s.id || !/^[a-z0-9-]+$/.test(s.id)) bad.push('id');
+  if (!s.name || s.name.length > 40) bad.push('name');
+  if (!Array.isArray(s.palette) || s.palette.length !== 4 || !s.palette.every(hex)) bad.push('palette');
+  else if (luminance(s.palette[0]) > 0.22) bad.push('background too light for the glow to read');
+  if (!SCALES[s.scale]) bad.push('scale');
+  if (!(s.bpm >= 80 && s.bpm <= 150)) bad.push('bpm');
+  if (!(s.root >= 45 && s.root <= 60)) bad.push('root');
+  if (!Array.isArray(s.shapes) || !s.shapes.length || !s.shapes.every(x => SHAPES.includes(x))) bad.push('shapes');
+  if (!Array.isArray(s.waves) || s.waves.length !== 4 || !s.waves.every(x => PATTERNS.includes(x))) bad.push('waves');
+  if (!s.boss) bad.push('boss');
+  return bad;
+}
+
+export function luminance(h) {
+  const n = parseInt(h.slice(1), 16);
+  return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255;
+}

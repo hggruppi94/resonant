@@ -1,0 +1,244 @@
+// Everything you see. The camera sits still on the rail and the world flies at it:
+// targets spawn far down the tunnel and perspective spreads them out as they come.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+export const CAM_Z = 8, SPAWN_Z = -110, PASS_Z = 4, SX = 9, SY = 5.5, BOSS_Z = -38;
+export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, core: 3.4 };
+const SEED = new THREE.Color('#ffd54a'), SHARD = new THREE.Color('#ff2d55');
+const RINGS = 22, STREAKS = 260, PARTS = 1600, SHOTS = 64, TRAIL = 8, RETICLES = 24;
+
+function starShape(r, ir) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, rr = i % 2 ? ir : r; i ? s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  return s;
+}
+
+// Geometries are built once and shared by every target of that shape.
+const GEO = {
+  orb: new THREE.IcosahedronGeometry(1, 3),
+  cube: new THREE.BoxGeometry(1.4, 1.4, 1.4),
+  cubeEdge: new THREE.EdgesGeometry(new THREE.BoxGeometry(0.9, 0.9, 0.9)),
+  star: new THREE.ExtrudeGeometry(starShape(1.15, 0.5), { depth: 0.35, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2 }).center(),
+  bell: new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+  tentacle: new THREE.CylinderGeometry(0.05, 0.02, 1.4, 6).translate(0, -0.7, 0),
+  ring: new THREE.TorusGeometry(0.8, 0.26, 12, 36),
+  petal: new THREE.SphereGeometry(1, 16, 12).scale(0.34, 0.8, 0.3).translate(0, 0.75, 0),
+  dot: new THREE.SphereGeometry(0.28, 12, 8),
+  seed: new THREE.OctahedronGeometry(0.85),
+  shard: new THREE.ConeGeometry(0.55, 1.9, 4).rotateX(Math.PI / 2),
+  coreBody: new THREE.IcosahedronGeometry(1.4, 2),
+  shield: new THREE.IcosahedronGeometry(3.9, 1),
+  moon: new THREE.SphereGeometry(0.26, 10, 8),
+};
+
+export class World {
+  constructor(canvas) {
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400); this.camera.position.set(0, 0, CAM_Z);
+    this.scene.fog = new THREE.FogExp2(0x000000, 0.011);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 0.7); this.scene.add(this.hemi);
+    this.key = new THREE.PointLight(0xffffff, 250, 0, 2); this.key.position.set(0, 3, CAM_Z); this.scene.add(this.key);
+
+    // Antialiasing lives in the composer's render target, not the canvas, because canvas
+    // MSAA does nothing once post-processing is on.
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(r, target);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.9, 0.55, 0.12); this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+
+    this.ringMats = []; this.rings = [];
+    const ringGeo = new THREE.TorusGeometry(15, 0.07, 4, 6);
+    for (let i = 0; i < RINGS; i++) {
+      const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false });
+      const mesh = new THREE.Mesh(ringGeo, m); mesh.scale.set(1.45, 1, 1); mesh.userData.z = -150 + i * (150 / RINGS);
+      this.ringMats.push(m); this.rings.push(mesh); this.scene.add(mesh);
+    }
+
+    this.streakPos = new Float32Array(STREAKS * 6); this.streaks = [];
+    for (let i = 0; i < STREAKS; i++) this.streaks.push(this.newStreak(true));
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(this.streakPos, 3));
+    this.streakMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
+    this.streakMesh = new THREE.LineSegments(sg, this.streakMat); this.streakMesh.frustumCulled = false; this.scene.add(this.streakMesh);
+
+    this.pPos = new Float32Array(PARTS * 3); this.pCol = new Float32Array(PARTS * 3);
+    this.parts = Array.from({ length: PARTS }, () => ({ l: 0, v: new THREE.Vector3(), c: new THREE.Color() })); this.pNext = 0;
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(this.pPos, 3)); pg.setAttribute('color', new THREE.BufferAttribute(this.pCol, 3));
+    this.points = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.32, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    this.points.frustumCulled = false; this.scene.add(this.points);
+
+    this.trailPos = new Float32Array(SHOTS * TRAIL * 2 * 3);
+    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(this.trailPos, 3));
+    this.trailMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.trails = new THREE.LineSegments(tg, this.trailMat); this.trails.frustumCulled = false; this.scene.add(this.trails);
+    this.heads = Array.from({ length: SHOTS }, () => { const m = new THREE.Mesh(GEO.dot, new THREE.MeshBasicMaterial()); m.visible = false; this.scene.add(m); return m; });
+
+    const retGeo = new THREE.RingGeometry(1, 1.14, 4);
+    this.reticles = Array.from({ length: RETICLES }, () => { const m = new THREE.Mesh(retGeo, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, fog: false })); m.visible = false; m.renderOrder = 5; this.scene.add(m); return m; });
+
+    this.emitter = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 3), new THREE.MeshBasicMaterial());
+    this.emitter.position.set(0, -2.9, 3.2); this.emitter.rotation.x = -Math.PI / 2; this.scene.add(this.emitter);
+    this.origin = this.emitter.position.clone();
+
+    this.v = new THREE.Vector3(); this.look = new THREE.Vector2(); this.W = 1; this.H = 1;
+  }
+
+  newStreak(any) { return { x: (Math.random() - 0.5) * 60, y: (Math.random() - 0.5) * 36, z: any ? -150 + Math.random() * 150 : -150 }; }
+
+  resize(w, h) {
+    this.W = Math.max(1, w); this.H = Math.max(1, h);
+    this.renderer.setSize(this.W, this.H, false); this.composer.setSize(this.W, this.H);
+    // On tall screens widen the vertical view so the sides of the tunnel stay in shot.
+    const aspect = this.W / this.H; this.camera.aspect = aspect;
+    this.camera.fov = aspect < 1 ? 2 * Math.atan(Math.tan(30 * Math.PI / 180) / Math.max(0.55, aspect) * 0.8) * 180 / Math.PI : 60;
+    this.camera.updateProjectionMatrix();
+  }
+
+  setStage(stage) {
+    const p = this.pal = stage.palette.map(c => new THREE.Color(c));
+    this.scene.background = p[0].clone(); this.scene.fog.color.copy(p[0]);
+    this.hemi.color.copy(p[3]); this.hemi.groundColor.copy(p[0]); this.key.color.copy(p[3]);
+    this.ringMats.forEach(m => m.color.copy(p[1])); this.streakMat.color.copy(p[3]);
+    this.trailMat.color.copy(p[2]); this.heads.forEach(h => h.material.color.copy(p[2]));
+    this.reticles.forEach(r => r.material.color.copy(p[3])); this.emitter.material.color.copy(p[3]);
+  }
+
+  colorOf(t) { return t.type === 'seed' ? SEED : t.type === 'shard' ? SHARD : this.pal[t.ci]; }
+
+  // Builds the mesh for one target. Each target gets its own material so a hit can flash it.
+  addTarget(t) {
+    const col = this.colorOf(t), light = this.pal[3];
+    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.1 });
+    const lit = new THREE.MeshStandardMaterial({ color: light, emissive: light, emissiveIntensity: 1.2 });
+    const g = new THREE.Group(); const add = (geo, m = mat) => { const x = new THREE.Mesh(geo, m); g.add(x); return x; };
+    const kind = t.type === 'seed' || t.type === 'shard' || t.type === 'core' ? t.type : t.shape;
+    if (kind === 'orb') add(GEO.orb);
+    else if (kind === 'cube') { add(GEO.cube); g.add(new THREE.LineSegments(GEO.cubeEdge, new THREE.LineBasicMaterial({ color: light }))); }
+    else if (kind === 'star') add(GEO.star);
+    else if (kind === 'jelly') { add(GEO.bell); t.tent = [-0.55, -0.18, 0.18, 0.55].map(x => { const m = add(GEO.tentacle); m.position.x = x; return m; }); }
+    else if (kind === 'ring') { add(GEO.ring); add(GEO.dot, lit); }
+    else if (kind === 'petal') { for (let i = 0; i < 5; i++) add(GEO.petal).rotation.z = i / 5 * Math.PI * 2; add(GEO.dot, lit); }
+    else if (kind === 'seed') add(GEO.seed);
+    else if (kind === 'shard') add(GEO.shard);
+    else if (kind === 'core') {
+      add(GEO.coreBody, lit);
+      for (let i = 0; i < 8; i++) { const m = add(GEO.petal, i % 2 ? mat : new THREE.MeshStandardMaterial({ color: this.pal[2], emissive: this.pal[2], emissiveIntensity: 0.9 })); m.scale.setScalar(2.3); m.rotation.z = i / 8 * Math.PI * 2; }
+      t.shieldMesh = add(GEO.shield, new THREE.MeshBasicMaterial({ color: light, wireframe: true, transparent: true, opacity: 0.45 }));
+    }
+    if (t.type === 'big') {
+      g.scale.setScalar(1.7);
+      t.moons = Array.from({ length: t.hp }, () => add(GEO.moon, lit));
+    }
+    if (t.type === 'petal') g.scale.setScalar(1.15);
+    t.mesh = g; t.mat = mat; t.age = 0; g.scale.multiplyScalar(0.001); t.scale = t.type === 'big' ? 1.7 : t.type === 'petal' ? 1.15 : 1;
+    this.scene.add(g);
+  }
+  removeTarget(t) {
+    if (!t.mesh) return;
+    this.scene.remove(t.mesh);
+    t.mesh.traverse(o => o.material?.dispose()); t.mesh = null;
+  }
+
+  pos(t) { return this.v.set(t.x * SX, t.y * SY, t.z); }
+
+  // Screen position and on-screen radius in CSS pixels, for lock-on.
+  screen(t) {
+    const p = this.pos(t).clone(), d = p.distanceTo(this.camera.position);
+    p.project(this.camera);
+    const r = RADIUS[t.type] / (d * Math.tan(this.camera.fov * Math.PI / 360)) * this.H / 2;
+    return { x: (p.x + 1) / 2 * this.W, y: (1 - p.y) / 2 * this.H, r, front: p.z < 1 };
+  }
+
+  burst(t, n, color) {
+    const at = this.pos(t), c = color || this.colorOf(t);
+    for (let i = 0; i < n; i++) {
+      const p = this.parts[this.pNext]; this.pNext = (this.pNext + 1) % PARTS;
+      p.l = 0.6 + Math.random() * 0.6; p.c.copy(c);
+      p.v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(4 + Math.random() * 12);
+      p.x = at.x; p.y = at.y; p.z = at.z;
+    }
+  }
+
+  // view: { phase, targets, shots, locks, now, pointer:{x,y,in}, flash }
+  frame(dt, view) {
+    const pulse = (1 - view.phase) ** 3, speed = view.speed;
+    for (let i = 0; i < RINGS; i++) {
+      const m = this.rings[i]; let z = m.userData.z + dt * speed * 22; if (z > CAM_Z) z -= 150 + CAM_Z;
+      m.userData.z = z; m.position.z = z; m.rotation.z = view.t * 0.08 + z * 0.012;
+      const near = 1 - Math.min(1, (CAM_Z - z) / 150);
+      this.ringMats[i].opacity = near * (0.25 + 0.75 * pulse);
+    }
+    for (let i = 0; i < STREAKS; i++) {
+      let s = this.streaks[i]; s.z += dt * speed * 60; if (s.z > CAM_Z) s = this.streaks[i] = this.newStreak(false);
+      const o = i * 6; this.streakPos.set([s.x, s.y, s.z, s.x, s.y, s.z - 1.5 - speed * 2], o);
+    }
+    this.streakMat.opacity = 0.3 + 0.3 * pulse;
+    this.streakMesh.geometry.attributes.position.needsUpdate = true;
+
+    for (const t of view.targets) {
+      if (!t.mesh) continue;
+      t.age += dt;
+      const g = t.mesh, grow = Math.min(1, t.age / 0.35);
+      g.position.copy(this.pos(t)); g.rotation.set(t.rot * 0.6, t.rot, t.type === 'shard' ? 0 : t.rot * 0.3);
+      g.scale.setScalar(t.scale * grow * (1 + pulse * 0.07));
+      t.mat.emissiveIntensity = 0.8 + pulse * 0.5 + (t.hitFlash || 0) * 2; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
+      if (t.tent) t.tent.forEach((m, i) => { m.rotation.z = Math.sin(view.t * 5 + i) * 0.35; });
+      if (t.moons) t.moons.forEach((m, i) => { m.visible = i < t.hp; const a = view.t * 2 + i * 2.1; m.position.set(Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0); });
+      if (t.shieldMesh) { t.shieldMesh.visible = !!t.shield; t.shieldMesh.rotation.y = view.t * 0.6; }
+    }
+
+    let used = 0;
+    for (const t of view.targets) {
+      if (!t.pend || !t.mesh || used >= RETICLES) continue;
+      const r = this.reticles[used++], s = RADIUS[t.type] * 1.45 * (t.type === 'big' ? 1.2 : 1);
+      r.visible = true; r.position.copy(this.pos(t)); r.position.z += 0.5; r.scale.setScalar(s); r.rotation.z = view.t * 3;
+      r.material.opacity = 0.9;
+    }
+    for (let i = used; i < RETICLES; i++) this.reticles[i].visible = false;
+
+    this.trailPos.fill(0);
+    view.shots.forEach((s, k) => {
+      if (k >= SHOTS) return;
+      if (s.target.mesh) s.end = this.pos(s.target).clone();
+      const end = s.end || this.origin, p = Math.min(1, Math.max(0, (view.now - s.t0) / Math.max(0.01, s.t - s.t0)));
+      const mid = this.v.copy(this.origin).lerp(end, 0.5); mid.x += s.side * 6; mid.y += 2.5; const cx = mid.x, cy = mid.y, cz = mid.z;
+      const at = u => { const a = (1 - u) ** 2, b = 2 * u * (1 - u), c = u * u; return [a * this.origin.x + b * cx + c * end.x, a * this.origin.y + b * cy + c * end.y, a * this.origin.z + b * cz + c * end.z]; };
+      for (let j = 0; j < TRAIL; j++) {
+        const u0 = Math.max(0, p - 0.3 + 0.3 * j / TRAIL), u1 = Math.max(0, p - 0.3 + 0.3 * (j + 1) / TRAIL);
+        this.trailPos.set([...at(u0), ...at(u1)], (k * TRAIL + j) * 6);
+      }
+      const h = this.heads[k]; h.visible = true; h.position.set(...at(p));
+    });
+    for (let k = view.shots.length; k < SHOTS; k++) this.heads[k].visible = false;
+    this.trails.geometry.attributes.position.needsUpdate = true;
+
+    for (let i = 0; i < PARTS; i++) {
+      const p = this.parts[i], o = i * 3;
+      if (p.l <= 0) { this.pCol[o] = this.pCol[o + 1] = this.pCol[o + 2] = 0; continue; }
+      p.l -= dt * 1.3; p.v.multiplyScalar(0.97); p.x += p.v.x * dt; p.y += p.v.y * dt; p.z += p.v.z * dt;
+      this.pPos[o] = p.x; this.pPos[o + 1] = p.y; this.pPos[o + 2] = p.z;
+      const k = Math.max(0, p.l); this.pCol[o] = p.c.r * k; this.pCol[o + 1] = p.c.g * k; this.pCol[o + 2] = p.c.b * k;
+    }
+    this.points.geometry.attributes.color.needsUpdate = true; this.points.geometry.attributes.position.needsUpdate = true;
+
+    // The camera leans a little towards the pointer and bobs on the beat, which sells the
+    // feeling of riding the rail without ever moving the aim out from under the player.
+    const px = view.pointer.in ? (view.pointer.x / this.W - 0.5) : 0, py = view.pointer.in ? (view.pointer.y / this.H - 0.5) : 0;
+    this.look.x += (px - this.look.x) * Math.min(1, dt * 3); this.look.y += (py - this.look.y) * Math.min(1, dt * 3);
+    this.camera.position.set(this.look.x * 0.8, -this.look.y * 0.5 + pulse * 0.06, CAM_Z);
+    this.camera.lookAt(this.look.x * 2, -this.look.y * 1.2, -40);
+    this.emitter.rotation.z = view.t * 2; this.emitter.scale.setScalar(1 + pulse * 0.4);
+
+    this.bloom.strength = 0.75 + pulse * 0.45 + view.flash * 0.6;
+    this.renderer.toneMappingExposure = 0.95 + view.flash * 0.5;
+    this.composer.render(dt);
+  }
+}

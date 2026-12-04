@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resonant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+} }
+</script>
+<style>
+/* VOICE: playful, luminous, musical: a concert you shoot your way through
+   IDEA: a rail ride down a tunnel of light where every hit is a note
+   PICTURE: the live 3D stage, glowing on the beat
+   COLOUR and TYPE: each world's own four colours; Unbounded for names, Figtree for text
+   LAYOUT: modest title, large stage, stage picker beneath, how-to strip */
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ea,#0b0c0b);--ink:light-dark(#161714,#ecebe4);--mut:light-dark(#5d5f57,#9c9d94);--line:light-dark(#d6d3c6,#2a2b27);--w0:#03201f;--w1:#19c3b1;--w2:#ff7a59;--w3:#f4f1e6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+header{display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;padding-block:22px 14px}
+h1{font:700 32px/1.05 Unbounded,sans-serif;margin:0}
+header p{margin:0;color:var(--mut);max-width:62ch}
+#stage{position:relative;width:100%;aspect-ratio:16/10;max-height:78vh;border-radius:18px;overflow:hidden;background:var(--w0);box-shadow:0 24px 60px -28px rgba(0,0,0,.6);user-select:none;-webkit-user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:none;display:block}
+.hud{position:absolute;pointer-events:none;color:var(--w3);font-weight:600;font-size:14px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+#hl{top:14px;left:16px}#hl b{display:block;font:600 16px/1.2 Unbounded,sans-serif}
+#hr{top:14px;right:16px;text-align:right}#hr b{display:block;font:700 22px/1.1 Unbounded,sans-serif;font-variant-numeric:tabular-nums}
+#hb{left:16px;bottom:14px;width:min(180px,38%)}
+.bar{height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:4px}
+#hf,#bf{height:100%;width:100%;background:var(--w2);transition:width .25s}
+#bb{top:62px;left:50%;transform:translateX(-50%);width:min(320px,60%);text-align:center}#bf{background:var(--w3)}
+#hy{right:16px;bottom:14px;text-align:right}
+.pips{display:inline-flex;gap:5px;margin-left:6px;vertical-align:middle}.pips i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.2)}.pips i.on{background:var(--w1);box-shadow:0 0 8px var(--w1)}
+#lk{left:50%;bottom:16px;transform:translateX(-50%)}#lk i{width:12px;height:12px;border-radius:3px;transform:rotate(45deg)}#lk i.on{background:var(--w2);box-shadow:0 0 10px var(--w2)}
+#toast{top:16px;left:50%;transform:translate(-50%,-8px);opacity:0;transition:.3s;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:999px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#ret{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border:2px solid var(--w3);border-radius:50%;pointer-events:none;opacity:0;transition:width .12s,height .12s,left .12s,top .12s}
+#ret.on{opacity:1}#ret.down{width:60px;height:60px;left:-30px;top:-30px;border-color:var(--w2)}
+.pop{position:absolute;transform:translate(-50%,-160%);pointer-events:none;font:700 20px Unbounded,sans-serif;color:var(--w2);text-shadow:0 0 12px var(--w2);animation:up 1s ease-out forwards}
+@keyframes up{to{transform:translate(-50%,-320%);opacity:0}}
+#ov{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--w0) 58%,transparent);backdrop-filter:blur(3px);padding:16px;overflow:auto}
+#ov[hidden]{display:none}
+.card{max-width:480px;text-align:center;color:var(--w3)}
+.card .k{margin:0 0 6px;font-weight:700;font-size:13px;color:var(--w1)}
+.card h2{font:700 clamp(26px,4vw,40px)/1.05 Unbounded,sans-serif;margin:0 0 10px;text-wrap:balance}
+.card p{margin:0 0 14px}.card .small{font-size:14px;opacity:.8;margin-top:12px}
+.tags{list-style:none;padding:0;margin:0 0 20px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.tags li{border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:3px 11px;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 16px}.stats div{background:rgba(0,0,0,.25);border-radius:10px;padding:8px}.stats b{display:block;font:700 18px Unbounded,sans-serif}.stats span{font-size:13px;opacity:.8}
+.log{font-size:14px;opacity:.85;margin:0 0 18px;padding:0;list-style:none}
+.go{font:600 16px Unbounded,sans-serif;background:var(--w2);color:var(--w0);border:0;border-radius:999px;padding:14px 28px;min-height:48px;cursor:pointer;margin:4px}
+.go.alt{background:transparent;color:var(--w3);border:1px solid rgba(255,255,255,.4)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chips button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:15px Figtree,sans-serif;cursor:pointer}
+.chips button:hover:not(:disabled){border-color:var(--ink)}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.chips button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--w2);outline-offset:2px}
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:26px;padding:18px 0 32px;border-top:1px solid var(--line)}
+.how b{display:block;font:600 15px Unbounded,sans-serif;margin-bottom:2px}.how p{margin:0;color:var(--mut);font-size:15px}
+@media(max-width:760px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#stage{aspect-ratio:3/4}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}#toast{max-width:86%}h1{font-size:28px}#hy{display:none}}
+@media(prefers-reduced-motion:reduce){#toast,#ret{transition:none}.pop{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<header><h1>Resonant</h1><p>A rail shooter where every shot is a note. Six worlds, six songs, six guardians, and a director that adjusts the pace to how you play.</p></header>
+<main>
+<div id="stage">
+<canvas id="cv" aria-label="Game stage"></canvas>
+<div id="ret"></div>
+<div class="hud" id="hl"><b id="nm">Tidal</b><span id="wv">Ready</span></div>
+<div class="hud" id="hr"><b id="sc">0</b><span id="cb">Combo 0</span></div>
+<div class="hud" id="bb" hidden>Guardian<div class="bar"><div id="bf"></div></div></div>
+<div class="hud" id="hb">Harmony<div class="bar"><div id="hf"></div></div></div>
+<div class="hud pips" id="lk"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="hud" id="hy">Music layers<span class="pips" id="lp"><i></i><i></i><i></i><i></i></span></div>
+<div class="hud" id="toast"></div>
+<div id="ov" hidden></div>
+</div>
+<div class="chips" id="chips" aria-label="Choose a stage"></div>
+<div class="how">
+<div><b>Sweep</b><p>Hold and drag across targets to lock up to eight. Big ones take three locks.</p></div>
+<div><b>Release</b><p>Every shot lands on the next sixteenth note and plays a note of the song.</p></div>
+<div><b>Ride the beat</b><p>Release on the pulse for ×1.5. Eight locks in one volley is an Octave, ×2.</p></div>
+<div><b>Guardian</b><p>After four waves a guardian rises. Shoot its petals to break the shield, then aim for the core.</p></div>
+</div>
+</main>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

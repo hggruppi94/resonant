@@ -1,0 +1,195 @@
+// The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
+import { STAGES, SCALE_NAMES } from './stages.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave } from './rules.js';
+import { Music } from './audio.js';
+import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k, d) { try { return +localStorage.getItem(k) || d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+
+const cv = $('cv'), world = new World(cv), music = new Music();
+const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); world.resize(r.width, r.height); }); ro.observe(cv);
+window.__app = { renderer: world.renderer };
+
+let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0;
+let queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
+let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
+const ptr = { x: -99, y: -99, down: false, in: false };
+
+world.setStage(stage);
+music.stage = stage;
+
+function speedOf() { return (0.1 + 0.03 * diff) * (stage.bpm / 110); }
+function spawn(type, x, y, o = {}) {
+  const t = { type, x, y, z: o.z ?? SPAWN_Z, vx: o.vx || 0, vy: o.vy || 0, va: o.va || 0, vz: o.vz ?? speedOf() * 135, hp: HP[type], pend: 0, ll: 0,
+    rot: Math.random() * 6, spin: (Math.random() - 0.5) * 3, shape: stage.shapes[Math.floor(Math.random() * stage.shapes.length)], ci: Math.random() < 0.5 ? 1 : 2, dead: false, gone: false };
+  t.max = t.hp; targets.push(t); world.addTarget(t); return t;
+}
+function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2800); }
+function pop(txt) { const e = document.createElement('div'); e.className = 'pop'; e.textContent = txt; e.style.left = ptr.x + 'px'; e.style.top = ptr.y + 'px'; $('stage').append(e); setTimeout(() => e.remove(), 1000); }
+
+function startWave() {
+  queue = buildWave(stage, wave, diff); waveT = 0; ws = { hit: 0, miss: 0, dmg: 0 };
+  const pat = stage.waves[wave % 4]; $('wv').textContent = `Wave ${wave + 1} of 4 · ${pat}`; toast(`Wave ${wave + 1}: ${pat}`);
+}
+function endWave() {
+  const d = direct(diff, ws); diff = d.diff;
+  dlog.push(`Wave ${wave + 1}: ${Math.round(d.acc * 100)}% hits. ${d.msg}`); toast('Director: ' + d.msg);
+  wave++; if (wave >= 4) startBoss(); else startWave();
+}
+function startBoss() {
+  boss = spawn('core', 0, 0, { z: BOSS_Z, vz: 0 }); boss.hp = boss.max = Math.round(HP.core * diff); boss.shield = true;
+  for (let i = 0; i < 6; i++) { const p = spawn('petal', 0, 0, { z: BOSS_Z + 1, vz: 0 }); p.ang = i / 6 * Math.PI * 2; }
+  bossT = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
+}
+function damage() {
+  harmony -= 14; flash = 1; combo = 0; ws.dmg++; tot.dmg++; music.hurt();
+  if (harmony <= 0) gameOver();
+}
+function kill(t, mult) {
+  t.dead = true; world.burst(t, t.type === 'core' ? 220 : t.type === 'big' ? 70 : 34);
+  score += scoreFor(t.type, combo, mult); combo++;
+  if (t.type !== 'seed' && t.type !== 'shard') { ws.hit++; tot.hit++; }
+  if (t.type === 'seed') { harmony = Math.min(100, harmony + 20); toast('+ Harmony'); }
+  if (t.type === 'core') { music.boom(); flash = 0.8; setTimeout(() => { if (state === 'play') stageClear(); }, 1600); }
+}
+
+function tryLock() {
+  if (!ptr.down || state !== 'play' || locks.length >= MAX_LOCKS) return;
+  const now = music.now;
+  for (const t of targets) {
+    if (t.dead || t.gone || t.pend >= t.hp || now - t.ll < 0.12 || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield)) continue;
+    const s = world.screen(t), r = s.r + 18;
+    if (s.front && (s.x - ptr.x) ** 2 + (s.y - ptr.y) ** 2 < r * r) {
+      t.pend++; t.ll = now; locks.push(t); music.blip(locks.length);
+      if (locks.length >= MAX_LOCKS) break;
+    }
+  }
+  drawLockPips();
+}
+function release() {
+  if (!locks.length || state !== 'play') { locks.forEach(t => (t.pend = 0)); locks = []; drawLockPips(); return; }
+  const t0 = music.now, q = sixteenth(stage.bpm), bd = 60 / stage.bpm;
+  const first = nextSixteenth(t0, music.lastBeat, q), on = isOnBeat(t0, music.lastBeat, bd), n = locks.length, mult = volleyMult(n, on);
+  const degs = volleyDegrees(music.chord, n);
+  locks.forEach((target, i) => { const t = first + i * q; shots.push({ target, t, t0, mult, side: (i % 2 ? 1 : -1) * (0.4 + 0.1 * i) }); music.note(degs[i], t); });
+  tot.bv = Math.max(tot.bv, n);
+  if (n === MAX_LOCKS) pop('OCTAVE ×2'); else if (on) pop('On beat ×1.5');
+  locks = []; drawLockPips();
+}
+function drawLockPips() { [...$('lk').children].forEach((e, i) => e.classList.toggle('on', i < locks.length)); }
+
+function stats() { return { acc: tot.hit / Math.max(1, tot.hit + tot.miss), bv: tot.bv, diff }; }
+function showOv(h) { const o = $('ov'); o.innerHTML = `<div class="card">${h}</div>`; o.hidden = false; drawChips(); o.querySelector('button')?.focus({ preventScroll: true }); }
+function hideOv() { $('ov').hidden = true; drawChips(); }
+function drawChips() {
+  $('chips').innerHTML = STAGES.map((s, i) => `<button type="button" data-i="${i}" ${i >= unlocked ? 'disabled' : ''} aria-pressed="${i === si}">${i + 1}. ${esc(s.name)}${i >= unlocked ? ' · locked' : ''}</button>`).join('');
+}
+function applyStage() {
+  world.setStage(stage); music.stage = stage; $('nm').textContent = stage.name;
+  stage.palette.forEach((c, i) => $('stage').style.setProperty('--w' + i, c));
+}
+function showReady() {
+  state = 'ready'; applyStage(); $('wv').textContent = 'Ready'; $('bb').hidden = true;
+  showOv(`<p class="k">Stage ${si + 1} of ${STAGES.length}</p><h2>${esc(stage.name)}</h2><p>${esc(stage.line)}</p>
+  <ul class="tags"><li>${SCALE_NAMES[stage.scale]}</li><li>${stage.bpm} BPM</li><li>${stage.shapes.join(' · ')}</li><li>Guardian: ${esc(stage.boss)}</li></ul>
+  <button class="go" data-act="play">Play</button>`);
+}
+function clearField() { targets.forEach(t => world.removeTarget(t)); targets = []; shots = []; locks = []; }
+function play() {
+  music.init(); music.ac.resume?.();
+  clearField(); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
+  state = 'play'; hideOv(); applyStage(); music.start(stage);
+  // #guardian in the URL skips straight to the guardian, for testing and recording.
+  if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
+  drawLockPips();
+}
+function saveBest() { if (score > best) { best = score; store.set('resonant-best', best); } }
+function stageClear() {
+  state = 'clear'; music.stop(); saveBest(); $('bb').hidden = true;
+  if (si + 1 < STAGES.length && unlocked < si + 2) { unlocked = si + 2; store.set('resonant-unlocked', unlocked); }
+  const s = stats(), next = si + 1 < STAGES.length;
+  showOv(`<p class="k">Stage cleared</p><h2>${esc(stage.name)}</h2>
+  <div class="stats"><div><b>${score.toLocaleString()}</b><span>Score</span></div><div><b>${Math.round(s.acc * 100)}%</b><span>Hits</span></div><div><b>${s.bv}</b><span>Best volley</span></div><div><b>${s.diff.toFixed(2)}×</b><span>Intensity</span></div></div>
+  <ul class="log">${dlog.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+  ${next ? `<button class="go" data-act="next">Next: ${esc(STAGES[si + 1].name)}</button>` : '<p><b>All six worlds cleared.</b></p>'}<button class="go alt" data-act="play">Play again</button>
+  <p class="small">Best score ${best.toLocaleString()}. The director carries your intensity into the next stage.</p>`);
+}
+function gameOver() {
+  state = 'over'; music.stop(); saveBest(); $('bb').hidden = true;
+  showOv(`<p class="k">The song faded</p><h2>${score.toLocaleString()}</h2><p>You reached ${boss ? 'the guardian' : 'wave ' + (wave + 1)}. The director will go a little gentler.</p><button class="go" data-act="retry">Try again</button>`);
+}
+
+$('chips').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b || state === 'play') return; const i = +b.dataset.i; if (i >= unlocked) return; si = i; stage = STAGES[i]; showReady(); });
+$('ov').addEventListener('click', e => {
+  const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
+  if (a === 'play') play();
+  else if (a === 'retry') { diff = Math.max(0.6, diff - 0.2); play(); }
+  else if (a === 'next') { si++; stage = STAGES[si]; showReady(); }
+  else if (a === 'resume') { state = 'play'; hideOv(); music.start(stage); }
+});
+const setPtr = e => { const r = cv.getBoundingClientRect(); ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; };
+cv.addEventListener('pointerdown', e => { if (state !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* old browsers */ } ptr.down = true; setPtr(e); tryLock(); });
+cv.addEventListener('pointermove', e => { setPtr(e); ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; tryLock(); });
+cv.addEventListener('pointerleave', () => { ptr.in = false; });
+const up = () => { if (ptr.down) { ptr.down = false; release(); } };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state === 'play') { state = 'pause'; music.stop(); showOv(`<p class="k">Paused</p><h2>${esc(stage.name)}</h2><button class="go" data-act="resume">Resume</button>`); }
+});
+
+function update(dt) {
+  const now = music.now; music.update();
+  if (state === 'play') {
+    waveT += dt;
+    while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
+    tryLock();
+    if (boss && !boss.dead) {
+      boss.shield = targets.some(t => t.type === 'petal' && !t.dead);
+      bossT += dt;
+      // One shard every three beats, slow enough (about two seconds out) to lock and pop.
+      if (bossT > (60 / stage.bpm) * 3 / Math.min(1.4, diff)) { bossT = 0; spawn('shard', boss.x, boss.y, { z: BOSS_Z + 2, vz: speedOf() * 190 }); }
+      $('bf').style.width = (boss.hp / boss.max * 100) + '%';
+    }
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i]; if (now < s.t) continue;
+      shots.splice(i, 1); const t = s.target;
+      if (t.dead || t.gone) continue;
+      t.hp--; t.pend = Math.max(0, t.pend - 1); t.hitFlash = 1; world.burst(t, 8, world.pal[3]);
+      if (t.hp <= 0) kill(t, s.mult);
+    }
+  } else if (state !== 'pause') {
+    attractT += dt; if (attractT > 0.5 && targets.length < 18) { attractT = 0; spawn('note', Math.random() * 3.2 - 1.6, Math.random() * 2 - 1, { vz: 16 }); }
+  }
+  for (const t of targets) {
+    if (t.dead || t.gone) continue;
+    t.rot += t.spin * dt;
+    if (t.type === 'petal' && boss) { t.ang += dt * 0.9; t.x = boss.x + Math.cos(t.ang) * 0.95; t.y = boss.y + Math.sin(t.ang) * 0.75; continue; }
+    if (t.type === 'core') { t.x = Math.sin(now * 0.5) * 0.45; t.y = Math.cos(now * 0.37) * 0.25; continue; }
+    if (t.va) { const a = Math.atan2(t.y, t.x) + t.va * dt, r = Math.hypot(t.x, t.y); t.x = Math.cos(a) * r; t.y = Math.sin(a) * r; }
+    if (t.type === 'shard') { t.x *= 1 - dt * 0.6; t.y *= 1 - dt * 0.6; }
+    t.x += t.vx * dt; t.y += t.vy * dt; t.z += t.vz * dt;
+    if (t.z > PASS_Z) {
+      t.gone = true;
+      if (state === 'play') { if (t.type === 'shard') damage(); else if (t.type === 'note' || t.type === 'big') { ws.miss++; tot.miss++; combo = 0; } }
+    }
+  }
+  targets = targets.filter(t => { if (t.dead || t.gone) { world.removeTarget(t); return false; } return true; });
+  if (state === 'play' && !boss && !queue.length && !targets.length && !shots.length && waveT > 1) endWave();
+  music.layer = layerFor(combo, wave, !!boss);
+  flash = Math.max(0, flash - dt * 2);
+  $('sc').textContent = score.toLocaleString(); $('cb').textContent = 'Combo ' + combo; $('hf').style.width = Math.max(0, harmony) + '%';
+  [...$('lp').children].forEach((e, i) => e.classList.toggle('on', i <= music.layer));
+  $('ret').classList.toggle('on', state === 'play' && ptr.in); $('ret').classList.toggle('down', ptr.down);
+}
+
+let last = performance.now() / 1000, t = 0;
+function frame() {
+  const tp = performance.now() / 1000, dt = Math.min(0.05, tp - last); last = tp;
+  if (state !== 'pause') { update(dt); t += dt; }
+  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t });
+  requestAnimationFrame(frame);
+}
+showReady(); requestAnimationFrame(frame);
+window.__ready = true;

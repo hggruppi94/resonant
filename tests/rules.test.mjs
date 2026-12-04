@@ -1,0 +1,85 @@
+// Run with: node --test tests/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { STAGES, validateStage, SCALES } from '../src/stages.js';
+import { degToMidi, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, seeded, MAX_LOCKS } from '../src/rules.js';
+
+test('every stage is playable and ids are unique', () => {
+  for (const s of STAGES) assert.deepEqual(validateStage(s), [], s.id);
+  assert.equal(new Set(STAGES.map(s => s.id)).size, STAGES.length);
+});
+
+test('stages climb in tempo from first to last', () => {
+  for (let i = 1; i < STAGES.length; i++) assert.ok(STAGES[i].bpm > STAGES[i - 1].bpm, STAGES[i].id);
+});
+
+test('validateStage catches a bad stage', () => {
+  const bad = { ...STAGES[0], palette: ['#ffffff', '#000000', '#000000', '#000000'], scale: 'nope', waves: ['rain'] };
+  const problems = validateStage(bad);
+  assert.ok(problems.some(p => p.includes('background')));
+  assert.ok(problems.includes('scale') && problems.includes('waves'));
+});
+
+test('scale degrees wrap into octaves both ways', () => {
+  const s = { scale: 'major', root: 60 };
+  assert.equal(degToMidi(s, 0), 60);
+  assert.equal(degToMidi(s, 7), 72);
+  assert.equal(degToMidi(s, -1), 59);
+  const p = { scale: 'minpenta', root: 50 };
+  assert.equal(degToMidi(p, SCALES.minpenta.length), 62);
+});
+
+test('shots land on the next sixteenth, never too soon', () => {
+  const q = 0.125;
+  assert.equal(nextSixteenth(10.01, 10, q), 10.125);
+  assert.equal(nextSixteenth(10.12, 10, q), 10.25); // 10.125 is under 15 ms away
+  const t = nextSixteenth(10.3, 10, q);
+  assert.ok(Math.abs(((t - 10) / q) - Math.round((t - 10) / q)) < 1e-9);
+});
+
+test('on-beat window works either side of the beat', () => {
+  assert.ok(isOnBeat(10.05, 10, 0.5));
+  assert.ok(isOnBeat(10.45, 10, 0.5));
+  assert.ok(!isOnBeat(10.25, 10, 0.5));
+});
+
+test('volley multipliers and score', () => {
+  assert.equal(volleyMult(3, false), 1);
+  assert.equal(volleyMult(3, true), 1.5);
+  assert.equal(volleyMult(MAX_LOCKS, true), 3);
+  assert.equal(scoreFor('note', 0, 1), 100);
+  assert.equal(scoreFor('note', 10, 2), 260);
+});
+
+test('a volley climbs in thirds from the chord', () => {
+  assert.deepEqual(volleyDegrees(2, 4), [2, 4, 6, 8]);
+});
+
+test('music layers grow with the run and cap at three', () => {
+  assert.equal(layerFor(0, 0, false), 0);
+  assert.equal(layerFor(0, 1, false), 1);
+  assert.equal(layerFor(25, 2, false), 3);
+  assert.equal(layerFor(99, 3, true), 3);
+});
+
+test('the director pushes, eases and holds', () => {
+  assert.equal(direct(1, { hit: 9, miss: 1, dmg: 0 }).diff, 1.15);
+  assert.equal(direct(1, { hit: 4, miss: 6, dmg: 0 }).diff, 0.85);
+  assert.equal(direct(1, { hit: 9, miss: 1, dmg: 2 }).diff, 0.85);
+  assert.equal(direct(1, { hit: 7, miss: 3, dmg: 1 }).diff, 1);
+  assert.equal(direct(2.2, { hit: 10, miss: 0, dmg: 0 }).diff, 2.2);
+  assert.equal(direct(0.6, { hit: 0, miss: 10, dmg: 5 }).diff, 0.6);
+});
+
+test('waves are sorted, sized by intensity and keep shards in bounds', () => {
+  for (const s of STAGES) for (let w = 0; w < 4; w++) {
+    const easy = buildWave(s, w, 0.6, seeded(7)), hard = buildWave(s, w, 2.2, seeded(7));
+    assert.ok(hard.length > easy.length, `${s.id} wave ${w}`);
+    for (let i = 1; i < hard.length; i++) assert.ok(hard[i].at >= hard[i - 1].at);
+    for (const e of hard) { assert.ok(Math.abs(e.x) <= 1.7 && Math.abs(e.y) <= 1.1); assert.ok(e.at >= 0); }
+  }
+});
+
+test('the same seed builds the same wave', () => {
+  assert.deepEqual(buildWave(STAGES[2], 1, 1, seeded(3)), buildWave(STAGES[2], 1, 1, seeded(3)));
+});

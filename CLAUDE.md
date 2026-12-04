@@ -1,0 +1,54 @@
+# Resonant
+
+A rhythm rail shooter for the browser, built by Hayden. The player rides down a tunnel of light, holds and sweeps
+to lock up to eight targets, and lets go: every shot lands on the next sixteenth note and plays a note in the
+song's key. Six hand-built worlds (Tidal, Verdant, Frost, Orbit, Neon, Ember), each with its own palette, scale,
+tempo and guardian. A director reads every wave and turns the intensity up or down to fit the player.
+
+Resonant is a stand-alone game. It is inspired by the feel of synesthetic rail shooters, but every name, stage,
+guardian, sound and look is original: never borrow characters, music, names or art from any existing game.
+
+Read this first in every session so each one builds on the last instead of starting over.
+
+## Where things are
+
+- `index.html`: the page, the HUD, the menus and the three.js import map (pinned to three r169 on jsDelivr).
+- `src/stages.js`: the six stages as plain data, plus `validateStage()`. Add or change a stage here.
+- `src/rules.js`: every game rule with no three.js, audio or DOM in it (timing, scoring, the director, wave
+  building, music layers), so node can test it.
+- `src/audio.js`: the song, synthesised with Web Audio and scheduled ahead of the clock. Shots are notes on the
+  same clock, which is why they always land in time.
+- `src/world.js`: the three.js scene: the hex tunnel, star streaks, target meshes, shots, particles, reticles,
+  the camera lean and the bloom that pulses on the beat.
+- `src/main.js`: game state, spawning, lock-on, the guardian, HUD and menus.
+- `tests/*.test.mjs`: node tests for stages and rules.
+- `docs/log/`: the work log, one file per week, newest entry at the top, plus `INDEX.md`.
+
+## How to work
+
+- **Run it:** any static server from the repo root (`python3 -m http.server 8000`), then open
+  `http://localhost:8000`. ES modules need http://, not file://.
+- **Test:** `node --test tests/*.test.mjs`. Every stage must pass `validateStage()`.
+- **Jump to a guardian:** open the page with `#guardian` and press Play.
+- **Check it in a browser** after any change to the look or the game loop: laptop width and a 390 px phone,
+  no console errors, nothing blank. The open-3d-skills `site-check` and `frame-capture` skills fit this.
+- **Rendering rules** (from open-3d-skills `threejs-scene`): ACES tone mapping, antialiasing in the composer's
+  render target (not the canvas), bloom before the output pass, pixel ratio capped at 2. Keep them.
+- **Budget:** under 10 ms a frame on a laptop GPU and under 300 draw calls. Shared geometries per shape; give a
+  target its own material only so it can flash when hit.
+- **Git:** commit to `main` with plain-language messages.
+- Comments in code are full sentences that explain *why*.
+
+## Log
+
+Before changing a system, search `docs/log/` for its name and read what was decided. When you finish work, add an
+entry at the top of the newest weekly file (date, a bold one-line summary, Hayden's words, short sub-points) and a
+one-line entry at the top of `docs/log/INDEX.md`.
+
+## Open ideas / next up
+
+- Guardian models made with Hunyuan3D or blender-skills, replacing the code-built cores (Hayden, Dec 4, 2026).
+- A trailer from a `#record` tour using frame-capture, with voiceover and captions (the LeonidaLOL pipeline).
+- Keyboard and controller play.
+- The AI world-builder is a separate project. If it ever feeds Resonant, it must output stages that pass
+  `validateStage()`.
