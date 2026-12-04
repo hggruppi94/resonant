@@ -44,7 +44,7 @@ function startBoss() {
   bossT = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
 }
 function damage() {
-  harmony -= 14; flash = 1; combo = 0; ws.dmg++; tot.dmg++; music.hurt();
+  harmony -= 10; flash = 1; combo = 0; ws.dmg++; tot.dmg++; music.hurt();
   if (harmony <= 0) gameOver();
 }
 function kill(t, mult) {
@@ -148,8 +148,8 @@ function update(dt) {
     if (boss && !boss.dead) {
       boss.shield = targets.some(t => t.type === 'petal' && !t.dead);
       bossT += dt;
-      // One shard every three beats, slow enough (about two seconds out) to lock and pop.
-      if (bossT > (60 / stage.bpm) * 3 / Math.min(1.4, diff)) { bossT = 0; spawn('shard', boss.x, boss.y, { z: BOSS_Z + 2, vz: speedOf() * 190 }); }
+      // One shard every four beats, slow enough (about two seconds out) to lock and pop.
+      if (bossT > (60 / stage.bpm) * 4 / Math.min(1.4, diff)) { bossT = 0; spawn('shard', boss.x, boss.y, { z: BOSS_Z + 2, vz: speedOf() * 190 }); }
       $('bf').style.width = (boss.hp / boss.max * 100) + '%';
     }
     for (let i = shots.length - 1; i >= 0; i--) {
