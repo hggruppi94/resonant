@@ -84,11 +84,12 @@ function stats() { return { acc: tot.hit / Math.max(1, tot.hit + tot.miss), bv: 
 function showOv(h) { const o = $('ov'); o.innerHTML = `<div class="card">${h}</div>`; o.hidden = false; drawChips(); o.querySelector('button')?.focus({ preventScroll: true }); }
 function hideOv() { $('ov').hidden = true; drawChips(); }
 function drawChips() {
-  $('chips').innerHTML = STAGES.map((s, i) => `<button type="button" data-i="${i}" ${i >= unlocked ? 'disabled' : ''} aria-pressed="${i === si}">${i + 1}. ${esc(s.name)}${i >= unlocked ? ' · locked' : ''}</button>`).join('');
+  $('chips').innerHTML = STAGES.map((s, i) => `<button type="button" data-i="${i}" ${i >= unlocked ? 'disabled' : ''} aria-pressed="${i === si}" style="--c:${s.palette[1]};--d:${s.palette[2]}"><small>${i >= unlocked ? (i + 1) + ' · Locked' : 'World ' + (i + 1)}</small>${esc(s.name)}</button>`).join('');
 }
 function applyStage() {
   world.setStage(stage); music.stage = stage; $('nm').textContent = stage.name;
-  stage.palette.forEach((c, i) => $('stage').style.setProperty('--w' + i, c));
+  // The palette goes on the root, not just the stage, so the page around the game takes on the world's colours.
+  stage.palette.forEach((c, i) => document.documentElement.style.setProperty('--w' + i, c));
 }
 function showReady() {
   state = 'ready'; applyStage(); $('wv').textContent = 'Ready'; $('bb').hidden = true;

@@ -13,20 +13,41 @@
 } }
 </script>
 <style>
-/* VOICE: playful, luminous, musical: a concert you shoot your way through
+/* VOICE: bold, luminous, musical: a concert you shoot your way through, made for teens and older kids
    IDEA: a rail ride down a tunnel of light where every hit is a note
-   PICTURE: the live 3D stage, glowing on the beat
-   COLOUR and TYPE: each world's own four colours; Unbounded for names, Figtree for text
-   LAYOUT: modest title, large stage, stage picker beneath, how-to strip */
-:root{color-scheme:light dark;--bg:light-dark(#f3f1ea,#0b0c0b);--ink:light-dark(#161714,#ecebe4);--mut:light-dark(#5d5f57,#9c9d94);--line:light-dark(#d6d3c6,#2a2b27);--w0:#03201f;--w1:#19c3b1;--w2:#ff7a59;--w3:#f4f1e6}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+   PICTURE: the live 3D stage, glowing on the beat, framed like a game launcher
+   COLOUR and TYPE: always dark; the whole page takes on the current world's four colours, so picking a world
+   repaints the page around the game too. Unbounded for names, Figtree for text
+   LAYOUT: big gradient title, glowing stage, world cards beneath, numbered how-to cards */
+:root{color-scheme:dark;--bg:#07070a;--ink:#f1f0f5;--mut:#a3a1b3;--line:rgba(255,255,255,.1);--glass:rgba(255,255,255,.045);--w0:#03201f;--w1:#19c3b1;--w2:#ff7a59;--w3:#f4f1e6}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
-header,main{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
-header{display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;padding-block:22px 14px}
-h1{font:700 32px/1.05 Unbounded,sans-serif;margin:0}
-header p{margin:0;color:var(--mut);max-width:62ch}
-#stage{position:relative;width:100%;aspect-ratio:16/10;max-height:78vh;border-radius:18px;overflow:hidden;background:var(--w0);box-shadow:0 24px 60px -28px rgba(0,0,0,.6);user-select:none;-webkit-user-select:none}
+/* The page glow uses the world's colours, so the space around the game feels like part of the same world. */
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;
+  background:radial-gradient(60% 50% at 15% -5%,color-mix(in srgb,var(--w1) 30%,transparent),transparent 70%),
+  radial-gradient(50% 45% at 95% 10%,color-mix(in srgb,var(--w2) 24%,transparent),transparent 70%),
+  radial-gradient(80% 60% at 50% 110%,color-mix(in srgb,var(--w1) 14%,transparent),transparent 70%),var(--bg);
+  background-attachment:fixed}
+/* A faint grid gives the dark page some depth without competing with the stage. */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:44px 44px;mask-image:radial-gradient(70% 60% at 50% 30%,#000 30%,transparent 80%);opacity:.5}
+header,main{max-width:1240px;margin:0 auto;padding-inline:max(3vw,14px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;padding-block:20px 16px}
+.brand{display:flex;flex-direction:column;gap:4px}
+h1{font:700 clamp(30px,5vw,46px)/1 Unbounded,sans-serif;margin:0;letter-spacing:-.02em;
+  background:linear-gradient(100deg,var(--w3) 10%,var(--w1) 45%,var(--w2) 80%);background-size:200% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 8s ease-in-out infinite alternate;
+  filter:drop-shadow(0 0 24px color-mix(in srgb,var(--w1) 35%,transparent))}
+@keyframes sheen{to{background-position:100% 0}}
+header p{margin:0;color:var(--mut);max-width:56ch;font-size:15px}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badges span{font:600 12px/1 Unbounded,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:9px 12px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--w1) 45%,transparent);background:color-mix(in srgb,var(--w1) 10%,transparent);color:var(--w3)}
+.badges span.hot{border-color:color-mix(in srgb,var(--w2) 60%,transparent);background:color-mix(in srgb,var(--w2) 16%,transparent)}
+/* The stage gets a glowing rim in the world's colours, like a screen in a dark room. */
+.frame{position:relative;border-radius:22px;padding:2px;background:linear-gradient(135deg,var(--w1),transparent 40%,transparent 60%,var(--w2));
+  box-shadow:0 0 0 1px var(--line),0 30px 80px -30px color-mix(in srgb,var(--w1) 55%,transparent),0 10px 60px -20px color-mix(in srgb,var(--w2) 40%,transparent)}
+#stage{position:relative;width:100%;aspect-ratio:16/10;max-height:74vh;border-radius:20px;overflow:hidden;background:var(--w0);user-select:none;-webkit-user-select:none}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:none;display:block}
 .hud{position:absolute;pointer-events:none;color:var(--w3);font-weight:600;font-size:14px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
 #hl{top:14px;left:16px}#hl b{display:block;font:600 16px/1.2 Unbounded,sans-serif}
@@ -56,21 +77,34 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 .log{font-size:14px;opacity:.85;margin:0 0 18px;padding:0;list-style:none}
 .go{font:600 16px Unbounded,sans-serif;background:var(--w2);color:var(--w0);border:0;border-radius:999px;padding:14px 28px;min-height:48px;cursor:pointer;margin:4px}
 .go.alt{background:transparent;color:var(--w3);border:1px solid rgba(255,255,255,.4)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.chips button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:15px Figtree,sans-serif;cursor:pointer}
-.chips button:hover:not(:disabled){border-color:var(--ink)}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.chips button:disabled{opacity:.45;cursor:default}
+.chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:16px}
+/* Each world card carries its own colour (--c, --d) so the picker previews the worlds before they're unlocked. */
+.chips button{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:10px 12px;border-radius:14px;
+  border:1px solid var(--line);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 16%,transparent),var(--glass) 60%);
+  color:var(--ink);font:600 15px Unbounded,sans-serif;text-align:left;cursor:pointer;overflow:hidden;transition:transform .15s,border-color .15s,box-shadow .15s}
+.chips button small{font:600 11px Figtree,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--c)}
+.chips button::after{content:"";position:absolute;right:26px;top:12px;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c),14px 0 0 -1px var(--d)}
+.chips button:hover:not(:disabled){transform:translateY(-2px);border-color:var(--c)}
+.chips button[aria-pressed=true]{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 8px 30px -8px var(--c)}
+.chips button:disabled{cursor:default;filter:saturate(.2);opacity:.55}
+.chips button:disabled small{color:var(--mut)}
 :focus-visible{outline:3px solid var(--w2);outline-offset:2px}
-.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:26px;padding:18px 0 32px;border-top:1px solid var(--line)}
-.how b{display:block;font:600 15px Unbounded,sans-serif;margin-bottom:2px}.how p{margin:0;color:var(--mut);font-size:15px}
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px;padding-bottom:28px;counter-reset:step}
+.how>div{position:relative;padding:14px 14px 14px;border-radius:14px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(6px)}
+.how>div::before{counter-increment:step;content:"0" counter(step);display:block;font:700 22px/1 Unbounded,sans-serif;margin-bottom:8px;
+  background:linear-gradient(90deg,var(--w1),var(--w2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.how b{display:block;font:600 14px Unbounded,sans-serif;margin-bottom:3px}.how p{margin:0;color:var(--mut);font-size:14px;line-height:1.45}
+@media(max-width:900px){.chips{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){#stage{aspect-ratio:3/4}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}#toast{max-width:86%}h1{font-size:28px}#hy{display:none}}
-@media(prefers-reduced-motion:reduce){#toast,#ret{transition:none}.pop{animation-duration:.01s}}
+@media(max-width:600px){#stage{aspect-ratio:3/4}.chips{grid-template-columns:repeat(2,minmax(0,1fr))}header p{display:none}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}#toast{max-width:86%}#hy{display:none}}
+@media(prefers-reduced-motion:reduce){#toast,#ret,.chips button{transition:none}h1{animation:none}.pop{animation-duration:.01s}}
 </style>
 </head>
 <body>
-<header><h1>Resonant</h1><p>A rail shooter where every shot is a note. Six worlds, six songs, six guardians, and a director that adjusts the pace to how you play.</p></header>
+<header><div class="brand"><h1>Resonant</h1><p>A rail shooter where every shot is a note. Six worlds, six songs, six guardians, and a director that adjusts the pace to how you play.</p></div>
+<div class="badges"><span>6 worlds</span><span>6 bosses</span><span class="hot">Sound on</span></div></header>
 <main>
-<div id="stage">
+<div class="frame"><div id="stage">
 <canvas id="cv" aria-label="Game stage"></canvas>
 <div id="ret"></div>
 <div class="hud" id="hl"><b id="nm">Tidal</b><span id="wv">Ready</span></div>
@@ -81,7 +115,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 <div class="hud" id="hy">Music layers<span class="pips" id="lp"><i></i><i></i><i></i><i></i></span></div>
 <div class="hud" id="toast"></div>
 <div id="ov" hidden></div>
-</div>
+</div></div>
 <div class="chips" id="chips" aria-label="Choose a stage"></div>
 <div class="how">
 <div><b>Sweep</b><p>Hold and drag across targets to lock up to eight. Big ones take three locks.</p></div>
