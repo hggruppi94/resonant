@@ -17,6 +17,18 @@ let queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets 
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
 
+// Light pulse setting. Gentle is the default; Off is the default when the device asks for
+// reduced motion. Saved per browser.
+const PULSE = { off: 0, gentle: 0.35, full: 1 };
+let pulseMode = (() => { try { const v = localStorage.getItem('resonant-pulse'); if (PULSE[v] !== undefined) return v; } catch { /* private mode */ } return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'gentle'; })();
+function setPulse(v) {
+  pulseMode = v; world.pulseK = PULSE[v];
+  try { localStorage.setItem('resonant-pulse', v); } catch { /* private mode */ }
+  document.querySelectorAll('#pulse button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+}
+document.getElementById('pulse').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setPulse(b.dataset.v); });
+setPulse(pulseMode);
+
 world.setStage(stage);
 music.stage = stage;
 
@@ -182,6 +194,7 @@ function update(dt) {
   flash = Math.max(0, flash - dt * 2);
   $('sc').textContent = score.toLocaleString(); $('cb').textContent = 'Combo ' + combo; $('hf').style.width = Math.max(0, harmony) + '%';
   [...$('lp').children].forEach((e, i) => e.classList.toggle('on', i <= music.layer));
+  $('hurt').style.opacity = Math.min(1, flash).toFixed(2);
   $('ret').classList.toggle('on', state === 'play' && ptr.in); $('ret').classList.toggle('down', ptr.down);
 }
 
@@ -189,7 +202,10 @@ let last = performance.now() / 1000, t = 0;
 function frame() {
   const tp = performance.now() / 1000, dt = Math.min(0.05, tp - last); last = tp;
   if (state !== 'pause') { update(dt); t += dt; }
-  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t });
+  // A new camera angle every 8 bars of play (about 15 to 20 seconds), back to straight-on
+  // for the guardian so the core is easy to read; the menus drift through angles slowly.
+  const angle = boss ? 0 : state === 'play' ? 1 + Math.floor((music.bar || 0) / 8) % 5 : Math.floor(t / 12) % 6;
+  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, angle });
   requestAnimationFrame(frame);
 }
 showReady(); requestAnimationFrame(frame);

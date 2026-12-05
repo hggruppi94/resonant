@@ -9,6 +9,16 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 export const CAM_Z = 8, SPAWN_Z = -110, PASS_Z = 4, SX = 9, SY = 5.5, BOSS_Z = -38;
 export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, core: 3.4 };
 const SEED = new THREE.Color('#ffd54a'), SHARD = new THREE.Color('#ff2d55');
+// Viewpoints inside the tunnel: offsets from the centre line, a forward/back nudge and a tilt.
+// The first is the straight-on view every stage starts with.
+export const ANGLES = [
+  { x: 0, y: 0, z: 0, roll: 0 },
+  { x: -3.2, y: 1.4, z: -1, roll: 0.16 },
+  { x: 3, y: -1.6, z: 0, roll: -0.14 },
+  { x: 0, y: 3, z: 1, roll: 0.05 },
+  { x: 2.4, y: 2.2, z: -2, roll: -0.24 },
+  { x: -2.6, y: -2, z: 1, roll: 0.22 },
+];
 const RINGS = 22, STREAKS = 260, PARTS = 1600, SHOTS = 64, TRAIL = 8, RETICLES = 24;
 
 function starShape(r, ir) {
@@ -89,6 +99,9 @@ export class World {
     this.origin = this.emitter.position.clone();
 
     this.v = new THREE.Vector3(); this.look = new THREE.Vector2(); this.W = 1; this.H = 1;
+    // How strongly the scene pulses on the beat: 0 is off, 1 is the original full pulse.
+    // The default is gentle, because a strong pulse is tiring to watch for long.
+    this.pulseK = 0.35; this.t = 0; this.bg = new THREE.Color();
   }
 
   newStreak(any) { return { x: (Math.random() - 0.5) * 60, y: (Math.random() - 0.5) * 36, z: any ? -150 + Math.random() * 150 : -150 }; }
@@ -147,7 +160,13 @@ export class World {
     t.mesh.traverse(o => o.material?.dispose()); t.mesh = null;
   }
 
-  pos(t) { return this.v.set(t.x * SX, t.y * SY, t.z); }
+  // The tunnel winds. Far away it swings wide; near the camera it straightens out, so the
+  // things you aim at stay where they appear and only the scenery ahead keeps moving.
+  bend(z) {
+    const d = Math.min(1, Math.max(0, (CAM_Z - z) / 150)), a = d * d, t = this.t;
+    return [Math.sin(t * 0.21 + z * 0.017) * 16 * a + Math.sin(t * 0.07) * 4 * a, Math.cos(t * 0.16 + z * 0.013) * 9 * a];
+  }
+  pos(t) { const [bx, by] = this.bend(t.z); return this.v.set(t.x * SX + bx, t.y * SY + by, t.z); }
 
   // Screen position and on-screen radius in CSS pixels, for lock-on.
   screen(t) {
@@ -167,29 +186,59 @@ export class World {
     }
   }
 
+  // The camera glides between a few viewpoints inside the tunnel (main.js picks a new one
+  // every few bars), banks into the bend ahead, and leans a little towards the pointer.
+  // Every move is eased over a couple of seconds, never a cut, so it stays comfortable.
+  moveCamera(dt, view, pulse) {
+    const a = ANGLES[(view.angle || 0) % ANGLES.length], e = Math.min(1, dt * 0.7);
+    const c = this.cam || (this.cam = { x: 0, y: 0, roll: 0, z: CAM_Z });
+    c.x += (a.x - c.x) * e; c.y += (a.y - c.y) * e; c.roll += (a.roll - c.roll) * e; c.z += (CAM_Z + a.z - c.z) * e;
+    const px = view.pointer.in ? (view.pointer.x / this.W - 0.5) : 0, py = view.pointer.in ? (view.pointer.y / this.H - 0.5) : 0;
+    this.look.x += (px - this.look.x) * Math.min(1, dt * 3); this.look.y += (py - this.look.y) * Math.min(1, dt * 3);
+    const [lx, ly] = this.bend(-60), [nx] = this.bend(-20);
+    this.camera.position.set(c.x + this.look.x * 0.8, c.y - this.look.y * 0.5 + pulse * 0.03, c.z);
+    this.camera.lookAt(this.look.x * 2 + lx * 0.12, -this.look.y * 1.2 + ly * 0.12, -40);
+    // Bank: roll into the direction the tunnel is turning, on top of the viewpoint's own tilt.
+    this.camera.rotateZ(c.roll - (lx - nx) * 0.012);
+    this.camera.updateMatrixWorld();
+    // Shots leave from just below the view, wherever the camera has moved to.
+    this.origin.set(0, -2.9, -4.8).applyMatrix4(this.camera.matrixWorld);
+    this.emitter.position.copy(this.origin); this.emitter.quaternion.copy(this.camera.quaternion); this.emitter.rotateX(-Math.PI / 2);
+  }
+
   // view: { phase, targets, shots, locks, now, pointer:{x,y,in}, flash }
   frame(dt, view) {
-    const pulse = (1 - view.phase) ** 3, speed = view.speed;
+    // A soft swell on each beat instead of a sharp spike, scaled by the player's setting.
+    this.t = view.t;
+    const pulse = ((0.5 + 0.5 * Math.cos(view.phase * Math.PI * 2)) ** 2) * this.pulseK, speed = view.speed;
+    // The background breathes slowly between the world's dark and a hint of its main colour,
+    // over about 25 seconds, so it moves without ever flashing.
+    this.bg.copy(this.pal[0]).lerp(this.pal[1], 0.05 + 0.05 * Math.sin(view.t * 0.25));
+    this.scene.background.copy(this.bg); this.scene.fog.color.copy(this.bg);
     for (let i = 0; i < RINGS; i++) {
       const m = this.rings[i]; let z = m.userData.z + dt * speed * 22; if (z > CAM_Z) z -= 150 + CAM_Z;
-      m.userData.z = z; m.position.z = z; m.rotation.z = view.t * 0.08 + z * 0.012;
+      const [bx, by] = this.bend(z);
+      m.userData.z = z; m.position.set(bx, by, z); m.rotation.z = view.t * 0.08 + z * 0.012;
       const near = 1 - Math.min(1, (CAM_Z - z) / 150);
-      this.ringMats[i].opacity = near * (0.25 + 0.75 * pulse);
+      this.ringMats[i].opacity = near * (0.4 + 0.3 * pulse);
     }
     for (let i = 0; i < STREAKS; i++) {
       let s = this.streaks[i]; s.z += dt * speed * 60; if (s.z > CAM_Z) s = this.streaks[i] = this.newStreak(false);
-      const o = i * 6; this.streakPos.set([s.x, s.y, s.z, s.x, s.y, s.z - 1.5 - speed * 2], o);
+      const z2 = s.z - 1.5 - speed * 2, [ax, ay] = this.bend(s.z), [cx, cy] = this.bend(z2);
+      this.streakPos.set([s.x + ax, s.y + ay, s.z, s.x + cx, s.y + cy, z2], i * 6);
     }
-    this.streakMat.opacity = 0.3 + 0.3 * pulse;
+    this.streakMat.opacity = 0.35 + 0.15 * pulse;
     this.streakMesh.geometry.attributes.position.needsUpdate = true;
+
+    this.moveCamera(dt, view, pulse);
 
     for (const t of view.targets) {
       if (!t.mesh) continue;
       t.age += dt;
       const g = t.mesh, grow = Math.min(1, t.age / 0.35);
       g.position.copy(this.pos(t)); g.rotation.set(t.rot * 0.6, t.rot, t.type === 'shard' ? 0 : t.rot * 0.3);
-      g.scale.setScalar(t.scale * grow * (1 + pulse * 0.07));
-      t.mat.emissiveIntensity = 0.8 + pulse * 0.5 + (t.hitFlash || 0) * 2; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
+      g.scale.setScalar(t.scale * grow * (1 + pulse * 0.05));
+      t.mat.emissiveIntensity = 0.85 + pulse * 0.3 + (t.hitFlash || 0) * 0.8; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
       if (t.tent) t.tent.forEach((m, i) => { m.rotation.z = Math.sin(view.t * 5 + i) * 0.35; });
       if (t.moons) t.moons.forEach((m, i) => { m.visible = i < t.hp; const a = view.t * 2 + i * 2.1; m.position.set(Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0); });
       if (t.shieldMesh) { t.shieldMesh.visible = !!t.shield; t.shieldMesh.rotation.y = view.t * 0.6; }
@@ -229,16 +278,11 @@ export class World {
     }
     this.points.geometry.attributes.color.needsUpdate = true; this.points.geometry.attributes.position.needsUpdate = true;
 
-    // The camera leans a little towards the pointer and bobs on the beat, which sells the
-    // feeling of riding the rail without ever moving the aim out from under the player.
-    const px = view.pointer.in ? (view.pointer.x / this.W - 0.5) : 0, py = view.pointer.in ? (view.pointer.y / this.H - 0.5) : 0;
-    this.look.x += (px - this.look.x) * Math.min(1, dt * 3); this.look.y += (py - this.look.y) * Math.min(1, dt * 3);
-    this.camera.position.set(this.look.x * 0.8, -this.look.y * 0.5 + pulse * 0.06, CAM_Z);
-    this.camera.lookAt(this.look.x * 2, -this.look.y * 1.2, -40);
-    this.emitter.rotation.z = view.t * 2; this.emitter.scale.setScalar(1 + pulse * 0.4);
+    this.emitter.rotation.z = view.t * 2; this.emitter.scale.setScalar(1 + pulse * 0.2);
 
-    this.bloom.strength = 0.75 + pulse * 0.45 + view.flash * 0.6;
-    this.renderer.toneMappingExposure = 0.95 + view.flash * 0.5;
+    // Getting hit no longer brightens the whole screen; the page shows a soft red edge instead.
+    this.bloom.strength = 0.7 + pulse * 0.2 + view.flash * 0.1 * this.pulseK;
+    this.renderer.toneMappingExposure = 0.95;
     this.composer.render(dt);
   }
 }
