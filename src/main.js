@@ -13,7 +13,7 @@ const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); worl
 window.__app = { renderer: world.renderer };
 
 let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0;
-let queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
+let view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
 
@@ -36,14 +36,21 @@ function speedOf() { return (0.1 + 0.03 * diff) * (stage.bpm / 110); }
 function spawn(type, x, y, o = {}) {
   const t = { type, x, y, z: o.z ?? SPAWN_Z, vx: o.vx || 0, vy: o.vy || 0, va: o.va || 0, vz: o.vz ?? speedOf() * 135, hp: HP[type], pend: 0, ll: 0,
     rot: Math.random() * 6, spin: (Math.random() - 0.5) * 3, shape: stage.shapes[Math.floor(Math.random() * stage.shapes.length)], ci: Math.random() < 0.5 ? 1 : 2, dead: false, gone: false };
+  // Each target belongs to the view it spawned in, so it keeps coming from that side even
+  // after the camera turns again.
+  t.basis = world.basis(o.view || view); t.fz = 0;
   t.max = t.hp; targets.push(t); world.addTarget(t); return t;
 }
 function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2800); }
 function pop(txt) { const e = document.createElement('div'); e.className = 'pop'; e.textContent = txt; e.style.left = ptr.x + 'px'; e.style.top = ptr.y + 'px'; $('stage').append(e); setTimeout(() => e.remove(), 1000); }
 
 function startWave() {
-  queue = buildWave(stage, wave, diff); waveT = 0; ws = { hit: 0, miss: 0, dmg: 0 };
-  const pat = stage.waves[wave % 4]; $('wv').textContent = `Wave ${wave + 1} of 4 · ${pat}`; toast(`Wave ${wave + 1}: ${pat}`);
+  // Turn to face this wave's direction first; when the view changes, the first enemies wait
+  // a beat or two longer so they arrive after the turn has settled.
+  const next = stage.views[wave % 4], delay = next === view ? 0 : 1.2; view = next;
+  queue = buildWave(stage, wave, diff).map(e => ({ ...e, at: e.at + delay })); waveT = 0; ws = { hit: 0, miss: 0, dmg: 0 };
+  const pat = stage.waves[wave % 4], from = view === 'ahead' ? '' : view === 'behind' ? ' · from behind' : view === 'up' ? ' · from above' : ` · from the ${view}`;
+  $('wv').textContent = `Wave ${wave + 1} of 4 · ${pat}${from}`; toast(`Wave ${wave + 1}: ${pat}${from}`);
 }
 function endWave() {
   const d = direct(diff, ws); diff = d.diff;
@@ -51,6 +58,7 @@ function endWave() {
   wave++; if (wave >= 4) startBoss(); else startWave();
 }
 function startBoss() {
+  view = 'ahead';
   boss = spawn('core', 0, 0, { z: BOSS_Z, vz: 0 }); boss.hp = boss.max = Math.round(HP.core * diff); boss.shield = true;
   for (let i = 0; i < 6; i++) { const p = spawn('petal', 0, 0, { z: BOSS_Z + 1, vz: 0 }); p.ang = i / 6 * Math.PI * 2; }
   bossT = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
@@ -112,7 +120,7 @@ function showReady() {
 function clearField() { targets.forEach(t => world.removeTarget(t)); targets = []; shots = []; locks = []; }
 function play() {
   music.init(); music.ac.resume?.();
-  clearField(); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
+  clearField(); view = 'ahead'; score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
   state = 'play'; hideOv(); applyStage(); music.start(stage);
   // #guardian in the URL skips straight to the guardian, for testing and recording.
   if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
@@ -183,9 +191,11 @@ function update(dt) {
     if (t.va) { const a = Math.atan2(t.y, t.x) + t.va * dt, r = Math.hypot(t.x, t.y); t.x = Math.cos(a) * r; t.y = Math.sin(a) * r; }
     if (t.type === 'shard') { t.x *= 1 - dt * 0.6; t.y *= 1 - dt * 0.6; }
     t.x += t.vx * dt; t.y += t.vy * dt; t.z += t.vz * dt;
-    if (t.z > PASS_Z) {
+    // Enemies from the walls also drift back with the ride, sliding past beside you.
+    t.fz += t.basis.side * stage.bpm / 110 * 9 * dt;
+    if (t.z > PASS_Z || t.fz > 45) {
       t.gone = true;
-      if (state === 'play') { if (t.type === 'shard') damage(); else if (t.type === 'note' || t.type === 'big') { ws.miss++; tot.miss++; combo = 0; } }
+      if (state === 'play') { if (t.type === 'shard' && t.z > PASS_Z) damage(); else if (t.type === 'note' || t.type === 'big') { ws.miss++; tot.miss++; combo = 0; } }
     }
   }
   targets = targets.filter(t => { if (t.dead || t.gone) { world.removeTarget(t); return false; } return true; });
@@ -202,10 +212,9 @@ let last = performance.now() / 1000, t = 0;
 function frame() {
   const tp = performance.now() / 1000, dt = Math.min(0.05, tp - last); last = tp;
   if (state !== 'pause') { update(dt); t += dt; }
-  // A new camera angle every 8 bars of play (about 15 to 20 seconds), back to straight-on
-  // for the guardian so the core is easy to read; the menus drift through angles slowly.
-  const angle = boss ? 0 : state === 'play' ? 1 + Math.floor((music.bar || 0) / 8) % 5 : Math.floor(t / 12) % 6;
-  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, angle });
+  // In the menus the camera looks around the tunnel on its own, a new direction every 9 seconds.
+  if (state !== 'play' && state !== 'pause') view = ['ahead', 'right', 'behind', 'left', 'up'][Math.floor(t / 9) % 5];
+  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, view });
   requestAnimationFrame(frame);
 }
 showReady(); requestAnimationFrame(frame);

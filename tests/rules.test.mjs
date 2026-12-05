@@ -1,8 +1,8 @@
 // Run with: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGES, validateStage, SCALES } from '../src/stages.js';
-import { degToMidi, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, seeded, MAX_LOCKS } from '../src/rules.js';
+import { STAGES, validateStage, SCALES, VIEWS } from '../src/stages.js';
+import { degToMidi, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, seeded, MAX_LOCKS, viewDir, turn } from '../src/rules.js';
 
 test('every stage is playable and ids are unique', () => {
   for (const s of STAGES) assert.deepEqual(validateStage(s), [], s.id);
@@ -82,4 +82,19 @@ test('waves are sorted, sized by intensity and keep shards in bounds', () => {
 
 test('the same seed builds the same wave', () => {
   assert.deepEqual(buildWave(STAGES[2], 1, 1, seeded(3)), buildWave(STAGES[2], 1, 1, seeded(3)));
+});
+
+test('views point where they say and the camera turns the short way', () => {
+  const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-9);
+  assert.ok(near(viewDir(VIEWS.ahead), [0, 0, -1]));
+  assert.ok(viewDir(VIEWS.behind)[2] > 0.9);
+  assert.ok(viewDir(VIEWS.right)[0] > 0.8 && viewDir(VIEWS.left)[0] < -0.8);
+  assert.ok(viewDir(VIEWS.up)[1] > 0.4);
+  assert.ok(Math.abs(turn(-1.15, Math.PI)) < Math.PI); // left to behind goes the short way
+  assert.ok(Math.abs(turn(3, -3) - (2 * Math.PI - 6)) < 1e-9);
+});
+
+test('every stage turns at least once, and the later ones look behind', () => {
+  for (const s of STAGES) assert.ok(s.views.some(v => v !== 'ahead'), s.id);
+  assert.ok(STAGES.slice(2).every(s => s.views.includes('behind')));
 });

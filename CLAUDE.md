@@ -13,7 +13,9 @@ Read this first in every session so each one builds on the last instead of start
 ## Where things are
 
 - `index.html`: the page, the HUD, the menus and the three.js import map (pinned to three r169 on jsDelivr).
-- `src/stages.js`: the six stages as plain data, plus `validateStage()`. Add or change a stage here.
+- `src/stages.js`: the six stages as plain data, plus `validateStage()` and `VIEWS`. Add or change a stage here.
+  Each stage's `views` says which way the camera turns for each wave (ahead, right, left, up, behind); enemies in
+  that wave come from that direction. Guardians are always faced head-on.
 - `src/rules.js`: every game rule with no three.js, audio or DOM in it (timing, scoring, the director, wave
   building, music layers), so node can test it.
 - `src/audio.js`: the song, synthesised with Web Audio and scheduled ahead of the clock. Shots are notes on the

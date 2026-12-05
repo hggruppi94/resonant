@@ -5,21 +5,16 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { VIEWS } from './stages.js';
+import { viewDir, turn } from './rules.js';
 
 export const CAM_Z = 8, SPAWN_Z = -110, PASS_Z = 4, SX = 9, SY = 5.5, BOSS_Z = -38;
+const AHEAD = { f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], k: 1, side: 0 };
 export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, core: 3.4 };
 const SEED = new THREE.Color('#ffd54a'), SHARD = new THREE.Color('#ff2d55');
-// Viewpoints inside the tunnel: offsets from the centre line, a forward/back nudge and a tilt.
-// The first is the straight-on view every stage starts with.
-export const ANGLES = [
-  { x: 0, y: 0, z: 0, roll: 0 },
-  { x: -3.2, y: 1.4, z: -1, roll: 0.16 },
-  { x: 3, y: -1.6, z: 0, roll: -0.14 },
-  { x: 0, y: 3, z: 1, roll: 0.05 },
-  { x: 2.4, y: 2.2, z: -2, roll: -0.24 },
-  { x: -2.6, y: -2, z: 1, roll: 0.22 },
-];
-const RINGS = 22, STREAKS = 260, PARTS = 1600, SHOTS = 64, TRAIL = 8, RETICLES = 24;
+// The tunnel runs from 150 units ahead to 60 behind, so it is still there when you turn round.
+const TUNNEL = 210, BEHIND = 60;
+const RINGS = 30, STREAKS = 260, PARTS = 1600, SHOTS = 64, TRAIL = 8, RETICLES = 24;
 
 function starShape(r, ir) {
   const s = new THREE.Shape();
@@ -68,7 +63,7 @@ export class World {
     const ringGeo = new THREE.TorusGeometry(15, 0.07, 4, 6);
     for (let i = 0; i < RINGS; i++) {
       const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false });
-      const mesh = new THREE.Mesh(ringGeo, m); mesh.scale.set(1.45, 1, 1); mesh.userData.z = -150 + i * (150 / RINGS);
+      const mesh = new THREE.Mesh(ringGeo, m); mesh.scale.set(1.45, 1, 1); mesh.userData.z = -150 + i * (TUNNEL / RINGS);
       this.ringMats.push(m); this.rings.push(mesh); this.scene.add(mesh);
     }
 
@@ -104,7 +99,7 @@ export class World {
     this.pulseK = 0.35; this.t = 0; this.bg = new THREE.Color();
   }
 
-  newStreak(any) { return { x: (Math.random() - 0.5) * 60, y: (Math.random() - 0.5) * 36, z: any ? -150 + Math.random() * 150 : -150 }; }
+  newStreak(any) { return { x: (Math.random() - 0.5) * 60, y: (Math.random() - 0.5) * 36, z: any ? -150 + Math.random() * TUNNEL : -150 }; }
 
   resize(w, h) {
     this.W = Math.max(1, w); this.H = Math.max(1, h);
@@ -163,10 +158,29 @@ export class World {
   // The tunnel winds. Far away it swings wide; near the camera it straightens out, so the
   // things you aim at stay where they appear and only the scenery ahead keeps moving.
   bend(z) {
-    const d = Math.min(1, Math.max(0, (CAM_Z - z) / 150)), a = d * d, t = this.t;
+    const d = Math.min(1, Math.max(0, (CAM_Z - z) / 150)), a = d * d, t = this.t; // zero behind the camera
     return [Math.sin(t * 0.21 + z * 0.017) * 16 * a + Math.sin(t * 0.07) * 4 * a, Math.cos(t * 0.16 + z * 0.013) * 9 * a];
   }
-  pos(t) { const [bx, by] = this.bend(t.z); return this.v.set(t.x * SX + bx, t.y * SY + by, t.z); }
+  // A target's place in the world. Each target keeps the basis of the view it spawned in:
+  // f points from you towards where it came from, r and u spread the wave across that view.
+  // Depth counts down from the spawn distance; targets from the walls start closer (the wall
+  // is near) and those from behind a bit closer too. Side targets also slide back past you
+  // with the ride (fz), which is what makes them feel like they are beside you.
+  pos(t) {
+    const b = t.basis || AHEAD, d = (CAM_Z - t.z) * b.k;
+    const x = b.f[0] * d + b.r[0] * t.x * SX + b.u[0] * t.y * SY;
+    const y = b.f[1] * d + b.r[1] * t.x * SX + b.u[1] * t.y * SY;
+    const z = CAM_Z + b.f[2] * d + b.r[2] * t.x * SX + b.u[2] * t.y * SY + (t.fz || 0);
+    const [bx, by] = this.bend(z);
+    return this.v.set(x + bx, y + by, z);
+  }
+  // The basis for a view: used when a target spawns, so it belongs to the view you are turning to.
+  basis(name) {
+    const v = VIEWS[name] || VIEWS.ahead, f = viewDir(v);
+    const fv = new THREE.Vector3(...f), rv = new THREE.Vector3().crossVectors(fv, new THREE.Vector3(0, 1, 0)).normalize(), uv = new THREE.Vector3().crossVectors(rv, fv);
+    const side = Math.abs(f[0]), back = Math.max(0, f[2]);
+    return { f, r: rv.toArray(), u: uv.toArray(), k: 1 - 0.55 * side - 0.4 * back, side };
+  }
 
   // Screen position and on-screen radius in CSS pixels, for lock-on.
   screen(t) {
@@ -186,22 +200,27 @@ export class World {
     }
   }
 
-  // The camera glides between a few viewpoints inside the tunnel (main.js picks a new one
-  // every few bars), banks into the bend ahead, and leans a little towards the pointer.
-  // Every move is eased over a couple of seconds, never a cut, so it stays comfortable.
+  // The camera turns to face where the wave is coming from: a wall, the ceiling, or all the
+  // way round to look behind. The turn is eased over about two seconds and always takes the
+  // short way round. It banks into the turn and into the bend ahead, and leans a little
+  // towards the pointer. Aiming is done through this same camera, so it always matches.
   moveCamera(dt, view, pulse) {
-    const a = ANGLES[(view.angle || 0) % ANGLES.length], e = Math.min(1, dt * 0.7);
-    const c = this.cam || (this.cam = { x: 0, y: 0, roll: 0, z: CAM_Z });
-    c.x += (a.x - c.x) * e; c.y += (a.y - c.y) * e; c.roll += (a.roll - c.roll) * e; c.z += (CAM_Z + a.z - c.z) * e;
+    const v = VIEWS[view.view] || VIEWS.ahead, e = Math.min(1, dt * 1.4);
+    const c = this.cam || (this.cam = { yaw: 0, pitch: 0, roll: 0 });
+    const dy = turn(c.yaw, v.yaw);
+    c.yaw += dy * e; c.pitch += (v.pitch - c.pitch) * e;
+    c.roll += (-dy * 0.3 - c.roll) * Math.min(1, dt * 2);
     const px = view.pointer.in ? (view.pointer.x / this.W - 0.5) : 0, py = view.pointer.in ? (view.pointer.y / this.H - 0.5) : 0;
     this.look.x += (px - this.look.x) * Math.min(1, dt * 3); this.look.y += (py - this.look.y) * Math.min(1, dt * 3);
-    const [lx, ly] = this.bend(-60), [nx] = this.bend(-20);
-    this.camera.position.set(c.x + this.look.x * 0.8, c.y - this.look.y * 0.5 + pulse * 0.03, c.z);
-    this.camera.lookAt(this.look.x * 2 + lx * 0.12, -this.look.y * 1.2 + ly * 0.12, -40);
-    // Bank: roll into the direction the tunnel is turning, on top of the viewpoint's own tilt.
-    this.camera.rotateZ(c.roll - (lx - nx) * 0.012);
+    const f = new THREE.Vector3(...viewDir(c)), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f);
+    const ahead = Math.max(0, Math.cos(c.yaw)), [lx, ly] = this.bend(-60), [nx] = this.bend(-20);
+    const cp = new THREE.Vector3(0, pulse * 0.03, CAM_Z).addScaledVector(r, this.look.x * 0.8).addScaledVector(u, -this.look.y * 0.5);
+    const tgt = cp.clone().addScaledVector(f, 40).addScaledVector(r, this.look.x * 2).addScaledVector(u, -this.look.y * 1.2);
+    tgt.x += lx * 0.12 * ahead; tgt.y += ly * 0.12 * ahead;
+    this.camera.position.copy(cp); this.camera.lookAt(tgt);
+    this.camera.rotateZ(c.roll - (lx - nx) * 0.012 * ahead);
     this.camera.updateMatrixWorld();
-    // Shots leave from just below the view, wherever the camera has moved to.
+    // Shots leave from just below the view, wherever the camera is facing.
     this.origin.set(0, -2.9, -4.8).applyMatrix4(this.camera.matrixWorld);
     this.emitter.position.copy(this.origin); this.emitter.quaternion.copy(this.camera.quaternion); this.emitter.rotateX(-Math.PI / 2);
   }
@@ -216,14 +235,14 @@ export class World {
     this.bg.copy(this.pal[0]).lerp(this.pal[1], 0.05 + 0.05 * Math.sin(view.t * 0.25));
     this.scene.background.copy(this.bg); this.scene.fog.color.copy(this.bg);
     for (let i = 0; i < RINGS; i++) {
-      const m = this.rings[i]; let z = m.userData.z + dt * speed * 22; if (z > CAM_Z) z -= 150 + CAM_Z;
+      const m = this.rings[i]; let z = m.userData.z + dt * speed * 22; if (z > CAM_Z + BEHIND) z -= TUNNEL;
       const [bx, by] = this.bend(z);
       m.userData.z = z; m.position.set(bx, by, z); m.rotation.z = view.t * 0.08 + z * 0.012;
-      const near = 1 - Math.min(1, (CAM_Z - z) / 150);
+      const near = 1 - Math.min(1, Math.abs(CAM_Z - z) / 150);
       this.ringMats[i].opacity = near * (0.4 + 0.3 * pulse);
     }
     for (let i = 0; i < STREAKS; i++) {
-      let s = this.streaks[i]; s.z += dt * speed * 60; if (s.z > CAM_Z) s = this.streaks[i] = this.newStreak(false);
+      let s = this.streaks[i]; s.z += dt * speed * 60; if (s.z > CAM_Z + BEHIND) s = this.streaks[i] = this.newStreak(false);
       const z2 = s.z - 1.5 - speed * 2, [ax, ay] = this.bend(s.z), [cx, cy] = this.bend(z2);
       this.streakPos.set([s.x + ax, s.y + ay, s.z, s.x + cx, s.y + cy, z2], i * 6);
     }
@@ -248,7 +267,7 @@ export class World {
     for (const t of view.targets) {
       if (!t.pend || !t.mesh || used >= RETICLES) continue;
       const r = this.reticles[used++], s = RADIUS[t.type] * 1.45 * (t.type === 'big' ? 1.2 : 1);
-      r.visible = true; r.position.copy(this.pos(t)); r.position.z += 0.5; r.scale.setScalar(s); r.rotation.z = view.t * 3;
+      r.visible = true; r.position.copy(this.pos(t)); r.quaternion.copy(this.camera.quaternion); r.scale.setScalar(s); r.rotation.z = view.t * 3;
       r.material.opacity = 0.9;
     }
     for (let i = used; i < RETICLES; i++) this.reticles[i].visible = false;

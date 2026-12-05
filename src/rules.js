@@ -79,3 +79,11 @@ export function seeded(seed) {
   let s = seed >>> 0;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
+
+// Unit direction for a view's yaw and pitch. Yaw 0 looks down the tunnel (-z), positive yaw
+// turns right, and yaw of pi looks back the way you came.
+export function viewDir(v) {
+  return [Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch)];
+}
+// The shortest signed turn from angle a to angle b, so the camera never spins the long way.
+export const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
