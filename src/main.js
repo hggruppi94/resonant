@@ -1,5 +1,5 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
-import { STAGES, SCALE_NAMES } from './stages.js';
+import { STAGES, SCALE_NAMES, REALMS } from './stages.js';
 import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
@@ -13,7 +13,7 @@ const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); worl
 window.__app = { renderer: world.renderer };
 
 let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0;
-let view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
+let bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
 
@@ -47,7 +47,9 @@ function pop(txt) { const e = document.createElement('div'); e.className = 'pop'
 function startWave() {
   // Turn to face this wave's direction first; when the view changes, the first enemies wait
   // a beat or two longer so they arrive after the turn has settled.
-  const next = stage.views[wave % 4], delay = next === view ? 0 : 1.2; view = next;
+  const next = stage.views[wave % 4]; let delay = next === view ? 0 : 1.2; view = next;
+  // A new realm comes through a portal; the wave waits until you are through it.
+  delay = Math.max(delay, world.portalTo(stage.realms[wave % 4], view));
   queue = buildWave(stage, wave, diff).map(e => ({ ...e, at: e.at + delay })); waveT = 0; ws = { hit: 0, miss: 0, dmg: 0 };
   const pat = stage.waves[wave % 4], from = view === 'ahead' ? '' : view === 'behind' ? ' · from behind' : view === 'up' ? ' · from above' : ` · from the ${view}`;
   $('wv').textContent = `Wave ${wave + 1} of 4 · ${pat}${from}`; toast(`Wave ${wave + 1}: ${pat}${from}`);
@@ -59,6 +61,12 @@ function endWave() {
 }
 function startBoss() {
   view = 'ahead';
+  // The guardian waits in its lair: go through the portal first, then it rises.
+  const wait = world.portalTo(stage.lair, 'ahead');
+  if (wait) { bossWait = wait; $('wv').textContent = 'Guardian ahead'; toast('A portal opens…'); return; }
+  spawnBoss();
+}
+function spawnBoss() {
   boss = spawn('core', 0, 0, { z: BOSS_Z, vz: 0 }); boss.hp = boss.max = Math.round(HP.core * diff); boss.shield = true;
   for (let i = 0; i < 6; i++) { const p = spawn('petal', 0, 0, { z: BOSS_Z + 1, vz: 0 }); p.ang = i / 6 * Math.PI * 2; }
   bossT = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
@@ -120,7 +128,7 @@ function showReady() {
 function clearField() { targets.forEach(t => world.removeTarget(t)); targets = []; shots = []; locks = []; }
 function play() {
   music.init(); music.ac.resume?.();
-  clearField(); view = 'ahead'; score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
+  clearField(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
   state = 'play'; hideOv(); applyStage(); music.start(stage);
   // #guardian in the URL skips straight to the guardian, for testing and recording.
   if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
@@ -166,6 +174,7 @@ function update(dt) {
     waveT += dt;
     while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
     tryLock();
+    if (bossWait > 0) { bossWait -= dt; if (bossWait <= 0) spawnBoss(); }
     if (boss && !boss.dead) {
       boss.shield = targets.some(t => t.type === 'petal' && !t.dead);
       bossT += dt;
@@ -199,7 +208,7 @@ function update(dt) {
     }
   }
   targets = targets.filter(t => { if (t.dead || t.gone) { world.removeTarget(t); return false; } return true; });
-  if (state === 'play' && !boss && !queue.length && !targets.length && !shots.length && waveT > 1) endWave();
+  if (state === 'play' && !boss && bossWait <= 0 && !queue.length && !targets.length && !shots.length && waveT > 1) endWave();
   music.layer = layerFor(combo, wave, !!boss);
   flash = Math.max(0, flash - dt * 2);
   $('sc').textContent = score.toLocaleString(); $('cb').textContent = 'Combo ' + combo; $('hf').style.width = Math.max(0, harmony) + '%';
@@ -213,7 +222,12 @@ function frame() {
   const tp = performance.now() / 1000, dt = Math.min(0.05, tp - last); last = tp;
   if (state !== 'pause') { update(dt); t += dt; }
   // In the menus the camera looks around the tunnel on its own, a new direction every 9 seconds.
-  if (state !== 'play' && state !== 'pause') view = ['ahead', 'right', 'behind', 'left', 'up'][Math.floor(t / 9) % 5];
+  if (state !== 'play' && state !== 'pause') {
+    view = ['ahead', 'right', 'behind', 'left', 'up'][Math.floor(t / 9) % 5];
+    // The menus tour every realm through portals, one every 14 seconds.
+    const tour = REALMS[Math.floor(t / 14) % REALMS.length];
+    if (tour !== world.realmName) world.portalTo(tour, view);
+  }
   world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, view });
   requestAnimationFrame(frame);
 }

@@ -12,6 +12,9 @@ export const SCALE_NAMES = {
   major: 'Major', minor: 'Minor', dorian: 'Dorian', lydian: 'Lydian',
   penta: 'Major pentatonic', minpenta: 'Minor pentatonic',
 };
+// The environments a stage can pass through (built in realms.js). One per wave, plus a lair
+// for the guardian; a portal opens whenever the next one differs.
+export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism'];
 export const SHAPES = ['orb', 'cube', 'star', 'jelly', 'ring', 'petal'];
 export const PATTERNS = ['rain', 'stream', 'spiral', 'bloom'];
 
@@ -30,17 +33,17 @@ export const VIEWS = {
 // targets fly in, so the stages climb in tempo from Tidal to Ember.
 export const STAGES = [
   { id: 'tidal', name: 'Tidal', line: 'A reef that glows at midnight, breathing in slow minor tones.', boss: 'The Lantern Mother',
-    palette: ['#03201f', '#19c3b1', '#ff7a59', '#f4f1e6'], scale: 'minpenta', bpm: 96, root: 50, shapes: ['jelly', 'orb'], waves: ['rain', 'stream', 'bloom', 'spiral'], views: ['ahead', 'right', 'left', 'ahead'] },
+    palette: ['#03201f', '#19c3b1', '#ff7a59', '#f4f1e6'], scale: 'minpenta', bpm: 96, root: 50, shapes: ['jelly', 'orb'], waves: ['rain', 'stream', 'bloom', 'spiral'], views: ['ahead', 'right', 'left', 'ahead'], realms: ['conduit', 'horizon', 'hall', 'conduit'], lair: 'horizon' },
   { id: 'verdant', name: 'Verdant', line: 'A forest growing in fast-forward, every petal a bright chord.', boss: 'The First Seed',
-    palette: ['#0a1a0c', '#5fd36a', '#ff8fb1', '#f5fbe9'], scale: 'penta', bpm: 104, root: 55, shapes: ['petal', 'orb'], waves: ['bloom', 'rain', 'spiral', 'stream'], views: ['ahead', 'left', 'up', 'right'] },
+    palette: ['#0a1a0c', '#5fd36a', '#ff8fb1', '#f5fbe9'], scale: 'penta', bpm: 104, root: 55, shapes: ['petal', 'orb'], waves: ['bloom', 'rain', 'spiral', 'stream'], views: ['ahead', 'left', 'up', 'right'], realms: ['hall', 'conduit', 'prism', 'canyon'], lair: 'orrery' },
   { id: 'frost', name: 'Frost', line: 'An ice cathedral ringing like struck glass.', boss: 'The Glass Bell',
-    palette: ['#0a1620', '#9fe3ff', '#c7b8ff', '#ffffff'], scale: 'lydian', bpm: 110, root: 57, shapes: ['cube', 'star'], waves: ['stream', 'spiral', 'rain', 'bloom'], views: ['ahead', 'right', 'behind', 'left'] },
+    palette: ['#0a1620', '#9fe3ff', '#c7b8ff', '#ffffff'], scale: 'lydian', bpm: 110, root: 57, shapes: ['cube', 'star'], waves: ['stream', 'spiral', 'rain', 'bloom'], views: ['ahead', 'right', 'behind', 'left'], realms: ['conduit', 'hall', 'prism', 'horizon'], lair: 'hall' },
   { id: 'orbit', name: 'Orbit', line: 'Rings of light circling a sleeping planet.', boss: 'The Halo Engine',
-    palette: ['#060a1f', '#5b8cff', '#ffd36e', '#f2f4ff'], scale: 'lydian', bpm: 116, root: 53, shapes: ['ring', 'star'], waves: ['spiral', 'bloom', 'stream', 'rain'], views: ['up', 'left', 'behind', 'right'] },
+    palette: ['#060a1f', '#5b8cff', '#ffd36e', '#f2f4ff'], scale: 'lydian', bpm: 116, root: 53, shapes: ['ring', 'star'], waves: ['spiral', 'bloom', 'stream', 'rain'], views: ['up', 'left', 'behind', 'right'], realms: ['orrery', 'conduit', 'horizon', 'prism'], lair: 'orrery' },
   { id: 'neon', name: 'Neon', line: 'Rain over a city that hums in the dark.', boss: 'The Static Saint',
-    palette: ['#120818', '#ff3d9a', '#2ee6d6', '#fbefff'], scale: 'minor', bpm: 124, root: 48, shapes: ['cube', 'ring'], waves: ['rain', 'spiral', 'stream', 'bloom'], views: ['ahead', 'behind', 'right', 'left'] },
+    palette: ['#120818', '#ff3d9a', '#2ee6d6', '#fbefff'], scale: 'minor', bpm: 124, root: 48, shapes: ['cube', 'ring'], waves: ['rain', 'spiral', 'stream', 'bloom'], views: ['ahead', 'behind', 'right', 'left'], realms: ['canyon', 'conduit', 'canyon', 'hall'], lair: 'prism' },
   { id: 'ember', name: 'Ember', line: 'A volcano singing its loudest song.', boss: 'The Magma Choir',
-    palette: ['#1c0904', '#ff5a1f', '#ffc23d', '#fff1dc'], scale: 'dorian', bpm: 132, root: 52, shapes: ['star', 'petal'], waves: ['stream', 'bloom', 'spiral', 'rain'], views: ['right', 'behind', 'left', 'up'] },
+    palette: ['#1c0904', '#ff5a1f', '#ffc23d', '#fff1dc'], scale: 'dorian', bpm: 132, root: 52, shapes: ['star', 'petal'], waves: ['stream', 'bloom', 'spiral', 'rain'], views: ['right', 'behind', 'left', 'up'], realms: ['conduit', 'canyon', 'horizon', 'prism'], lair: 'orrery' },
 ];
 
 // Returns a list of problems with a stage, empty when it is playable. The tests run every
@@ -59,6 +62,8 @@ export function validateStage(s) {
   if (!Array.isArray(s.shapes) || !s.shapes.length || !s.shapes.every(x => SHAPES.includes(x))) bad.push('shapes');
   if (!Array.isArray(s.waves) || s.waves.length !== 4 || !s.waves.every(x => PATTERNS.includes(x))) bad.push('waves');
   if (!Array.isArray(s.views) || s.views.length !== 4 || !s.views.every(x => VIEWS[x])) bad.push('views');
+  if (!Array.isArray(s.realms) || s.realms.length !== 4 || !s.realms.every(x => REALMS.includes(x))) bad.push('realms');
+  if (!REALMS.includes(s.lair)) bad.push('lair');
   if (!s.boss) bad.push('boss');
   return bad;
 }

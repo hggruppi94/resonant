@@ -98,3 +98,7 @@ test('every stage turns at least once, and the later ones look behind', () => {
   for (const s of STAGES) assert.ok(s.views.some(v => v !== 'ahead'), s.id);
   assert.ok(STAGES.slice(2).every(s => s.views.includes('behind')));
 });
+
+test('stages travel through several realms', () => {
+  for (const s of STAGES) assert.ok(new Set([...s.realms, s.lair]).size >= 3, s.id);
+});

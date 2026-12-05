@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { VIEWS } from './stages.js';
 import { viewDir, turn } from './rules.js';
+import { buildRealm } from './realms.js';
 
 export const CAM_Z = 8, SPAWN_Z = -110, PASS_Z = 4, SX = 9, SY = 5.5, BOSS_Z = -38;
 const AHEAD = { f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], k: 1, side: 0 };
@@ -14,7 +15,7 @@ export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, co
 const SEED = new THREE.Color('#ffd54a'), SHARD = new THREE.Color('#ff2d55');
 // The tunnel runs from 150 units ahead to 60 behind, so it is still there when you turn round.
 const TUNNEL = 210, BEHIND = 60;
-const RINGS = 30, STREAKS = 260, PARTS = 1600, SHOTS = 64, TRAIL = 8, RETICLES = 24;
+const STREAKS = 260, PARTS = 1600, SHOTS = 64, TRAIL = 8, RETICLES = 24;
 
 function starShape(r, ir) {
   const s = new THREE.Shape();
@@ -46,7 +47,7 @@ export class World {
     r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400); this.camera.position.set(0, 0, CAM_Z);
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1200); this.camera.position.set(0, 0, CAM_Z);
     this.scene.fog = new THREE.FogExp2(0x000000, 0.011);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 0.7); this.scene.add(this.hemi);
     this.key = new THREE.PointLight(0xffffff, 250, 0, 2); this.key.position.set(0, 3, CAM_Z); this.scene.add(this.key);
@@ -59,13 +60,12 @@ export class World {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.9, 0.55, 0.12); this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
-    this.ringMats = []; this.rings = [];
-    const ringGeo = new THREE.TorusGeometry(15, 0.07, 4, 6);
-    for (let i = 0; i < RINGS; i++) {
-      const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false });
-      const mesh = new THREE.Mesh(ringGeo, m); mesh.scale.set(1.45, 1, 1); mesh.userData.z = -150 + i * (TUNNEL / RINGS);
-      this.ringMats.push(m); this.rings.push(mesh); this.scene.add(mesh);
-    }
+    // The environment around you is a realm (see realms.js). The next realm is built in its own
+    // scene and drawn into a render target, which the portal disc shows as a window into it.
+    this.realm = null; this.next = null; this.portal = null; this.bendK = 1;
+    this.nextScene = new THREE.Scene(); this.nextScene.fog = new THREE.FogExp2(0x000000, 0.01);
+    this.rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    this.buildPortal();
 
     this.streakPos = new Float32Array(STREAKS * 6); this.streaks = [];
     for (let i = 0; i < STREAKS; i++) this.streaks.push(this.newStreak(true));
@@ -104,6 +104,8 @@ export class World {
   resize(w, h) {
     this.W = Math.max(1, w); this.H = Math.max(1, h);
     this.renderer.setSize(this.W, this.H, false); this.composer.setSize(this.W, this.H);
+    const pr = this.renderer.getPixelRatio(); this.rt.setSize(Math.round(this.W * pr * 0.6), Math.round(this.H * pr * 0.6));
+    this.portalMat.uniforms.res.value.set(this.W * pr, this.H * pr);
     // On tall screens widen the vertical view so the sides of the tunnel stay in shot.
     const aspect = this.W / this.H; this.camera.aspect = aspect;
     this.camera.fov = aspect < 1 ? 2 * Math.atan(Math.tan(30 * Math.PI / 180) / Math.max(0.55, aspect) * 0.8) * 180 / Math.PI : 60;
@@ -114,9 +116,50 @@ export class World {
     const p = this.pal = stage.palette.map(c => new THREE.Color(c));
     this.scene.background = p[0].clone(); this.scene.fog.color.copy(p[0]);
     this.hemi.color.copy(p[3]); this.hemi.groundColor.copy(p[0]); this.key.color.copy(p[3]);
-    this.ringMats.forEach(m => m.color.copy(p[1])); this.streakMat.color.copy(p[3]);
+    this.streakMat.color.copy(p[3]);
+    this.portalRim.material.color.copy(p[2]); this.portalInner.material.color.copy(p[3]);
+    this.setRealm(this.realm ? this.realm.name : 'conduit');
     this.trailMat.color.copy(p[2]); this.heads.forEach(h => h.material.color.copy(p[2]));
     this.reticles.forEach(r => r.material.color.copy(p[3])); this.emitter.material.color.copy(p[3]);
+  }
+
+  // Swap straight to a realm, with no portal (stage start and palette changes).
+  setRealm(name) {
+    if (this.next) { this.nextScene.remove(this.next.group); this.next.dispose(); this.next = null; this.portal = null; this.portalGroup.visible = false; }
+    if (this.realm) { this.scene.remove(this.realm.group); this.realm.dispose(); }
+    this.realm = buildRealm(name, this.pal); this.scene.add(this.realm.group);
+    this.scene.fog.density = this.realm.fog; this.bendK = this.realm.bend;
+  }
+  get realmName() { return this.next ? this.next.name : this.realm?.name; }
+
+  // Opens a portal to another realm. It appears far off in the direction you are about to
+  // face, flies at you showing the new realm inside it, and when it reaches you the whole
+  // environment becomes the new realm. Takes about 2.7 seconds.
+  portalTo(name, viewName) {
+    if (name === this.realmName) return 0;
+    if (this.next) { this.nextScene.remove(this.next.group); this.next.dispose(); }
+    this.next = buildRealm(name, this.pal); this.nextScene.add(this.next.group);
+    this.portal = { d: 130, f: new THREE.Vector3(...viewDir(VIEWS[viewName] || VIEWS.ahead)) };
+    this.portalGroup.visible = true;
+    return 2.9;
+  }
+  buildPortal() {
+    const g = this.portalGroup = new THREE.Group(); g.visible = false;
+    this.portalMat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: this.rt.texture }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+      // The disc shows the next realm at the same screen position it would really be, so it
+      // reads as a window. A gentle swirl at the rim blends the two worlds.
+      fragmentShader: `uniform sampler2D map; uniform vec2 res; uniform float time; varying vec2 vUv;
+        void main(){ vec2 p = vUv - .5; float r = length(p) * 2.; vec2 uv = gl_FragCoord.xy / res;
+          float sw = smoothstep(.7, 1., r) * .02; uv += vec2(sin(atan(p.y, p.x) * 6. + time * 2.), cos(r * 9. - time * 3.)) * sw;
+          vec3 c = texture2D(map, uv).rgb; gl_FragColor = vec4(c * (1. - smoothstep(.9, 1., r) * .5), 1.); }`,
+      fog: false,
+    });
+    this.portalDisc = new THREE.Mesh(new THREE.CircleGeometry(14, 72), this.portalMat);
+    this.portalRim = new THREE.Mesh(new THREE.TorusGeometry(14.3, 0.7, 12, 96), new THREE.MeshBasicMaterial({ fog: false }));
+    this.portalInner = new THREE.Mesh(new THREE.TorusGeometry(13.4, 0.15, 6, 96), new THREE.MeshBasicMaterial({ fog: false, transparent: true, opacity: 0.8 }));
+    g.add(this.portalDisc, this.portalRim, this.portalInner); this.scene.add(g);
   }
 
   colorOf(t) { return t.type === 'seed' ? SEED : t.type === 'shard' ? SHARD : this.pal[t.ci]; }
@@ -158,7 +201,7 @@ export class World {
   // The tunnel winds. Far away it swings wide; near the camera it straightens out, so the
   // things you aim at stay where they appear and only the scenery ahead keeps moving.
   bend(z) {
-    const d = Math.min(1, Math.max(0, (CAM_Z - z) / 150)), a = d * d, t = this.t; // zero behind the camera
+    const d = Math.min(1, Math.max(0, (CAM_Z - z) / 150)), a = d * d * this.bendK, t = this.t; // zero behind the camera
     return [Math.sin(t * 0.21 + z * 0.017) * 16 * a + Math.sin(t * 0.07) * 4 * a, Math.cos(t * 0.16 + z * 0.013) * 9 * a];
   }
   // A target's place in the world. Each target keeps the basis of the view it spawned in:
@@ -234,13 +277,11 @@ export class World {
     // over about 25 seconds, so it moves without ever flashing.
     this.bg.copy(this.pal[0]).lerp(this.pal[1], 0.05 + 0.05 * Math.sin(view.t * 0.25));
     this.scene.background.copy(this.bg); this.scene.fog.color.copy(this.bg);
-    for (let i = 0; i < RINGS; i++) {
-      const m = this.rings[i]; let z = m.userData.z + dt * speed * 22; if (z > CAM_Z + BEHIND) z -= TUNNEL;
-      const [bx, by] = this.bend(z);
-      m.userData.z = z; m.position.set(bx, by, z); m.rotation.z = view.t * 0.08 + z * 0.012;
-      const near = 1 - Math.min(1, Math.abs(CAM_Z - z) / 150);
-      this.ringMats[i].opacity = near * (0.4 + 0.3 * pulse);
-    }
+    const ctx = { t: view.t, speed, pulse, bend: z => this.bend(z) };
+    this.realm.update(dt, ctx);
+    // Fog and winding ease towards what the realm wants, so a portal never snaps them.
+    this.bendK += (this.realm.bend - this.bendK) * Math.min(1, dt * 0.8);
+    this.scene.fog.density += (this.realm.fog - this.scene.fog.density) * Math.min(1, dt * 1.5);
     for (let i = 0; i < STREAKS; i++) {
       let s = this.streaks[i]; s.z += dt * speed * 60; if (s.z > CAM_Z + BEHIND) s = this.streaks[i] = this.newStreak(false);
       const z2 = s.z - 1.5 - speed * 2, [ax, ay] = this.bend(s.z), [cx, cy] = this.bend(z2);
@@ -302,6 +343,21 @@ export class World {
     // Getting hit no longer brightens the whole screen; the page shows a soft red edge instead.
     this.bloom.strength = 0.7 + pulse * 0.2 + view.flash * 0.1 * this.pulseK;
     this.renderer.toneMappingExposure = 0.95;
+    if (this.portal) {
+      const P = this.portal; P.d -= dt * 48 * Math.max(0.8, speed);
+      this.next.update(dt, ctx);
+      this.nextScene.background = this.bg; this.nextScene.fog.color.copy(this.bg); this.nextScene.fog.density = this.next.fog;
+      const g = this.portalGroup; g.position.set(0, 0, CAM_Z).addScaledVector(P.f, Math.max(0.5, P.d));
+      g.lookAt(this.camera.position); this.portalRim.rotation.z = view.t * 0.6; this.portalInner.rotation.z = -view.t * 1.1;
+      this.portalMat.uniforms.time.value = view.t;
+      this.renderer.setRenderTarget(this.rt); this.renderer.render(this.nextScene, this.camera); this.renderer.setRenderTarget(null);
+      if (P.d <= 1.5) {
+        // Through the portal: the new realm becomes the world.
+        this.scene.remove(this.realm.group); this.realm.dispose();
+        this.nextScene.remove(this.next.group); this.realm = this.next; this.scene.add(this.realm.group);
+        this.next = null; this.portal = null; g.visible = false;
+      }
+    }
     this.composer.render(dt);
   }
 }
