@@ -3,6 +3,7 @@ import { STAGES, SCALE_NAMES, REALMS } from './stages.js';
 import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
+import { loadAllArt } from './art.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -232,4 +233,6 @@ function frame() {
   requestAnimationFrame(frame);
 }
 showReady(); requestAnimationFrame(frame);
+// Load whatever generated realm art exists, then rebuild the current realm so it shows up.
+loadAllArt(REALMS).then(() => { if (world.realm && !world.portal) world.setRealm(world.realm.name); });
 window.__ready = true;
