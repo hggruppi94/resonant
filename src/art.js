@@ -37,7 +37,13 @@ function normalise(scene) {
   return { geo, map: mesh.material.map || null, aspect: size.x / size.y };
 }
 
-export function loadAllArt(names) { return Promise.all(names.map(loadRealm)); }
+// assets/realms/index.json lists the realms that have art (make_art.py writes it), so realms still
+// waiting on their art cost no requests and leave no missing-file errors in the console.
+export async function loadAllArt(names) {
+  let have = [];
+  try { const r = await fetch('assets/realms/index.json'); if (r.ok) have = await r.json(); } catch (e) { /* No art yet. */ }
+  return Promise.all(names.filter(n => have.includes(n)).map(loadRealm));
+}
 
 // Copies of a prop, tinted to the stage colour (the props are painted pale, so a tint recolours them).
 export function propMesh(art, key, count, color) {

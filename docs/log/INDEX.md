@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-05: Realms checked in a browser; realms without art no longer log missing-file errors [2026-12_01-07.md; art.js, make_art.py]
 - 2026-12-05: Realms and portals (six environments), plus a Qwen + TRELLIS.2 art pipeline for them [2026-12_01-07.md; realms.js, art.js, world.js, tools/art/]
 - 2026-12-05: The camera turns to face each wave (walls, ceiling, behind); enemies come from that side [2026-12_01-07.md; stages.js, world.js, main.js]
 - 2026-12-05: The tunnel winds; gentler light pulse with an Off / Gentle / Full setting [2026-12_01-07.md; world.js, main.js, index.html]

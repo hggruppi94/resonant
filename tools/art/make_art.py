@@ -122,6 +122,10 @@ def main():
                "props": {n: f"{n}.glb" for n in spec["realms"][r]["props"] if (d / f"{n}.glb").exists()}}
         (d / "manifest.json").write_text(json.dumps(man, indent=2), encoding="utf-8")
         print(f"{r}: backdrop {'yes' if man['backdrop'] else 'no'}, props {', '.join(man['props']) or 'none'}")
+    # One index of every realm that has art, so the game fetches only those manifests and the
+    # live page logs no missing-file errors for realms still waiting on their art.
+    have = sorted(d.name for d in OUT.iterdir() if (d / "manifest.json").exists())
+    (OUT / "index.json").write_text(json.dumps(have), encoding="utf-8")
     print("Done. Open the game to see it, then commit assets/realms when you like it.")
 
 

@@ -11,7 +11,7 @@ const store = { get(k, d) { try { return +localStorage.getItem(k) || d; } catch 
 
 const cv = $('cv'), world = new World(cv), music = new Music();
 const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); world.resize(r.width, r.height); }); ro.observe(cv);
-window.__app = { renderer: world.renderer };
+window.__app = { renderer: world.renderer, world };
 
 let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0;
 let bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
