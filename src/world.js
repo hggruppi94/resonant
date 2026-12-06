@@ -134,14 +134,15 @@ export class World {
 
   // Opens a portal to another realm. It appears far off in the direction you are about to
   // face, flies at you showing the new realm inside it, and when it reaches you the whole
-  // environment becomes the new realm. Takes about 2.7 seconds.
+  // environment becomes the new realm. Takes about 0.7 seconds, which is shorter than the camera's
+  // turn between waves, so a realm change adds almost no time to a stage (Hayden asked for near-seamless).
   portalTo(name, viewName) {
     if (name === this.realmName) return 0;
     if (this.next) { this.nextScene.remove(this.next.group); this.next.dispose(); }
     this.next = buildRealm(name, this.pal); this.nextScene.add(this.next.group);
-    this.portal = { d: 130, f: new THREE.Vector3(...viewDir(VIEWS[viewName] || VIEWS.ahead)) };
+    this.portal = { d: 60, f: new THREE.Vector3(...viewDir(VIEWS[viewName] || VIEWS.ahead)) };
     this.portalGroup.visible = true;
-    return 2.9;
+    return 0.7;
   }
   buildPortal() {
     const g = this.portalGroup = new THREE.Group(); g.visible = false;
@@ -344,7 +345,7 @@ export class World {
     this.bloom.strength = 0.7 + pulse * 0.2 + view.flash * 0.1 * this.pulseK;
     this.renderer.toneMappingExposure = 0.95;
     if (this.portal) {
-      const P = this.portal; P.d -= dt * 48 * Math.max(0.8, speed);
+      const P = this.portal; P.d -= dt * 85 * Math.max(0.8, speed);
       this.next.update(dt, ctx);
       this.nextScene.background = this.bg; this.nextScene.fog.color.copy(this.bg); this.nextScene.fog.density = this.next.fog;
       const g = this.portalGroup; g.position.set(0, 0, CAM_Z).addScaledVector(P.f, Math.max(0.5, P.d));
