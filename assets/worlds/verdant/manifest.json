@@ -1,0 +1,9 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "fern": "fern.glb",
+    "bud": "bud.glb",
+    "tree": "tree.glb"
+  },
+  "guardian": "guardian.glb"
+}

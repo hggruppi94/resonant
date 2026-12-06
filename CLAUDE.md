@@ -2,8 +2,8 @@
 
 A rhythm rail shooter for the browser, built by Hayden. The player rides down a tunnel of light, holds and sweeps
 to lock up to eight targets, and lets go: every shot lands on the next sixteenth note and plays a note in the
-song's key. Six hand-built worlds (Tidal, Verdant, Frost, Orbit, Neon, Ember), each with its own palette, scale,
-tempo and guardian. A director reads every wave and turns the intensity up or down to fit the player.
+song's key. Seven hand-built worlds (Tidal, Verdant, Frost, Orbit, Neon, Ember, Cipher), each with its own palette,
+scale, tempo, art and guardian. A director reads every wave and turns the intensity up or down to fit the player.
 
 Resonant is a stand-alone game. It is inspired by the feel of synesthetic rail shooters, but every name, stage,
 guardian, sound and look is original: never borrow characters, music, names or art from any existing game.
@@ -13,7 +13,7 @@ Read this first in every session so each one builds on the last instead of start
 ## Where things are
 
 - `index.html`: the page, the HUD, the menus and the three.js import map (pinned to three r169 on jsDelivr).
-- `src/stages.js`: the six stages as plain data, plus `validateStage()` and `VIEWS`. Add or change a stage here.
+- `src/stages.js`: the seven stages as plain data, plus `validateStage()` and `VIEWS`. Add or change a stage here.
   Each stage's `views` says which way the camera turns for each wave (ahead, right, left, up, behind); enemies in
   that wave come from that direction. Guardians are always faced head-on.
 - `src/rules.js`: every game rule with no three.js, audio or DOM in it (timing, scoring, the director, wave
@@ -23,9 +23,11 @@ Read this first in every session so each one builds on the last instead of start
 - `src/world.js`: the three.js scene: the hex tunnel, star streaks, target meshes, shots, particles, reticles,
   the camera lean and the bloom that pulses on the beat.
 - `src/realms.js`: the six realms (whole environments) a stage rides through, with portals between them
-  (`World.portalTo`). `src/art.js` loads generated art from `assets/realms/<realm>/` when it exists.
+  (`World.portalTo`). `src/art.js` loads generated art from `assets/realms/<realm>/` when it exists, and each
+  world's own backdrop, props and guardian model from `assets/worlds/<stage id>/` when that world is chosen.
 - `tools/art/`: `MAKE_ART.bat` makes realm art on Hayden's PC (Qwen-Image-Edit via ComfyUI, then TRELLIS.2), using
-  platformer-1's `tools/trellis_stages` scripts. Prompts in `realm_art.json`; keep them original.
+  platformer-1's `tools/trellis_stages` scripts. Prompts in `realm_art.json` (realms) and
+  `world_art.json` (`--spec worlds`: each world's backdrop, props, guardian); keep them original.
   `shrink.mjs` compresses the art before it is committed (about 107 MB to 7 MB); make_art.py runs it.
 - `src/pad.js`: controller and keyboard input, read once a frame; `ASSIST` sets the aim assist.
 - `src/main.js`: game state, spawning, lock-on, the guardian, HUD and menus.
@@ -55,7 +57,6 @@ one-line entry at the top of `docs/log/INDEX.md`.
 
 ## Open ideas / next up
 
-- Guardian models made with Hunyuan3D or blender-skills, replacing the code-built cores (Hayden, Dec 4, 2026).
 - A trailer from a `#record` tour using frame-capture, with voiceover and captions (the LeonidaLOL pipeline).
 - The AI world-builder is a separate project. If it ever feeds Resonant, it must output stages that pass
   `validateStage()`.

@@ -1,0 +1,9 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "satellite": "satellite.glb",
+    "asteroid": "asteroid.glb",
+    "beacon": "beacon.glb"
+  },
+  "guardian": "guardian.glb"
+}
