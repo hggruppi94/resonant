@@ -2,35 +2,12 @@
   "fade": 0.4,
   "card": 4,
   "cuts": [
-    {
-      "seg": "A",
-      "from": 0.5,
-      "len": 6
-    },
-    {
-      "seg": "B",
-      "from": 1,
-      "len": 6
-    },
-    {
-      "seg": "C",
-      "from": 1,
-      "len": 6
-    },
-    {
-      "seg": "E",
-      "from": 1,
-      "len": 6
-    },
-    {
-      "seg": "D",
-      "from": 1,
-      "len": 6
-    },
-    {
-      "seg": "F",
-      "from": 0,
-      "len": "kill+1.5"
-    }
+    { "seg": "A", "from": 0.5, "len": 5.5 },
+    { "seg": "B", "from": 1, "len": 5.5 },
+    { "seg": "C", "from": 1, "len": 5.5 },
+    { "seg": "D", "from": 1, "len": 5.5 },
+    { "seg": "E", "from": 1, "len": 5.5 },
+    { "seg": "F", "from": 1, "len": 5.5 },
+    { "seg": "G", "from": 0, "len": "kill+1.5" }
   ]
 }
