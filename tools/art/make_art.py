@@ -3,7 +3,10 @@
 # It reuses platformer-1's own scripts (tools/trellis_stages/qwen_edit.py and trellis.py) rather than
 # copying them, so any fix made there helps here too.
 #
-#   python tools/art/make_art.py [realm ...] [--only backdrops|props] [--seeds 2]
+#   python tools/art/make_art.py [realm ...] [--only backdrops|props|pictures] [--seeds 2] [--spec realms|worlds]
+#
+# --spec worlds reads world_art.json instead: each world's own backdrop, props and guardian, written to
+# assets/worlds/<world>/. --only pictures stops before the 3D step, so the pictures can be picked first.
 #
 # For each realm in tools/art/realm_art.json it paints a wide backdrop and one picture per prop (several
 # seeds, the best kept by hand later if wanted), builds each prop with TRELLIS.2, and writes everything to
@@ -22,6 +25,7 @@ TRELLIS_BAT = GAME_DEV / "ai3d/trellis_local/serve.bat"
 COMFY, TRELLIS = "http://127.0.0.1:8188", "http://127.0.0.1:7960"
 WORK = REPO / "tools/art/work"
 OUT = REPO / "assets/realms"
+SPECS = {"realms": "realm_art.json", "worlds": "world_art.json"}
 
 
 def up(url):
@@ -71,13 +75,23 @@ def free_comfy():
         print(f"(Could not ask ComfyUI to free memory: {e}. If TRELLIS.2 runs out of memory, close ComfyUI.)")
 
 
+def items(spec, job):
+    """Every 3D model a realm or world needs: its props, plus its guardian when it has one."""
+    out = {n: (d, spec["prop_style"]) for n, d in job.get("props", {}).items()}
+    if job.get("guardian"):
+        out["guardian"] = (job["guardian"], spec["guardian_style"])
+    return out
+
+
 def main():
+    global OUT
     if not PF1:
         sys.exit("Could not find platformer-1's tools/trellis_stages under Game_dev. Set GAME_DEV or edit PF1 at the top.")
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     opts = {sys.argv[i][2:]: sys.argv[i + 1] for i in range(1, len(sys.argv) - 1) if sys.argv[i].startswith("--")}
     args = [a for a in args if a not in opts.values()]
-    spec = json.loads((HERE / "realm_art.json").read_text(encoding="utf-8"))
+    spec = json.loads((HERE / SPECS[opts.get("spec", "realms")]).read_text(encoding="utf-8"))
+    OUT = REPO / spec.get("out", "assets/realms")
     realms = args or list(spec["realms"])
     only, seeds = opts.get("only"), int(opts.get("seeds", 2))
     WORK.mkdir(parents=True, exist_ok=True)
@@ -95,9 +109,10 @@ def main():
         if only != "props":
             jobs.append((d / "backdrop.png", f"Paint over the whole canvas: {job['backdrop']}. {spec['style']}. Wide panoramic view.", wide, 7, 1448))
         if only != "backdrops":
-            for name, desc in job["props"].items():
-                for s in range(seeds):
-                    jobs.append((WORK / f"{r}_{name}_{s}.png", f"{desc}. {spec['prop_style']}", square, 11 + s * 17, 1024))
+            for name, (desc, style) in items(spec, job).items():
+                # A guardian gets one extra picture to choose from, because it is the one everyone remembers.
+                for s in range(seeds + (name == "guardian")):
+                    jobs.append((WORK / f"{r}_{name}_{s}.png", f"{desc}. {style}", square, 11 + s * 17, 1024))
     # A shrunk backdrop is kept as backdrop.webp, which counts as made too.
     jobs = [j for j in jobs if not j[0].exists() and not j[0].with_suffix(".webp").exists()]
     if jobs:
@@ -110,12 +125,15 @@ def main():
 
     # Stage 2: props into 3D with TRELLIS.2. Seed 0's picture is used unless a <realm>_<prop>_pick.png exists
     # (copy whichever seed you prefer to that name to choose it).
+    if only == "pictures":
+        print(f"Pictures are in {WORK}. Copy the one you like to <name>_pick.png, then run again without --only.")
+        return
     if only != "backdrops":
         # Likewise TRELLIS.2 starts only when a model is missing.
-        if any(not (OUT / r / f"{n}.glb").exists() for r in realms for n in spec["realms"][r]["props"]):
+        if any(not (OUT / r / f"{n}.glb").exists() for r in realms for n in items(spec, spec["realms"][r])):
             start(TRELLIS_BAT, TRELLIS, "TRELLIS.2")
         for r in realms:
-            for name in spec["realms"][r]["props"]:
+            for name in items(spec, spec["realms"][r]):
                 glb = OUT / r / f"{name}.glb"
                 if glb.exists():
                     continue
@@ -131,7 +149,9 @@ def main():
         d = OUT / r
         bd = next((b for b in ("backdrop.webp", "backdrop.png") if (d / b).exists()), None)
         man = {"backdrop": bd,
-               "props": {n: f"{n}.glb" for n in spec["realms"][r]["props"] if (d / f"{n}.glb").exists()}}
+               "props": {n: f"{n}.glb" for n in spec["realms"][r].get("props", {}) if (d / f"{n}.glb").exists()}}
+        if (d / "guardian.glb").exists():
+            man["guardian"] = "guardian.glb"
         (d / "manifest.json").write_text(json.dumps(man, indent=2), encoding="utf-8")
         print(f"{r}: backdrop {'yes' if man['backdrop'] else 'no'}, props {', '.join(man['props']) or 'none'}")
     # One index of every realm that has art, so the game fetches only those manifests and the
@@ -141,7 +161,7 @@ def main():
     # Shrink the new art (about 107 MB to 7 MB) so the live page loads quickly. Needs node and the packages
     # listed at the top of shrink.mjs; without them the art still works, it is just large.
     try:
-        subprocess.run(["node", str(HERE / "shrink.mjs")], check=True, cwd=str(REPO))
+        subprocess.run(["node", str(HERE / "shrink.mjs"), str(OUT)], check=True, cwd=str(REPO))
     except Exception as e:
         print(f"(Could not shrink the art: {e}. Run node tools/art/shrink.mjs before committing it.)")
     print("Done. Open the game to see it, then commit assets/realms when you like it.")

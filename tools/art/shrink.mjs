@@ -12,7 +12,8 @@ import { prune, dedup, weld, simplify, textureCompress, quantize } from '@gltf-t
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 
-const OUT = new URL('../../assets/realms/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+// Shrinks assets/realms by default, or the folder given (make_art.py passes assets/worlds for --spec worlds).
+const OUT = process.argv[2] || new URL('../../assets/realms/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 // A prop already this small has been shrunk; shrinking again would only lose detail.
 const DONE = 2.5e6;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);

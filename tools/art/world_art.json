@@ -1,0 +1,72 @@
+{
+  "_about": "What tools/art/make_art.py --spec worlds asks Qwen-Image-Edit and TRELLIS.2 for: each world's own backdrop, three props that drift past in every realm of that world, and its guardian. Painted pale (white and grey light) so the game can recolour them to the world's palette. The key is called realms only so make_art.py reads both files the same way. Everything is original: no existing games, films, brands or characters.",
+  "out": "assets/worlds",
+  "style": "luminous dreamlike digital painting, soft volumetric glow, crisp light edges, rich depth, cinematic, no text, no people, no creatures, no logos",
+  "prop_style": "a single object centred on a plain flat light grey background, whole object in view, three-quarter view from slightly above, soft even studio light, clean silhouette, polished stylised 3D game asset, pale silver and white materials with glowing seams, no text, no background scenery",
+  "guardian_style": "one colossal original creature or entity centred on a plain flat light grey background, whole body in view, facing the viewer head-on, symmetrical, majestic and otherworldly rather than scary, soft even studio light, clean silhouette, polished stylised 3D game boss, pale silver, pearl and white materials with glowing seams and a bright glowing heart, no text, no background scenery",
+  "realms": {
+    "tidal": {
+      "backdrop": "a coral reef at midnight seen from deep under the sea, shafts of moonlight falling from the rippling surface far above, drifting glowing plankton, towering coral silhouettes, monochrome white and grey light on pure black",
+      "props": {
+        "coral": "a tall branching fan of coral with soft glowing polyps along every branch",
+        "shell": "a large spiral nautilus-like seashell with pearly chambers and glowing ridges",
+        "anemone": "a cluster of sea anemones with long flowing tendrils tipped with small lights, on a round rock"
+      },
+      "guardian": "The Lantern Mother: a vast translucent bell-shaped sea spirit with a ribbed glowing dome, dozens of small paper-like lanterns hanging from long flowing ribbons beneath it, a calm radiant core inside the dome"
+    },
+    "verdant": {
+      "backdrop": "a forest growing in fast-forward, colossal leaves and unfurling fern fronds reaching up into the dark, drifting pollen lights, vines spiralling up giant trunks, monochrome white and grey light on pure black",
+      "props": {
+        "fern": "a giant fern frond unfurling in a tight spiral, with glowing veins",
+        "bud": "a huge closed flower bud on a curling stem, petals edged with light",
+        "tree": "a small gnarled tree with a twisting trunk and a round crown of glowing leaves"
+      },
+      "guardian": "The First Seed: a colossal seed splitting open down its middle to reveal a glowing heart, crowned with unfurling young leaves, thick roots coiling beneath it like legs"
+    },
+    "frost": {
+      "backdrop": "a vast ice cathedral, frozen organ pipes rising into darkness, curtains of aurora light overhead, icicles and frost-covered arches, snow drifting, monochrome white and grey light on pure black",
+      "props": {
+        "icespire": "a cluster of tall sharp ice spires of different heights growing from one frozen base",
+        "chandelier": "an ornate chandelier made entirely of icicles and frozen glass droplets",
+        "snowflake": "a large flat six-pointed snowflake crystal with intricate fractal branches, standing upright"
+      },
+      "guardian": "The Glass Bell: an enormous ornate bell of faceted ice and glass, hairline cracks of light running over it, a crystal clapper glowing inside, a fringe of icicles around its rim and frost wings at its crown"
+    },
+    "orbit": {
+      "backdrop": "a sleeping planet filling the lower sky, wide rings of light circling it, moons and distant stars, the thin bright edge of a sunrise along its curve, monochrome white and grey light on pure black",
+      "props": {
+        "satellite": "a small old-fashioned satellite with a dish, solar panel wings and blinking lights",
+        "asteroid": "a lumpy asteroid with craters and a thin ring of tiny glowing debris around it",
+        "beacon": "a tall space beacon buoy with stacked rings and a glowing light at its tip"
+      },
+      "guardian": "The Halo Engine: a great mechanical sphere at the centre of several tilted concentric rings like a gyroscope, panels of light across the sphere, small thruster vents around the rings, one bright eye-like lens"
+    },
+    "neon": {
+      "backdrop": "a city at night in heavy rain seen from a rooftop, wet streets reflecting signs of pure light without any text, steam rising, power lines and water towers, monochrome white and grey light on pure black",
+      "props": {
+        "streetlamp": "a tall ornate streetlamp with a glowing lantern and chains of raindrops hanging from it",
+        "drone": "a small hovering delivery drone with four rotors and glowing light strips",
+        "watertank": "a rooftop water tank on tall stilts with glowing pipes and a ladder"
+      },
+      "guardian": "The Static Saint: a tall serene faceless figure in long flowing robes of chrome and cables, arms held open, a halo of antennae and small floating screens of static behind its head"
+    },
+    "ember": {
+      "backdrop": "a volcano erupting into a dark sky, rivers of lava running down its slopes, ash clouds lit from below, glowing embers drifting upward, monochrome white and grey light on pure black",
+      "props": {
+        "basalt": "a cluster of hexagonal basalt columns of different heights with glowing lava seams",
+        "vent": "a volcanic chimney vent of cracked rock with glowing magma inside its mouth",
+        "obsidian": "a jagged obsidian crystal formation with sharp glassy blades and glowing edges"
+      },
+      "guardian": "The Magma Choir: a towering formation of molten rock shaped like a cathedral organ, many open singing mouths set in its stone pipes, lava glowing inside each mouth, embers rising from its crown"
+    },
+    "cipher": {
+      "backdrop": "a cyberpunk megacity built of circuitry seen from inside, towers of glowing circuit traces and holographic panels without any text, a digital grid horizon, streams of data falling like rain, monochrome white and grey light on pure black",
+      "props": {
+        "server": "a tall sleek server tower with glowing circuit traces and rows of small lights",
+        "hologram": "a floating holographic panel frame made of thin glowing bars and glitching translucent tiles, no text",
+        "datacube": "a floating lattice cube of glowing wireframe edges with a smaller bright cube inside"
+      },
+      "guardian": "The Glitch Regent: a towering angular masked figure made of floating fragments of armour plates and circuit traces, pieces drifting apart and glitching, a crown of hovering shards, a glowing core in its chest"
+    }
+  }
+}
