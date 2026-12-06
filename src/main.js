@@ -4,6 +4,7 @@ import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt } from './art.js';
+import { Pad, AIM_SPEED, ASSIST } from './pad.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,6 +18,8 @@ let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, 
 let bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
+const pad = new Pad(); let padDown = false;
+pad.onConnect = (g, on) => toast(on ? 'Controller connected. Stick to aim, hold A or a trigger, let go to fire.' : 'Controller disconnected');
 
 // Light pulse setting. Gentle is the default; Off is the default when the device asks for
 // reduced motion. Saved per browser.
@@ -73,7 +76,7 @@ function spawnBoss() {
   bossT = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
 }
 function damage() {
-  harmony -= 10; flash = 1; combo = 0; ws.dmg++; tot.dmg++; music.hurt();
+  harmony -= 10; flash = 1; combo = 0; ws.dmg++; tot.dmg++; music.hurt(); pad.rumble(0.8, 0.4, 220);
   if (harmony <= 0) gameOver();
 }
 function kill(t, mult) {
@@ -103,7 +106,7 @@ function release() {
   const first = nextSixteenth(t0, music.lastBeat, q), on = isOnBeat(t0, music.lastBeat, bd), n = locks.length, mult = volleyMult(n, on);
   const degs = volleyDegrees(music.chord, n);
   locks.forEach((target, i) => { const t = first + i * q; shots.push({ target, t, t0, mult, side: (i % 2 ? 1 : -1) * (0.4 + 0.1 * i) }); music.note(degs[i], t); });
-  tot.bv = Math.max(tot.bv, n);
+  tot.bv = Math.max(tot.bv, n); pad.rumble(0, 0.15 + 0.05 * n, 60 + 10 * n);
   if (n === MAX_LOCKS) pop('OCTAVE ×2'); else if (on) pop('On beat ×1.5');
   locks = []; drawLockPips();
 }
@@ -160,14 +163,60 @@ $('ov').addEventListener('click', e => {
   else if (a === 'resume') { state = 'play'; hideOv(); music.start(stage); }
 });
 const setPtr = e => { const r = cv.getBoundingClientRect(); ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; };
+addEventListener('pointerdown', () => document.body.classList.remove('pad'));
 cv.addEventListener('pointerdown', e => { if (state !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* old browsers */ } ptr.down = true; setPtr(e); tryLock(); });
 cv.addEventListener('pointermove', e => { setPtr(e); ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; tryLock(); });
 cv.addEventListener('pointerleave', () => { ptr.in = false; });
 const up = () => { if (ptr.down) { ptr.down = false; release(); } };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && state === 'play') { state = 'pause'; music.stop(); showOv(`<p class="k">Paused</p><h2>${esc(stage.name)}</h2><button class="go" data-act="resume">Resume</button>`); }
+function pause() { state = 'pause'; music.stop(); showOv(`<p class="k">Paused</p><h2>${esc(stage.name)}</h2><button class="go" data-act="resume">Resume</button>`); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
+// Space and the arrows would scroll the page during play; they aim and lock instead.
+addEventListener('keydown', e => {
+  if (state === 'play' && /^(Space|Arrow)/.test(e.code)) e.preventDefault();
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (state === 'play') pause(); else if (state === 'pause') $('ov').querySelector('[data-act=resume]')?.click(); }
 });
+
+// The visible buttons a controller can move between: the menu card first, then the world
+// chips and the light-pulse setting.
+function menuButtons() {
+  const list = [...$('ov').querySelectorAll('button'), ...$('chips').querySelectorAll('button:not([disabled])'), ...document.querySelectorAll('#pulse button')];
+  return list.filter(b => b.offsetParent !== null);
+}
+function moveFocus(d) {
+  // Programmatic focus does not always show a focus ring, so the page says a controller is driving.
+  document.body.classList.add('pad');
+  const list = menuButtons(); if (!list.length) return;
+  const i = list.indexOf(document.activeElement);
+  list[i < 0 ? 0 : (i + d + list.length) % list.length].focus();
+}
+// Reads the controller and keyboard once a frame: in play it moves the reticle and holds
+// the lock; in the menus it moves focus and presses buttons.
+function padInput(dt) {
+  const s = pad.poll(), p = s.pressed;
+  if (state === 'play') {
+    if (p.start) { pause(); return; }
+    if (s.aim.x || s.aim.y) {
+      const r = cv.getBoundingClientRect();
+      if (!ptr.in || ptr.x < 0) { ptr.x = r.width / 2; ptr.y = r.height / 2; }
+      // Aim assist: the reticle slows over anything it could lock, so sweeps catch each target.
+      const over = targets.some(t => { if (t.dead || t.gone || t.z < SPAWN_Z + 8) return false; const q = world.screen(t), rr = q.r + 18; return q.front && (q.x - ptr.x) ** 2 + (q.y - ptr.y) ** 2 < rr * rr; });
+      const v = AIM_SPEED * r.width * dt * (over ? ASSIST : 1);
+      ptr.x = Math.min(r.width, Math.max(0, ptr.x + s.aim.x * v)); ptr.y = Math.min(r.height, Math.max(0, ptr.y + s.aim.y * v));
+      ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`;
+    }
+    if (p.lock && !padDown) { padDown = true; ptr.down = true; if (!ptr.in) { const r = cv.getBoundingClientRect(); ptr.x = r.width / 2; ptr.y = r.height / 2; ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; } }
+    else if (!s.lock && padDown) { padDown = false; up(); }
+    return;
+  }
+  padDown = false;
+  if (state === 'pause' && (p.start || p.ok)) { $('ov').querySelector('[data-act=resume]')?.click(); return; }
+  // Keyboard menus already work with Tab and Enter, so only the controller drives focus here.
+  if (!pad.active) return;
+  if (p.up || p.left) moveFocus(-1);
+  if (p.down || p.right) moveFocus(1);
+  if (p.ok || p.start) { const f = document.activeElement; if (menuButtons().includes(f)) f.click(); else moveFocus(0); }
+}
 
 function update(dt) {
   const now = music.now; music.update();
@@ -221,6 +270,7 @@ function update(dt) {
 let last = performance.now() / 1000, t = 0;
 function frame() {
   const tp = performance.now() / 1000, dt = Math.min(0.05, tp - last); last = tp;
+  padInput(dt);
   if (state !== 'pause') { update(dt); t += dt; }
   // In the menus the camera looks around the tunnel on its own, a new direction every 9 seconds.
   if (state !== 'play' && state !== 'pause') {
