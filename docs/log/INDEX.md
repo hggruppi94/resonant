@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-06: Enemies draw over the world art (two-pass render); three portals a stage, not five [2026-12_01-07.md; world.js, rules.js, realms.js, main.js]
 - 2026-12-06: Trailer draft 2 with guardian models, per-world art and Cipher [2026-12_01-07.md; tools/trailer]
 - 2026-12-06: Every world gets its own art (backdrop, 3 props, guardian model), plus a seventh world, Cipher (#6A0CEE) [2026-12_01-07.md; world_art.json, make_art.py, art.js, realms.js, world.js, stages.js, assets/worlds]
 - 2026-12-06: Trailer pipeline: #record self-playing mode on a virtual clock, capture.mjs and make.mjs [2026-12_01-07.md; main.js, audio.js, world.js, tools/trailer]

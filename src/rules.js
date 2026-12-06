@@ -87,3 +87,8 @@ export function viewDir(v) {
 }
 // The shortest signed turn from angle a to angle b, so the camera never spins the long way.
 export const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+// Which realm a wave rides through. A portal every wave (five a stage, counting the lair) felt like
+// too much transition to Hayden, so a stage keeps one realm for waves 1-2 and passes through one
+// portal into a second realm for waves 3-4; the third portal leads to the guardian's lair.
+export const realmFor = (stage, wave) => stage.realms[(wave % 4) < 2 ? 0 : 2];

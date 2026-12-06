@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -57,8 +57,8 @@ function startWave() {
   // Turn to face this wave's direction first; when the view changes, the first enemies wait
   // a beat or two longer so they arrive after the turn has settled.
   const next = stage.views[wave % 4]; let delay = next === view ? 0 : 1.2; view = next;
-  // A new realm comes through a portal; the wave waits until you are through it.
-  delay = Math.max(delay, world.portalTo(stage.realms[wave % 4], view));
+  // A new realm comes through a portal (twice a stage, see realmFor); the wave waits until you are through it.
+  delay = Math.max(delay, world.portalTo(realmFor(stage, wave), view));
   queue = buildWave(stage, wave, diff).map(e => ({ ...e, at: e.at + delay })); waveT = 0; ws = { hit: 0, miss: 0, dmg: 0 };
   const pat = stage.waves[wave % 4], from = view === 'ahead' ? '' : view === 'behind' ? ' · from behind' : view === 'up' ? ' · from above' : ` · from the ${view}`;
   $('wv').textContent = `Wave ${wave + 1} of 4 · ${pat}${from}`; toast(`Wave ${wave + 1}: ${pat}${from}`);
