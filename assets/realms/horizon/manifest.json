@@ -1,0 +1,7 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "island": "island.glb",
+    "spire": "spire.glb"
+  }
+}

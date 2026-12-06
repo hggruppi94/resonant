@@ -1,0 +1,7 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "tower": "tower.glb",
+    "bridge": "bridge.glb"
+  }
+}

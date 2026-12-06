@@ -1,0 +1,7 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "pillar": "pillar.glb",
+    "arch": "arch.glb"
+  }
+}

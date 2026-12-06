@@ -98,7 +98,8 @@ def main():
             for name, desc in job["props"].items():
                 for s in range(seeds):
                     jobs.append((WORK / f"{r}_{name}_{s}.png", f"{desc}. {spec['prop_style']}", square, 11 + s * 17, 1024))
-    jobs = [j for j in jobs if not j[0].exists()]
+    # A shrunk backdrop is kept as backdrop.webp, which counts as made too.
+    jobs = [j for j in jobs if not j[0].exists() and not j[0].with_suffix(".webp").exists()]
     if jobs:
         start(COMFY_BAT, COMFY, "ComfyUI")
         for j in jobs:
@@ -128,7 +129,8 @@ def main():
     # The manifest says which files exist, so the game only fetches what is there.
     for r in realms:
         d = OUT / r
-        man = {"backdrop": "backdrop.png" if (d / "backdrop.png").exists() else None,
+        bd = next((b for b in ("backdrop.webp", "backdrop.png") if (d / b).exists()), None)
+        man = {"backdrop": bd,
                "props": {n: f"{n}.glb" for n in spec["realms"][r]["props"] if (d / f"{n}.glb").exists()}}
         (d / "manifest.json").write_text(json.dumps(man, indent=2), encoding="utf-8")
         print(f"{r}: backdrop {'yes' if man['backdrop'] else 'no'}, props {', '.join(man['props']) or 'none'}")
@@ -136,6 +138,12 @@ def main():
     # live page logs no missing-file errors for realms still waiting on their art.
     have = sorted(d.name for d in OUT.iterdir() if (d / "manifest.json").exists())
     (OUT / "index.json").write_text(json.dumps(have), encoding="utf-8")
+    # Shrink the new art (about 107 MB to 7 MB) so the live page loads quickly. Needs node and the packages
+    # listed at the top of shrink.mjs; without them the art still works, it is just large.
+    try:
+        subprocess.run(["node", str(HERE / "shrink.mjs")], check=True, cwd=str(REPO))
+    except Exception as e:
+        print(f"(Could not shrink the art: {e}. Run node tools/art/shrink.mjs before committing it.)")
     print("Done. Open the game to see it, then commit assets/realms when you like it.")
 
 

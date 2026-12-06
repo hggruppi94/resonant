@@ -1,0 +1,6 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "gate": "gate.glb"
+  }
+}

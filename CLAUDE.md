@@ -26,6 +26,7 @@ Read this first in every session so each one builds on the last instead of start
   (`World.portalTo`). `src/art.js` loads generated art from `assets/realms/<realm>/` when it exists.
 - `tools/art/`: `MAKE_ART.bat` makes realm art on Hayden's PC (Qwen-Image-Edit via ComfyUI, then TRELLIS.2), using
   platformer-1's `tools/trellis_stages` scripts. Prompts in `realm_art.json`; keep them original.
+  `shrink.mjs` compresses the art before it is committed (about 107 MB to 7 MB); make_art.py runs it.
 - `src/main.js`: game state, spawning, lock-on, the guardian, HUD and menus.
 - `tests/*.test.mjs`: node tests for stages and rules.
 - `docs/log/`: the work log, one file per week, newest entry at the top, plus `INDEX.md`.
