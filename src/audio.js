@@ -5,12 +5,15 @@ import { degToMidi, sixteenth, chordForBar } from './rules.js';
 const mf = m => 440 * 2 ** ((m - 69) / 12);
 
 export class Music {
-  constructor() { this.ac = null; this.timer = null; this.beats = []; this.lastBeat = 0; this.layer = 0; this.chord = 0; this.stage = null; }
+  constructor() { this.clock = null; this.offline = 0; this.ac = null; this.timer = null; this.beats = []; this.lastBeat = 0; this.layer = 0; this.chord = 0; this.stage = null; }
 
   // Must run inside a click: browsers only allow audio to start from a gesture.
   init() {
     if (this.ac) return;
-    const ac = this.ac = new (window.AudioContext || window.webkitAudioContext)();
+    // A recording renders the song offline instead of playing it, so it stays in time with
+    // frames that take far longer than real time to draw.
+    const ac = this.ac = this.offline ? new OfflineAudioContext(2, Math.ceil(this.offline * 48000), 48000)
+      : new (window.AudioContext || window.webkitAudioContext)();
     const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
     this.master = ac.createGain(); this.master.gain.value = 0.6; this.master.connect(comp);
     this.delay = ac.createDelay(1); const fb = ac.createGain(); fb.gain.value = 0.33;
@@ -19,7 +22,7 @@ export class Music {
     this.noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  get now() { return this.ac ? this.ac.currentTime : performance.now() / 1000; }
+  get now() { return this.clock ? this.clock() : this.ac ? this.ac.currentTime : performance.now() / 1000; }
   get running() { return !!this.timer; }
 
   tone(m, t, dur, type, vol, wet = false, lp = 0) {
@@ -57,7 +60,7 @@ export class Music {
     if (L >= 3 && s % 2 === 1) this.tone(this.deg(c + [0, 2, 4, 7][(s >> 1) % 4]) + 12, t, q * 0.9, 'triangle', 0.03, true);
   }
   tick() {
-    while (this.next < this.ac.currentTime + 0.12) {
+    while (this.next < this.now + 0.12) {
       this.step(this.s, this.next);
       this.next += sixteenth(this.stage.bpm);
       this.s = (this.s + 1) % 16; if (this.s === 0) this.bar++;
@@ -65,8 +68,8 @@ export class Music {
   }
   start(stage) {
     this.stop(); this.stage = stage;
-    this.delay.delayTime.setValueAtTime(Math.min(0.95, Math.max(0.05, sixteenth(stage.bpm) * 3)), this.ac.currentTime);
-    this.next = this.ac.currentTime + 0.08; this.s = 0; this.bar = 0; this.beats = []; this.lastBeat = this.next;
+    this.delay.delayTime.setValueAtTime(Math.min(0.95, Math.max(0.05, sixteenth(stage.bpm) * 3)), this.now);
+    this.next = this.now + 0.08; this.s = 0; this.bar = 0; this.beats = []; this.lastBeat = this.next;
     this.timer = setInterval(() => this.tick(), 25);
   }
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; }
@@ -80,8 +83,8 @@ export class Music {
     return Math.min(1, Math.max(0, (this.now - this.lastBeat) / bd));
   }
 
-  blip(n) { if (this.ac) this.tone(this.deg(this.chord + n * 2) + 24, this.ac.currentTime, 0.09, 'sine', 0.05); }
+  blip(n) { if (this.ac) this.tone(this.deg(this.chord + n * 2) + 24, this.now, 0.09, 'sine', 0.05); }
   note(d, t) { const m = this.deg(d) + 12; this.tone(m, t, 0.5, 'triangle', 0.15, true); this.tone(m + 12, t, 0.3, 'sine', 0.04, true); }
-  hurt() { if (this.ac) this.hiss(this.ac.currentTime, 0.35, 0.4, 'lowpass', 1400); }
-  boom() { if (this.ac) this.hiss(this.ac.currentTime, 0.4, 1.4, 'lowpass', 3000); }
+  hurt() { if (this.ac) this.hiss(this.now, 0.35, 0.4, 'lowpass', 1400); }
+  boom() { if (this.ac) this.hiss(this.now, 0.4, 1.4, 'lowpass', 3000); }
 }

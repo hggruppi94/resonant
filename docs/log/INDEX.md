@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-06: Trailer pipeline: #record self-playing mode on a virtual clock, capture.mjs and make.mjs [2026-12_01-07.md; main.js, audio.js, world.js, tools/trailer]
 - 2026-12-06: Controller (with light aim assist) and keyboard play [2026-12_01-07.md; pad.js, main.js, index.html]
 - 2026-12-06: Realm art ships, shrunk from 107 MB to 6.8 MB by tools/art/shrink.mjs [2026-12_01-07.md; shrink.mjs, make_art.py, assets/realms]
 - 2026-12-06: Realms tried with the real AI art; props toned down and resized; make_art.py starts ComfyUI only when needed [2026-12_01-07.md; art.js, realms.js, make_art.py]
