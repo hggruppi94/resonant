@@ -10,6 +10,8 @@ import { viewDir, turn } from './rules.js';
 import { buildRealm } from './realms.js';
 import { WORLD_ART } from './art.js';
 
+const tint3 = (a, b, k) => a.clone().lerp(b, k);
+
 export const CAM_Z = 8, SPAWN_Z = -110, PASS_Z = 4, SX = 9, SY = 5.5, BOSS_Z = -38;
 const AHEAD = { f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], k: 1, side: 0 };
 export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, core: 3.4 };
@@ -186,11 +188,15 @@ export class World {
       // The world's own guardian model. Its picture glows in the world's main colour, and this
       // material is the one that flashes when it is hit.
       const gd = WORLD_ART[this.stageId].guardian;
-      const gm = new THREE.MeshStandardMaterial({ map: gd.map, color: light, emissive: this.pal[1], emissiveMap: gd.map, emissiveIntensity: 0.9, roughness: 0.6 });
-      add(gd.geo, gm).scale.setScalar(14); t.guardianMat = gm;
+      // Its painted texture carries the detail, so it glows only gently, tinted to the world colour; the bright
+      // glow the other targets use washes a whole guardian out to a white blob under bloom.
+      // The shrunk models keep only their colour texture, so the scene lights barely reach them: the
+      // texture is shown through the emissive channel instead, tinted towards the world colour.
+      const gm = new THREE.MeshStandardMaterial({ color: this.pal[0], emissive: tint3(light, this.pal[1], 0.3), emissiveMap: gd.map, emissiveIntensity: 0.5, roughness: 0.8 });
+      add(gd.geo, gm).scale.setScalar(24); t.guardianMat = gm;
       // The shield wraps the whole model, which is far bigger than the old core.
-      t.shieldMesh = add(GEO.shield, new THREE.MeshBasicMaterial({ color: light, wireframe: true, transparent: true, opacity: 0.3 }));
-      t.shieldMesh.scale.setScalar(1.8);
+      t.shieldMesh = add(GEO.shield, new THREE.MeshBasicMaterial({ color: light, wireframe: true, transparent: true, opacity: 0.16 }));
+      t.shieldMesh.scale.setScalar(3.1);
     }
     else if (kind === 'core') {
       add(GEO.coreBody, lit);
@@ -313,7 +319,7 @@ export class World {
       // A guardian model faces you and only sways, because its back was never painted.
       if (t.guardianMat) g.rotation.set(Math.sin(t.age * 0.5) * 0.08, Math.sin(t.age * 0.37) * 0.25, Math.sin(t.age * 0.29) * 0.05);
       g.scale.setScalar(t.scale * grow * (1 + pulse * 0.05));
-      t.mat.emissiveIntensity = 0.85 + pulse * 0.3 + (t.hitFlash || 0) * 0.8; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
+      t.mat.emissiveIntensity = (t.guardianMat ? 0.5 + pulse * 0.1 : 0.85 + pulse * 0.3) + (t.hitFlash || 0) * 0.8; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
       if (t.tent) t.tent.forEach((m, i) => { m.rotation.z = Math.sin(view.t * 5 + i) * 0.35; });
       if (t.moons) t.moons.forEach((m, i) => { m.visible = i < t.hp; const a = view.t * 2 + i * 2.1; m.position.set(Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0); });
       if (t.shieldMesh) { t.shieldMesh.visible = !!t.shield; t.shieldMesh.rotation.y = view.t * 0.6; }

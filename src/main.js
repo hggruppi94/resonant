@@ -78,7 +78,7 @@ function startBoss() {
   spawnBoss();
 }
 function spawnBoss() {
-  boss = spawn('core', 0, 0, { z: BOSS_Z, vz: 0 }); boss.hp = boss.max = Math.round(HP.core * diff * (REC ? 3 : 1)); // A recorded fight lasts long enough to show. boss.shield = true;
+  boss = spawn('core', 0, 0, { z: BOSS_Z, vz: 0 }); boss.hp = boss.max = Math.round(HP.core * diff * (REC ? 3 : 1)); boss.shield = true; // A recorded fight is longer, so it lasts long enough to show.
   for (let i = 0; i < 6; i++) { const p = spawn('petal', 0, 0, { z: BOSS_Z + 1, vz: 0 }); p.ang = i / 6 * Math.PI * 2; }
   bossT = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
 }
@@ -128,6 +128,14 @@ function drawChips() {
 }
 function applyStage() {
   world.setStage(stage); music.stage = stage; $('nm').textContent = stage.name;
+  // Fetch this world's own art when it is chosen, then rebuild the realm so it appears (if still on that world).
+  // A guardian that rose before its model arrived (a quick #guardian jump on a slow line) swaps to the model.
+  const id = stage.id;
+  loadWorldArt([id]).then(() => {
+    if (stage.id !== id) return;
+    if (world.realm && !world.portal) world.setRealm(world.realm.name);
+    if (boss && !boss.dead && !boss.guardianMat) { world.removeTarget(boss); world.addTarget(boss); }
+  });
   // The palette goes on the root, not just the stage, so the page around the game takes on the world's colours.
   stage.palette.forEach((c, i) => document.documentElement.style.setProperty('--w' + i, c));
 }
@@ -325,5 +333,5 @@ if (REC) {
   window.__go = () => play();
 } else requestAnimationFrame(frame);
 // Load whatever generated realm art exists, then rebuild the current realm so it shows up.
-window.__art = Promise.all([loadAllArt(REALMS), loadWorldArt(STAGES.map(s => s.id))]).then(() => { if (world.realm && !world.portal) world.setRealm(world.realm.name); });
+window.__art = Promise.all([loadAllArt(REALMS), loadWorldArt([stage.id])]).then(() => { if (world.realm && !world.portal) world.setRealm(world.realm.name); });
 window.__ready = true;

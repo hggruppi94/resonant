@@ -44,12 +44,15 @@ function normalise(scene, centred = false) {
 
 // assets/realms/index.json lists the realms that have art (make_art.py writes it), so realms still
 // waiting on their art cost no requests and leave no missing-file errors in the console.
+const indexes = {}, loading = {};
 async function loadSet(base, names, into) {
-  let have = [];
-  try { const r = await fetch(`${base}/index.json`); if (r.ok) have = await r.json(); } catch (e) { /* No art yet. */ }
-  return Promise.all(names.filter(n => have.includes(n)).map(n => loadArt(base, n, into)));
+  indexes[base] ??= fetch(`${base}/index.json`).then(r => (r.ok ? r.json() : [])).catch(() => []);
+  const have = await indexes[base];
+  // Each set loads once; asking again waits for the same download.
+  return Promise.all(names.filter(n => have.includes(n)).map(n => (loading[base + n] ??= loadArt(base, n, into))));
 }
 export const loadAllArt = names => loadSet('assets/realms', names, ART);
+// A world's art is about 3.5 MB, so only the world being played is fetched, not all seven up front.
 export const loadWorldArt = ids => loadSet('assets/worlds', ids, WORLD_ART);
 
 // Copies of a prop, tinted to the stage colour (the props are painted pale, so a tint recolours them).
