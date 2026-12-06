@@ -1,0 +1,47 @@
+{
+  "_about": "What tools/art/make_art.py asks Qwen-Image-Edit and TRELLIS.2 for, realm by realm. Backdrops are painted in white and grey light on black, so the game can recolour them to each stage's palette. Props are painted as one object on plain grey so TRELLIS.2 can build a clean 3D model from the picture. Everything is original: no existing games, films, brands or characters.",
+  "style": "luminous dreamlike digital painting, soft volumetric glow, crisp light edges, rich depth, cinematic, no text, no people, no creatures, no logos",
+  "prop_style": "a single object centred on a plain flat light grey background, whole object in view, three-quarter view from slightly above, soft even studio light, clean silhouette, polished stylised 3D game asset, pale silver and white materials with glowing seams, no text, no background scenery",
+  "realms": {
+    "conduit": {
+      "backdrop": "a vast dark void seen from inside an endless tunnel of hexagonal light, distant streams of glowing particles spiralling into a bright vanishing point, thin luminous filaments, monochrome white and grey light on pure black",
+      "props": {
+        "gate": "a huge hexagonal gateway frame made of interlocking angular plates with glowing seams along every edge, hollow in the middle, like a doorway for light"
+      }
+    },
+    "hall": {
+      "backdrop": "an impossibly tall cathedral hall stretching into darkness, rows of colossal columns, vaulted arches of light far overhead, floating lanterns, mist on a mirror floor, monochrome white and grey light on pure black",
+      "props": {
+        "pillar": "a tall elegant stone column with fluted sides, an ornate geometric capital and base, glowing light seams running up its length",
+        "arch": "a grand semicircular archway of carved pale stone with a glowing keystone and luminous inlaid patterns, freestanding"
+      }
+    },
+    "horizon": {
+      "backdrop": "an endless calm sea of light under an enormous sky, a giant ringed planet low on the horizon, a second ocean hanging upside-down in the sky above, scattered stars, monochrome white and grey light on pure black",
+      "props": {
+        "island": "a small floating island of pale rock with a flat grassy top, a few crystal shards growing from it and roots of light dangling beneath",
+        "spire": "a slender lighthouse-like spire of white stone and glass rising from a rocky base, a glowing lantern orb at the top"
+      }
+    },
+    "canyon": {
+      "backdrop": "a deep canyon city at night seen from a high bridge, sheer towers of light on both sides fading into fog, glowing windows, streams of light traffic far below, monochrome white and grey light on pure black",
+      "props": {
+        "tower": "a sleek futuristic skyscraper with stepped tiers, glowing window bands and a lit antenna crown",
+        "bridge": "a thin futuristic skybridge segment with glass walkway and glowing rails, ends cut clean"
+      }
+    },
+    "orrery": {
+      "backdrop": "the inside of a cosmic clockwork machine, enormous concentric brass-like rings turning around a distant sun, orbiting planets on arms, drifting dust, monochrome white and grey light on pure black",
+      "props": {
+        "planet": "a small stylised planet with swirled bands of colour and a thin metallic ring around it",
+        "gear": "a large ornate clockwork gear ring with fine engraved patterns and glowing gemstones set around its rim"
+      }
+    },
+    "prism": {
+      "backdrop": "a kaleidoscopic dimension of floating crystals, shattered mirrored planes reflecting each other into infinity, beams of refracted light, monochrome white and grey light on pure black",
+      "props": {
+        "crystal": "a cluster of sharp faceted crystals of different sizes growing from one base, clear with glowing inner light"
+      }
+    }
+  }
+}
