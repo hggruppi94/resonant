@@ -9,7 +9,12 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k, d) { try { return +localStorage.getItem(k) || d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
+// #record=stage,wave,seconds,layer plays one stretch of a stage by itself on a virtual clock, so
+// tools/trailer can draw it frame by frame and render the song offline, in perfect time, on a
+// machine far too slow to play it live. Wave 4 is the guardian.
+const REC = (() => { const m = location.hash.match(/^#record=(\d+),(\d+),([\d.]+),(\d)$/); return m && { si: +m[1], wave: +m[2], secs: +m[3], layer: +m[4], idle: 0, vt: 0 }; })();
 const cv = $('cv'), world = new World(cv), music = new Music();
+if (REC) { document.documentElement.classList.add('rec'); music.clock = () => REC.vt; music.offline = REC.secs; }
 const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); world.resize(r.width, r.height); }); ro.observe(cv);
 window.__app = { renderer: world.renderer, world };
 
@@ -58,6 +63,8 @@ function startWave() {
 function endWave() {
   const d = direct(diff, ws); diff = d.diff;
   dlog.push(`Wave ${wave + 1}: ${Math.round(d.acc * 100)}% hits. ${d.msg}`); toast('Director: ' + d.msg);
+  // A recording stays in its one realm: the same wave comes round again instead of the next.
+  if (REC) { startWave(); return; }
   wave++; if (wave >= 4) startBoss(); else startWave();
 }
 function startBoss() {
@@ -68,11 +75,12 @@ function startBoss() {
   spawnBoss();
 }
 function spawnBoss() {
-  boss = spawn('core', 0, 0, { z: BOSS_Z, vz: 0 }); boss.hp = boss.max = Math.round(HP.core * diff); boss.shield = true;
+  boss = spawn('core', 0, 0, { z: BOSS_Z, vz: 0 }); boss.hp = boss.max = Math.round(HP.core * diff * (REC ? 3 : 1)); // A recorded fight lasts long enough to show. boss.shield = true;
   for (let i = 0; i < 6; i++) { const p = spawn('petal', 0, 0, { z: BOSS_Z + 1, vz: 0 }); p.ang = i / 6 * Math.PI * 2; }
   bossT = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
 }
 function damage() {
+  if (REC) { flash = 1; return; }
   harmony -= 10; flash = 1; combo = 0; ws.dmg++; tot.dmg++; music.hurt();
   if (harmony <= 0) gameOver();
 }
@@ -81,7 +89,7 @@ function kill(t, mult) {
   score += scoreFor(t.type, combo, mult); combo++;
   if (t.type !== 'seed' && t.type !== 'shard') { ws.hit++; tot.hit++; }
   if (t.type === 'seed') { harmony = Math.min(100, harmony + 20); toast('+ Harmony'); }
-  if (t.type === 'core') { music.boom(); flash = 0.8; setTimeout(() => { if (state === 'play') stageClear(); }, 1600); }
+  if (t.type === 'core') { music.boom(); flash = 0.8; if (REC) REC.bossDead = music.now; else setTimeout(() => { if (state === 'play') stageClear(); }, 1600); }
 }
 
 function tryLock() {
@@ -128,11 +136,11 @@ function showReady() {
 }
 function clearField() { targets.forEach(t => world.removeTarget(t)); targets = []; shots = []; locks = []; }
 function play() {
-  music.init(); music.ac.resume?.();
+  music.init(); if (!REC) music.ac.resume?.();
   clearField(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
   state = 'play'; hideOv(); applyStage(); music.start(stage);
   // #guardian in the URL skips straight to the guardian, for testing and recording.
-  if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
+  if (REC) { wave = REC.wave; ws = { hit: 0, miss: 0, dmg: 0 }; if (wave >= 4) startBoss(); else startWave(); } else if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
   drawLockPips();
 }
 function saveBest() { if (score > best) { best = score; store.set('resonant-best', best); } }
@@ -169,8 +177,24 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && state === 'play') { state = 'pause'; music.stop(); showOv(`<p class="k">Paused</p><h2>${esc(stage.name)}</h2><button class="go" data-act="resume">Resume</button>`); }
 });
 
+// The recording's player: glide the reticle to the nearest target it can lock, hold while it
+// sweeps, and let go when the volley is full or nothing is left in reach.
+function autopilot(dt) {
+  let best = null, bd = Infinity;
+  for (const t of targets) {
+    if (t.dead || t.gone || t.pend >= t.hp || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield)) continue;
+    const s = world.screen(t);
+    if (!s.front || s.x < 40 || s.y < 40 || s.x > world.W - 40 || s.y > world.H - 40) continue;
+    const d = (s.x - ptr.x) ** 2 + (s.y - ptr.y) ** 2; if (d < bd) { bd = d; best = s; }
+  }
+  if (best) { const k = Math.min(1, dt * 10); ptr.x += (best.x - ptr.x) * k; ptr.y += (best.y - ptr.y) * k; ptr.down = true; REC.idle = 0; } else REC.idle += dt;
+  if (locks.length && (locks.length >= MAX_LOCKS || REC.idle > 0.25)) { ptr.down = false; release(); }
+  ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`;
+}
+
 function update(dt) {
   const now = music.now; music.update();
+  if (REC && state === 'play') autopilot(dt);
   if (state === 'play') {
     waveT += dt;
     while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
@@ -210,7 +234,7 @@ function update(dt) {
   }
   targets = targets.filter(t => { if (t.dead || t.gone) { world.removeTarget(t); return false; } return true; });
   if (state === 'play' && !boss && bossWait <= 0 && !queue.length && !targets.length && !shots.length && waveT > 1) endWave();
-  music.layer = layerFor(combo, wave, !!boss);
+  music.layer = REC ? REC.layer : layerFor(combo, wave, !!boss);
   flash = Math.max(0, flash - dt * 2);
   $('sc').textContent = score.toLocaleString(); $('cb').textContent = 'Combo ' + combo; $('hf').style.width = Math.max(0, harmony) + '%';
   [...$('lp').children].forEach((e, i) => e.classList.toggle('on', i <= music.layer));
@@ -221,6 +245,9 @@ function update(dt) {
 let last = performance.now() / 1000, t = 0;
 function frame() {
   const tp = performance.now() / 1000, dt = Math.min(0.05, tp - last); last = tp;
+  step(dt); requestAnimationFrame(frame);
+}
+function step(dt, noRender = false) {
   if (state !== 'pause') { update(dt); t += dt; }
   // In the menus the camera looks around the tunnel on its own, a new direction every 9 seconds.
   if (state !== 'play' && state !== 'pause') {
@@ -229,10 +256,25 @@ function frame() {
     const tour = REALMS[Math.floor(t / 14) % REALMS.length];
     if (tour !== world.realmName) world.portalTo(tour, view);
   }
-  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, view });
-  requestAnimationFrame(frame);
+  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, view, noRender });
 }
-showReady(); requestAnimationFrame(frame);
+showReady();
+if (REC) {
+  si = REC.si; stage = STAGES[si]; ptr.x = cv.clientWidth / 2; ptr.y = cv.clientHeight / 2;
+  // The capture script calls __step once per frame, then __song once at the end for the audio.
+  window.__step = (dt, noRender) => { REC.vt += dt; if (music.running) music.tick(); step(dt, noRender); return { bossDead: REC.bossDead ?? null }; };
+  // The song comes back as a 16-bit stereo WAV in base64, small enough to pass out of the page.
+  window.__song = async () => {
+    music.stop(); const b = await music.ac.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1), n = b.length;
+    const v = new DataView(new ArrayBuffer(44 + n * 4)), str = (o, x) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+    v.setUint32(24, 48000, true); v.setUint32(28, 192000, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 4, true);
+    for (let i = 0; i < n; i++) { v.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); v.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
+    const u = new Uint8Array(v.buffer); let bin = ''; for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode(...u.subarray(i, i + 32768));
+    return btoa(bin);
+  };
+  window.__go = () => play();
+} else requestAnimationFrame(frame);
 // Load whatever generated realm art exists, then rebuild the current realm so it shows up.
-loadAllArt(REALMS).then(() => { if (world.realm && !world.portal) world.setRealm(world.realm.name); });
+window.__art = loadAllArt(REALMS).then(() => { if (world.realm && !world.portal) world.setRealm(world.realm.name); });
 window.__ready = true;
