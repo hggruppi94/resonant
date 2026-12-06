@@ -3,7 +3,7 @@
 # It reuses platformer-1's own scripts (tools/trellis_stages/qwen_edit.py and trellis.py) rather than
 # copying them, so any fix made there helps here too.
 #
-#   python tools/art/make_art.py [realm ...] [--only backdrops|props|pictures] [--seeds 2] [--spec realms|worlds]
+#   python tools/art/make_art.py [realm ...] [--only backdrops|props|pictures] [--seeds 2] [--spec realms|worlds] [--no-guardians]
 #
 # --spec worlds reads world_art.json instead: each world's own backdrop, props and guardian, written to
 # assets/worlds/<world>/. --only pictures stops before the 3D step, so the pictures can be picked first.
@@ -75,10 +75,14 @@ def free_comfy():
         print(f"(Could not ask ComfyUI to free memory: {e}. If TRELLIS.2 runs out of memory, close ComfyUI.)")
 
 
+NO_GUARDIANS = "--no-guardians" in sys.argv
+
+
 def items(spec, job):
-    """Every 3D model a realm or world needs: its props, plus its guardian when it has one."""
+    """Every 3D model a realm or world needs: its props, plus its guardian when it has one.
+    --no-guardians leaves the guardians out, so props can be built while the guardian pictures are still being picked."""
     out = {n: (d, spec["prop_style"]) for n, d in job.get("props", {}).items()}
-    if job.get("guardian"):
+    if job.get("guardian") and not NO_GUARDIANS:
         out["guardian"] = (job["guardian"], spec["guardian_style"])
     return out
 
