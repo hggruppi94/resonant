@@ -373,6 +373,7 @@ export class World {
         this.next = null; this.portal = null; g.visible = false;
       }
     }
-    this.composer.render(dt);
+    // A recording's warm-up runs the game without drawing, to get to the good part quickly.
+    if (!view.noRender) this.composer.render(dt);
   }
 }

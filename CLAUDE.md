@@ -27,6 +27,7 @@ Read this first in every session so each one builds on the last instead of start
 - `tools/art/`: `MAKE_ART.bat` makes realm art on Hayden's PC (Qwen-Image-Edit via ComfyUI, then TRELLIS.2), using
   platformer-1's `tools/trellis_stages` scripts. Prompts in `realm_art.json`; keep them original.
   `shrink.mjs` compresses the art before it is committed (about 107 MB to 7 MB); make_art.py runs it.
+- `src/pad.js`: controller and keyboard input, read once a frame; `ASSIST` sets the aim assist.
 - `src/main.js`: game state, spawning, lock-on, the guardian, HUD and menus.
 - `tests/*.test.mjs`: node tests for stages and rules.
 - `docs/log/`: the work log, one file per week, newest entry at the top, plus `INDEX.md`.
@@ -56,6 +57,5 @@ one-line entry at the top of `docs/log/INDEX.md`.
 
 - Guardian models made with Hunyuan3D or blender-skills, replacing the code-built cores (Hayden, Dec 4, 2026).
 - A trailer from a `#record` tour using frame-capture, with voiceover and captions (the LeonidaLOL pipeline).
-- Keyboard and controller play.
 - The AI world-builder is a separate project. If it ever feeds Resonant, it must output stages that pass
   `validateStage()`.
