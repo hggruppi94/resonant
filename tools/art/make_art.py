@@ -85,24 +85,34 @@ def main():
     grey_png(wide, 2048, 1024, 8)
     grey_png(square, 1024, 1024, 200)
 
-    # Stage 1: every picture, while ComfyUI has the graphics card.
-    start(COMFY_BAT, COMFY, "ComfyUI")
+    # Stage 1: every picture, while ComfyUI has the graphics card. ComfyUI is started only when a picture is
+    # actually missing: a props-only rerun whose pictures already exist would otherwise start it for nothing,
+    # and starting it from a background shell hangs.
+    jobs = []
     for r in realms:
         job, d = spec["realms"][r], OUT / r
         d.mkdir(parents=True, exist_ok=True)
-        print(f"{r}:")
         if only != "props":
-            qwen(d / "backdrop.png", f"Paint over the whole canvas: {job['backdrop']}. {spec['style']}. Wide panoramic view.", wide, 7, 1448)
+            jobs.append((d / "backdrop.png", f"Paint over the whole canvas: {job['backdrop']}. {spec['style']}. Wide panoramic view.", wide, 7, 1448))
         if only != "backdrops":
             for name, desc in job["props"].items():
                 for s in range(seeds):
-                    qwen(WORK / f"{r}_{name}_{s}.png", f"{desc}. {spec['prop_style']}", square, 11 + s * 17, 1024)
-    free_comfy()
+                    jobs.append((WORK / f"{r}_{name}_{s}.png", f"{desc}. {spec['prop_style']}", square, 11 + s * 17, 1024))
+    jobs = [j for j in jobs if not j[0].exists()]
+    if jobs:
+        start(COMFY_BAT, COMFY, "ComfyUI")
+        for j in jobs:
+            qwen(*j)
+        free_comfy()
+    else:
+        print("Every picture already exists, so ComfyUI isn't needed.")
 
     # Stage 2: props into 3D with TRELLIS.2. Seed 0's picture is used unless a <realm>_<prop>_pick.png exists
     # (copy whichever seed you prefer to that name to choose it).
     if only != "backdrops":
-        start(TRELLIS_BAT, TRELLIS, "TRELLIS.2")
+        # Likewise TRELLIS.2 starts only when a model is missing.
+        if any(not (OUT / r / f"{n}.glb").exists() for r in realms for n in spec["realms"][r]["props"]):
+            start(TRELLIS_BAT, TRELLIS, "TRELLIS.2")
         for r in realms:
             for name in spec["realms"][r]["props"]:
                 glb = OUT / r / f"{name}.glb"

@@ -49,7 +49,10 @@ export async function loadAllArt(names) {
 export function propMesh(art, key, count, color) {
   const p = art?.props?.[key];
   if (!p) return null;
-  const mat = new THREE.MeshBasicMaterial({ map: p.map, color: p.map ? color : color.clone().multiplyScalar(0.55) });
+  // The props are painted pale and the realms are unlit, so a full-strength tint renders them
+  // near white and bloom blows big ones out over the whole screen. Dimming the tint keeps their
+  // painted detail and lets the targets stay the brightest things in view.
+  const mat = new THREE.MeshBasicMaterial({ map: p.map, color: color.clone().multiplyScalar(p.map ? 0.38 : 0.3) });
   return new THREE.InstancedMesh(p.geo, mat, count);
 }
 

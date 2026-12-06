@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-06: Realms tried with the real AI art; props toned down and resized; make_art.py starts ComfyUI only when needed [2026-12_01-07.md; art.js, realms.js, make_art.py]
 - 2026-12-06: Portals take about 0.7 s instead of 2.9 s, almost seamless [2026-12_01-07.md; world.js]
 - 2026-12-05: Realms checked in a browser; realms without art no longer log missing-file errors [2026-12_01-07.md; art.js, make_art.py]
 - 2026-12-05: Realms and portals (six environments), plus a Qwen + TRELLIS.2 art pipeline for them [2026-12_01-07.md; realms.js, art.js, world.js, tools/art/]

@@ -144,7 +144,7 @@ const BUILDERS = {
     const g = new THREE.Group(), ROWS = 14, SP = 20, L = ROWS * SP, COLS = 3;
     const n = ROWS * COLS * 2, dark = tint(pal[0], pal[1], 0.12);
     // Generated skyscrapers replace the plain blocks (and their painted roofs and windows) when the art exists.
-    const towerArt = propMesh(ART.canyon, 'tower', n, tint(pal[3], pal[1], 0.4));
+    const towerArt = propMesh(ART.canyon, 'tower', n, tint(pal[3], pal[1], 0.4).multiplyScalar(0.6)), towerAR = ART.canyon?.props?.tower?.aspect || 1;
     const towers = towerArt || new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: dark }), n);
     const roofs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), n);
     const bands = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), n * 3);
@@ -162,12 +162,14 @@ const BUILDERS = {
       spec.forEach((b, i) => {
         const z = wrap(-230 + b.row * SP + off, -230, L), x = b.side * (24 + b.col * 15 + b.w / 2), y = -40 + b.h / 2;
         dummy.rotation.set(0, 0, 0);
-        if (towerArt) { dummy.position.set(x, -40, z); dummy.scale.set(b.h * 0.9, b.h, b.h * 0.9); } else { dummy.position.set(x, y, z); dummy.scale.set(b.w, b.h, b.d); }
+        // The generated tower keeps its own proportions but is only as wide as the block it replaces,
+        // so the towers line the canyon instead of closing over the path.
+        if (towerArt) { const k = Math.min(b.h * 0.9, b.w * 1.3 / towerAR); dummy.position.set(x, -40, z); dummy.scale.set(k, b.h, k); } else { dummy.position.set(x, y, z); dummy.scale.set(b.w, b.h, b.d); }
         dummy.updateMatrix(); towers.setMatrixAt(i, dummy.matrix);
         dummy.position.set(x, -40 + b.h + 0.3, z); dummy.scale.set(b.w + 0.4, 0.6, b.d + 0.4); dummy.updateMatrix(); roofs.setMatrixAt(i, dummy.matrix);
         for (let k = 0; k < 3; k++) { dummy.position.set(x, -40 + b.h * (0.3 + k * 0.22), z); dummy.scale.set(b.w + 0.2, 0.35, b.d + 0.2); dummy.updateMatrix(); bands.setMatrixAt(i * 3 + k, dummy.matrix); }
       });
-      if (bridges) { for (let k = 0; k < ROWS; k++) { const z = wrap(-230 + k * SP + 10 + off, -230, L); dummy.position.set(0, 26 + (k % 3) * 9, z); dummy.rotation.set(0, Math.PI / 2, 0); dummy.scale.setScalar(16); dummy.updateMatrix(); bridges.setMatrixAt(k, dummy.matrix); } bridges.instanceMatrix.needsUpdate = true; dummy.rotation.set(0, 0, 0); }
+      if (bridges) { for (let k = 0; k < ROWS; k++) { const z = wrap(-230 + k * SP + 10 + off, -230, L); dummy.position.set(0, 30 + (k % 3) * 9, z); dummy.rotation.set(0, Math.PI / 2, 0); dummy.scale.setScalar(10); dummy.updateMatrix(); bridges.setMatrixAt(k, dummy.matrix); } bridges.instanceMatrix.needsUpdate = true; dummy.rotation.set(0, 0, 0); }
       [towers, roofs, bands].forEach(m => { m.instanceMatrix.needsUpdate = true; });
       traffic.forEach((p, i) => {
         p.z += dt * (p.v + c.speed * 22); if (p.z > CAM_Z + 60) p.z -= 300; if (p.z < -240) p.z += 300;
@@ -188,7 +190,7 @@ const BUILDERS = {
       planet.position.set(r, 0, 0); ring.add(planet); pivot.add(ring); g.add(pivot);
       // A generated planet model rides the ring in place of the plain sphere, when the art exists.
       const pa = ART.orrery?.props?.planet;
-      if (pa) { const pm = new THREE.Mesh(pa.geo, new THREE.MeshBasicMaterial({ map: pa.map, color: tint(pal[3], cols[(i + 1) % 5], 0.4) })); pm.scale.setScalar(6 + i * 3); pm.position.copy(planet.position); planet.visible = false; ring.add(pm); }
+      if (pa) { const pm = new THREE.Mesh(pa.geo, new THREE.MeshBasicMaterial({ map: pa.map, color: tint(pal[3], cols[(i + 1) % 5], 0.4).multiplyScalar(0.45) })); pm.scale.setScalar(6 + i * 3); pm.position.copy(planet.position); planet.visible = false; ring.add(pm); }
       rings.push({ ring, pivot, spin: (i % 2 ? -1 : 1) * rnd(0.05, 0.14), wob: rnd(0.02, 0.06) });
     });
     const sun = new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), new THREE.MeshBasicMaterial({ color: tint(pal[2], pal[3], 0.3), fog: false }));
@@ -200,7 +202,7 @@ const BUILDERS = {
     const dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: pal[3], size: 0.5, transparent: true, opacity: 0.6, depthWrite: false })); dust.frustumCulled = false; g.add(dust);
     return { group: g, fog: 0.003, bend: 0, update(dt, c) {
       rings.forEach(r => { r.ring.rotation.z += dt * r.spin; r.pivot.rotation.x += dt * r.wob; });
-      if (gears) { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + c.t * 0.04; dummy.position.set(Math.cos(a) * 170, Math.sin(a) * 110, -120 - i * 30); dummy.rotation.set(Math.PI / 2, 0, c.t * (i % 2 ? 0.1 : -0.1)); dummy.scale.setScalar(60); dummy.updateMatrix(); gears.setMatrixAt(i, dummy.matrix); } gears.instanceMatrix.needsUpdate = true; }
+      if (gears) { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + c.t * 0.04; dummy.position.set(Math.cos(a) * 170, Math.sin(a) * 110, -120 - i * 30); dummy.rotation.set(Math.PI / 2, 0, c.t * (i % 2 ? 0.1 : -0.1)); dummy.scale.setScalar(38); dummy.updateMatrix(); gears.setMatrixAt(i, dummy.matrix); } gears.instanceMatrix.needsUpdate = true; }
       sun.scale.setScalar(1 + 0.03 * c.pulse);
       for (let i = 2; i < dPos.length; i += 3) { dPos[i] += dt * c.speed * 18; if (dPos[i] > CAM_Z + 60) dPos[i] -= 320; }
       dg.attributes.position.needsUpdate = true;
