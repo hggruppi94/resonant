@@ -1,0 +1,9 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "basalt": "basalt.glb",
+    "vent": "vent.glb",
+    "obsidian": "obsidian.glb"
+  },
+  "guardian": "guardian.glb"
+}

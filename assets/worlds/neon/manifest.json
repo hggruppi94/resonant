@@ -1,0 +1,9 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "streetlamp": "streetlamp.glb",
+    "drone": "drone.glb",
+    "watertank": "watertank.glb"
+  },
+  "guardian": "guardian.glb"
+}

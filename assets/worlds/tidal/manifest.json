@@ -1,0 +1,9 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "coral": "coral.glb",
+    "shell": "shell.glb",
+    "anemone": "anemone.glb"
+  },
+  "guardian": "guardian.glb"
+}

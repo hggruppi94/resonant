@@ -1,0 +1,9 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "server": "server.glb",
+    "hologram": "hologram.glb",
+    "datacube": "datacube.glb"
+  },
+  "guardian": "guardian.glb"
+}

@@ -1,0 +1,9 @@
+{
+  "backdrop": "backdrop.webp",
+  "props": {
+    "icespire": "icespire.glb",
+    "chandelier": "chandelier.glb",
+    "snowflake": "snowflake.glb"
+  },
+  "guardian": "guardian.glb"
+}
