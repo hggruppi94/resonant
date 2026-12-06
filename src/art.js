@@ -4,46 +4,53 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-export const ART = {};
+export const ART = {}, WORLD_ART = {};
 const gltf = new GLTFLoader(), tex = new THREE.TextureLoader();
 
-async function loadRealm(name) {
+// Realm art lives in assets/realms/<realm>/; each world's own backdrop, props and guardian in
+// assets/worlds/<stage id>/ (Hayden wanted every world to look like itself, not share art).
+async function loadArt(base, name, into) {
   try {
-    const r = await fetch(`assets/realms/${name}/manifest.json`);
+    const r = await fetch(`${base}/${name}/manifest.json`);
     if (!r.ok) return;
     const man = await r.json(), art = { props: {} };
     if (man.backdrop) {
-      art.backdrop = await tex.loadAsync(`assets/realms/${name}/${man.backdrop}`);
+      art.backdrop = await tex.loadAsync(`${base}/${name}/${man.backdrop}`);
       art.backdrop.colorSpace = THREE.SRGBColorSpace; art.backdrop.wrapS = THREE.MirroredRepeatWrapping;
     }
     for (const [key, file] of Object.entries(man.props || {})) {
-      const g = await gltf.loadAsync(`assets/realms/${name}/${file}`);
+      const g = await gltf.loadAsync(`${base}/${name}/${file}`);
       art.props[key] = normalise(g.scene);
     }
-    ART[name] = art;
+    if (man.guardian) art.guardian = normalise((await gltf.loadAsync(`${base}/${name}/${man.guardian}`)).scene, true);
+    into[name] = art;
   } catch (e) { console.warn(`No art for ${name} yet`, e); }
 }
 
 // A prop becomes one geometry plus its texture, centred on its base and scaled to 1 unit tall,
-// so a realm can place hundreds of copies cheaply as an InstancedMesh.
-function normalise(scene) {
+// so a realm can place hundreds of copies cheaply as an InstancedMesh. A guardian is centred on
+// its middle instead and scaled so its largest side is 1, because it floats rather than stands.
+function normalise(scene, centred = false) {
   let mesh = null; scene.traverse(o => { if (!mesh && o.isMesh) mesh = o; });
   if (!mesh) return null;
   scene.updateMatrixWorld(true);
   const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
   geo.computeBoundingBox(); const b = geo.boundingBox, size = b.getSize(new THREE.Vector3());
-  geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-  geo.scale(1 / size.y, 1 / size.y, 1 / size.y);
+  const k = 1 / (centred ? Math.max(size.x, size.y, size.z) : size.y);
+  geo.translate(-(b.min.x + b.max.x) / 2, centred ? -(b.min.y + b.max.y) / 2 : -b.min.y, -(b.min.z + b.max.z) / 2);
+  geo.scale(k, k, k);
   return { geo, map: mesh.material.map || null, aspect: size.x / size.y };
 }
 
 // assets/realms/index.json lists the realms that have art (make_art.py writes it), so realms still
 // waiting on their art cost no requests and leave no missing-file errors in the console.
-export async function loadAllArt(names) {
+async function loadSet(base, names, into) {
   let have = [];
-  try { const r = await fetch('assets/realms/index.json'); if (r.ok) have = await r.json(); } catch (e) { /* No art yet. */ }
-  return Promise.all(names.filter(n => have.includes(n)).map(loadRealm));
+  try { const r = await fetch(`${base}/index.json`); if (r.ok) have = await r.json(); } catch (e) { /* No art yet. */ }
+  return Promise.all(names.filter(n => have.includes(n)).map(n => loadArt(base, n, into)));
 }
+export const loadAllArt = names => loadSet('assets/realms', names, ART);
+export const loadWorldArt = ids => loadSet('assets/worlds', ids, WORLD_ART);
 
 // Copies of a prop, tinted to the stage colour (the props are painted pale, so a tint recolours them).
 export function propMesh(art, key, count, color) {

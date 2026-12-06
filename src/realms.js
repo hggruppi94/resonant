@@ -237,12 +237,45 @@ const BUILDERS = {
   },
 };
 
-export function buildRealm(name, pal) {
+// Each world's own props drift past on every side, well outside the play area, in whichever realm
+// the world is passing through, so the same realm feels different from world to world.
+const DECOR_N = 6;
+function decor(world, pal) {
+  const keys = Object.keys(world?.props || {});
+  if (!keys.length) return null;
+  // Dimmer than the realm's own props: decor sweeps close past the camera, and bright pale art blows out under bloom.
+  const cols = [tint(pal[3], pal[1], 0.4).multiplyScalar(0.65), tint(pal[3], pal[2], 0.4).multiplyScalar(0.65)];
+  const sets = keys.map((k, i) => ({ m: propMesh(world, k, DECOR_N, cols[i % 2]), items: Array.from({ length: DECOR_N }, (_, j) => {
+    // Spread round the path in a ring 34 to 70 units out, so nothing crosses the targets' lane.
+    const a = (j / DECOR_N + i / keys.length / DECOR_N) * Math.PI * 2 + rnd(-0.3, 0.3), r = rnd(34, 70);
+    return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.7, z: rnd(-240, 60), s: rnd(7, 14), ry: rnd(0, 6), spin: rnd(-0.2, 0.2) };
+  }) })).filter(s => s.m);
+  const g = new THREE.Group(); sets.forEach(s => g.add(s.m));
+  return { group: g, update(dt, c) {
+    for (const s of sets) {
+      s.items.forEach((p, i) => {
+        p.z += dt * c.speed * 14; if (p.z > CAM_Z + 60) p.z -= 300; p.ry += dt * p.spin;
+        const [bx, by] = c.bend(p.z); dummy.position.set(bx + p.x, by + p.y, p.z); dummy.rotation.set(0, p.ry, 0); dummy.scale.setScalar(p.s);
+        dummy.updateMatrix(); s.m.setMatrixAt(i, dummy.matrix);
+      });
+      s.m.instanceMatrix.needsUpdate = true;
+    }
+  } };
+}
+
+// world is the stage's own art (WORLD_ART[stage.id]), when it has been made.
+export function buildRealm(name, pal, world) {
   const r = (BUILDERS[name] || BUILDERS.conduit)(pal);
   r.name = name;
-  // The generated backdrop, recoloured to the stage, surrounds every realm that has one.
-  const bd = backdrop(ART[name], pal);
+  // The world's own backdrop wins over the realm's, recoloured to the stage, so each world has its own sky.
+  const bd = backdrop(world?.backdrop ? world : ART[name], pal);
   if (bd) { if (name === 'prism') bd.position.z = -8; r.group.add(bd); }
+  const d = decor(world, pal);
+  if (d) {
+    // The open realms that sit still (prism, orrery) carry their group at the camera; decor rides the path, so undo that.
+    d.group.position.z = -r.group.position.z; r.group.add(d.group);
+    const up = r.update; r.update = (dt, c) => { up(dt, c); d.update(dt, c); };
+  }
   r.dispose = () => r.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   return r;
 }

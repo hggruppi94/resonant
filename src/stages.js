@@ -1,4 +1,4 @@
-// The six hand-built stages. Each one is pure data, so the game, the tests and (later)
+// The seven hand-built stages. Each one is pure data, so the game, the tests and (later)
 // any tool that drafts new stages all read the same shape.
 export const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11],
@@ -44,6 +44,10 @@ export const STAGES = [
     palette: ['#120818', '#ff3d9a', '#2ee6d6', '#fbefff'], scale: 'minor', bpm: 124, root: 48, shapes: ['cube', 'ring'], waves: ['rain', 'spiral', 'stream', 'bloom'], views: ['ahead', 'behind', 'right', 'left'], realms: ['canyon', 'conduit', 'canyon', 'hall'], lair: 'prism' },
   { id: 'ember', name: 'Ember', line: 'A volcano singing its loudest song.', boss: 'The Magma Choir',
     palette: ['#1c0904', '#ff5a1f', '#ffc23d', '#fff1dc'], scale: 'dorian', bpm: 132, root: 52, shapes: ['star', 'petal'], waves: ['stream', 'bloom', 'spiral', 'rain'], views: ['right', 'behind', 'left', 'up'], realms: ['conduit', 'canyon', 'horizon', 'prism'], lair: 'orrery' },
+  // Hayden asked for a cyberpunk world built around #570CEE, then "a smidge more purple": #6A0CEE.
+  // It is the fastest stage, so it comes last; acid lime keeps it apart from Neon's pink and teal.
+  { id: 'cipher', name: 'Cipher', line: 'A city made of circuitry, running hot in violet.', boss: 'The Glitch Regent',
+    palette: ['#0d0420', '#6a0cee', '#c6ff3d', '#f3eaff'], scale: 'minor', bpm: 140, root: 46, shapes: ['cube', 'star'], waves: ['stream', 'rain', 'bloom', 'spiral'], views: ['ahead', 'up', 'right', 'behind'], realms: ['canyon', 'prism', 'conduit', 'hall'], lair: 'prism' },
 ];
 
 // Returns a list of problems with a stage, empty when it is playable. The tests run every

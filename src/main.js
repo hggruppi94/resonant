@@ -3,7 +3,7 @@ import { STAGES, SCALE_NAMES, REALMS } from './stages.js';
 import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
-import { loadAllArt } from './art.js';
+import { loadAllArt, loadWorldArt } from './art.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -143,7 +143,7 @@ function stageClear() {
   showOv(`<p class="k">Stage cleared</p><h2>${esc(stage.name)}</h2>
   <div class="stats"><div><b>${score.toLocaleString()}</b><span>Score</span></div><div><b>${Math.round(s.acc * 100)}%</b><span>Hits</span></div><div><b>${s.bv}</b><span>Best volley</span></div><div><b>${s.diff.toFixed(2)}×</b><span>Intensity</span></div></div>
   <ul class="log">${dlog.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
-  ${next ? `<button class="go" data-act="next">Next: ${esc(STAGES[si + 1].name)}</button>` : '<p><b>All six worlds cleared.</b></p>'}<button class="go alt" data-act="play">Play again</button>
+  ${next ? `<button class="go" data-act="next">Next: ${esc(STAGES[si + 1].name)}</button>` : '<p><b>All seven worlds cleared.</b></p>'}<button class="go alt" data-act="play">Play again</button>
   <p class="small">Best score ${best.toLocaleString()}. The director carries your intensity into the next stage.</p>`);
 }
 function gameOver() {
@@ -234,5 +234,5 @@ function frame() {
 }
 showReady(); requestAnimationFrame(frame);
 // Load whatever generated realm art exists, then rebuild the current realm so it shows up.
-loadAllArt(REALMS).then(() => { if (world.realm && !world.portal) world.setRealm(world.realm.name); });
+Promise.all([loadAllArt(REALMS), loadWorldArt(STAGES.map(s => s.id))]).then(() => { if (world.realm && !world.portal) world.setRealm(world.realm.name); });
 window.__ready = true;

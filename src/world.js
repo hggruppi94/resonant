@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { VIEWS } from './stages.js';
 import { viewDir, turn } from './rules.js';
 import { buildRealm } from './realms.js';
+import { WORLD_ART } from './art.js';
 
 export const CAM_Z = 8, SPAWN_Z = -110, PASS_Z = 4, SX = 9, SY = 5.5, BOSS_Z = -38;
 const AHEAD = { f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], k: 1, side: 0 };
@@ -113,6 +114,7 @@ export class World {
   }
 
   setStage(stage) {
+    this.stageId = stage.id;
     const p = this.pal = stage.palette.map(c => new THREE.Color(c));
     this.scene.background = p[0].clone(); this.scene.fog.color.copy(p[0]);
     this.hemi.color.copy(p[3]); this.hemi.groundColor.copy(p[0]); this.key.color.copy(p[3]);
@@ -127,7 +129,7 @@ export class World {
   setRealm(name) {
     if (this.next) { this.nextScene.remove(this.next.group); this.next.dispose(); this.next = null; this.portal = null; this.portalGroup.visible = false; }
     if (this.realm) { this.scene.remove(this.realm.group); this.realm.dispose(); }
-    this.realm = buildRealm(name, this.pal); this.scene.add(this.realm.group);
+    this.realm = buildRealm(name, this.pal, WORLD_ART[this.stageId]); this.scene.add(this.realm.group);
     this.scene.fog.density = this.realm.fog; this.bendK = this.realm.bend;
   }
   get realmName() { return this.next ? this.next.name : this.realm?.name; }
@@ -139,7 +141,7 @@ export class World {
   portalTo(name, viewName) {
     if (name === this.realmName) return 0;
     if (this.next) { this.nextScene.remove(this.next.group); this.next.dispose(); }
-    this.next = buildRealm(name, this.pal); this.nextScene.add(this.next.group);
+    this.next = buildRealm(name, this.pal, WORLD_ART[this.stageId]); this.nextScene.add(this.next.group);
     this.portal = { d: 60, f: new THREE.Vector3(...viewDir(VIEWS[viewName] || VIEWS.ahead)) };
     this.portalGroup.visible = true;
     return 0.7;
@@ -180,6 +182,16 @@ export class World {
     else if (kind === 'petal') { for (let i = 0; i < 5; i++) add(GEO.petal).rotation.z = i / 5 * Math.PI * 2; add(GEO.dot, lit); }
     else if (kind === 'seed') add(GEO.seed);
     else if (kind === 'shard') add(GEO.shard);
+    else if (kind === 'core' && WORLD_ART[this.stageId]?.guardian) {
+      // The world's own guardian model. Its picture glows in the world's main colour, and this
+      // material is the one that flashes when it is hit.
+      const gd = WORLD_ART[this.stageId].guardian;
+      const gm = new THREE.MeshStandardMaterial({ map: gd.map, color: light, emissive: this.pal[1], emissiveMap: gd.map, emissiveIntensity: 0.9, roughness: 0.6 });
+      add(gd.geo, gm).scale.setScalar(14); t.guardianMat = gm;
+      // The shield wraps the whole model, which is far bigger than the old core.
+      t.shieldMesh = add(GEO.shield, new THREE.MeshBasicMaterial({ color: light, wireframe: true, transparent: true, opacity: 0.3 }));
+      t.shieldMesh.scale.setScalar(1.8);
+    }
     else if (kind === 'core') {
       add(GEO.coreBody, lit);
       for (let i = 0; i < 8; i++) { const m = add(GEO.petal, i % 2 ? mat : new THREE.MeshStandardMaterial({ color: this.pal[2], emissive: this.pal[2], emissiveIntensity: 0.9 })); m.scale.setScalar(2.3); m.rotation.z = i / 8 * Math.PI * 2; }
@@ -190,7 +202,7 @@ export class World {
       t.moons = Array.from({ length: t.hp }, () => add(GEO.moon, lit));
     }
     if (t.type === 'petal') g.scale.setScalar(1.15);
-    t.mesh = g; t.mat = mat; t.age = 0; g.scale.multiplyScalar(0.001); t.scale = t.type === 'big' ? 1.7 : t.type === 'petal' ? 1.15 : 1;
+    t.mesh = g; t.mat = t.guardianMat || mat; t.age = 0; g.scale.multiplyScalar(0.001); t.scale = t.type === 'big' ? 1.7 : t.type === 'petal' ? 1.15 : 1;
     this.scene.add(g);
   }
   removeTarget(t) {
@@ -298,6 +310,8 @@ export class World {
       t.age += dt;
       const g = t.mesh, grow = Math.min(1, t.age / 0.35);
       g.position.copy(this.pos(t)); g.rotation.set(t.rot * 0.6, t.rot, t.type === 'shard' ? 0 : t.rot * 0.3);
+      // A guardian model faces you and only sways, because its back was never painted.
+      if (t.guardianMat) g.rotation.set(Math.sin(t.age * 0.5) * 0.08, Math.sin(t.age * 0.37) * 0.25, Math.sin(t.age * 0.29) * 0.05);
       g.scale.setScalar(t.scale * grow * (1 + pulse * 0.05));
       t.mat.emissiveIntensity = 0.85 + pulse * 0.3 + (t.hitFlash || 0) * 0.8; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
       if (t.tent) t.tent.forEach((m, i) => { m.rotation.z = Math.sin(view.t * 5 + i) * 0.35; });
