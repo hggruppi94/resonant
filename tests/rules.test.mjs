@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STAGES, validateStage, SCALES, VIEWS } from '../src/stages.js';
-import { degToMidi, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, seeded, MAX_LOCKS, viewDir, turn } from '../src/rules.js';
+import { degToMidi, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, seeded, MAX_LOCKS, viewDir, turn, realmFor } from '../src/rules.js';
 
 test('every stage is playable and ids are unique', () => {
   for (const s of STAGES) assert.deepEqual(validateStage(s), [], s.id);
@@ -101,4 +101,12 @@ test('every stage turns at least once, and the later ones look behind', () => {
 
 test('stages travel through several realms', () => {
   for (const s of STAGES) assert.ok(new Set([...s.realms, s.lair]).size >= 3, s.id);
+});
+
+test('a stage opens two portals before its lair, not one every wave', () => {
+  for (const s of STAGES) {
+    const seen = [0, 1, 2, 3].map(w => realmFor(s, w));
+    assert.equal(seen[0], seen[1]); assert.equal(seen[2], seen[3]);
+    assert.ok(seen.every(r => s.realms.includes(r)));
+  }
 });

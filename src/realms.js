@@ -244,7 +244,7 @@ function decor(world, pal) {
   const keys = Object.keys(world?.props || {});
   if (!keys.length) return null;
   // Dimmer than the realm's own props: decor sweeps close past the camera, and bright pale art blows out under bloom.
-  const cols = [tint(pal[3], pal[1], 0.4).multiplyScalar(0.65), tint(pal[3], pal[2], 0.4).multiplyScalar(0.65)];
+  const cols = [tint(pal[3], pal[1], 0.4).multiplyScalar(0.5), tint(pal[3], pal[2], 0.4).multiplyScalar(0.5)];
   const sets = keys.map((k, i) => ({ m: propMesh(world, k, DECOR_N, cols[i % 2]), items: Array.from({ length: DECOR_N }, (_, j) => {
     // Spread round the path in a ring 34 to 70 units out, so nothing crosses the targets' lane.
     const a = (j / DECOR_N + i / keys.length / DECOR_N) * Math.PI * 2 + rnd(-0.3, 0.3), r = rnd(34, 70);

@@ -12,6 +12,8 @@ import { WORLD_ART } from './art.js';
 
 const tint3 = (a, b, k) => a.clone().lerp(b, k);
 
+// Enemies sit in thinner fog than the world around them, so they read clearly against the art.
+const FOG_K = 0.7;
 export const CAM_Z = 8, SPAWN_Z = -110, PASS_Z = 4, SX = 9, SY = 5.5, BOSS_Z = -38;
 const AHEAD = { f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], k: 1, side: 0 };
 export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, core: 3.4 };
@@ -49,6 +51,10 @@ export class World {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
+    // Two scenes: env holds the realm (backdrop, props, portal) and scene holds the action
+    // (targets, shots, reticles). env is drawn first, then its depth is cleared, so the world's
+    // art can never hide an enemy, however close a prop drifts or wherever a wave comes from.
+    this.env = new THREE.Scene(); this.env.fog = new THREE.FogExp2(0x000000, 0.011);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1200); this.camera.position.set(0, 0, CAM_Z);
     this.scene.fog = new THREE.FogExp2(0x000000, 0.011);
@@ -59,7 +65,9 @@ export class World {
     // MSAA does nothing once post-processing is on.
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(r, target);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer.addPass(new RenderPass(this.env, this.camera));
+    const action = new RenderPass(this.scene, this.camera); action.clear = false; action.clearDepth = true;
+    this.composer.addPass(action);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.9, 0.55, 0.12); this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
@@ -118,7 +126,7 @@ export class World {
   setStage(stage) {
     this.stageId = stage.id;
     const p = this.pal = stage.palette.map(c => new THREE.Color(c));
-    this.scene.background = p[0].clone(); this.scene.fog.color.copy(p[0]);
+    this.env.background = p[0].clone(); this.env.fog.color.copy(p[0]); this.scene.fog.color.copy(p[0]);
     this.hemi.color.copy(p[3]); this.hemi.groundColor.copy(p[0]); this.key.color.copy(p[3]);
     this.streakMat.color.copy(p[3]);
     this.portalRim.material.color.copy(p[2]); this.portalInner.material.color.copy(p[3]);
@@ -130,16 +138,16 @@ export class World {
   // Swap straight to a realm, with no portal (stage start and palette changes).
   setRealm(name) {
     if (this.next) { this.nextScene.remove(this.next.group); this.next.dispose(); this.next = null; this.portal = null; this.portalGroup.visible = false; }
-    if (this.realm) { this.scene.remove(this.realm.group); this.realm.dispose(); }
-    this.realm = buildRealm(name, this.pal, WORLD_ART[this.stageId]); this.scene.add(this.realm.group);
-    this.scene.fog.density = this.realm.fog; this.bendK = this.realm.bend;
+    if (this.realm) { this.env.remove(this.realm.group); this.realm.dispose(); }
+    this.realm = buildRealm(name, this.pal, WORLD_ART[this.stageId]); this.env.add(this.realm.group);
+    this.env.fog.density = this.realm.fog; this.scene.fog.density = this.realm.fog * FOG_K; this.bendK = this.realm.bend;
   }
   get realmName() { return this.next ? this.next.name : this.realm?.name; }
 
   // Opens a portal to another realm. It appears far off in the direction you are about to
   // face, flies at you showing the new realm inside it, and when it reaches you the whole
   // environment becomes the new realm. Takes about 0.7 seconds, which is shorter than the camera's
-  // turn between waves, so a realm change adds almost no time to a stage (Hayden asked for near-seamless).
+  // turn between waves, so a realm change adds almost no time to a stage (Hayden asked for near-seamless). A stage opens only three (see realmFor in rules.js).
   portalTo(name, viewName) {
     if (name === this.realmName) return 0;
     if (this.next) { this.nextScene.remove(this.next.group); this.next.dispose(); }
@@ -164,7 +172,7 @@ export class World {
     this.portalDisc = new THREE.Mesh(new THREE.CircleGeometry(14, 72), this.portalMat);
     this.portalRim = new THREE.Mesh(new THREE.TorusGeometry(14.3, 0.7, 12, 96), new THREE.MeshBasicMaterial({ fog: false }));
     this.portalInner = new THREE.Mesh(new THREE.TorusGeometry(13.4, 0.15, 6, 96), new THREE.MeshBasicMaterial({ fog: false, transparent: true, opacity: 0.8 }));
-    g.add(this.portalDisc, this.portalRim, this.portalInner); this.scene.add(g);
+    g.add(this.portalDisc, this.portalRim, this.portalInner); this.env.add(g);
   }
 
   colorOf(t) { return t.type === 'seed' ? SEED : t.type === 'shard' ? SHARD : this.pal[t.ci]; }
@@ -295,12 +303,13 @@ export class World {
     // The background breathes slowly between the world's dark and a hint of its main colour,
     // over about 25 seconds, so it moves without ever flashing.
     this.bg.copy(this.pal[0]).lerp(this.pal[1], 0.05 + 0.05 * Math.sin(view.t * 0.25));
-    this.scene.background.copy(this.bg); this.scene.fog.color.copy(this.bg);
+    this.env.background.copy(this.bg); this.env.fog.color.copy(this.bg); this.scene.fog.color.copy(this.bg);
     const ctx = { t: view.t, speed, pulse, bend: z => this.bend(z) };
     this.realm.update(dt, ctx);
     // Fog and winding ease towards what the realm wants, so a portal never snaps them.
     this.bendK += (this.realm.bend - this.bendK) * Math.min(1, dt * 0.8);
-    this.scene.fog.density += (this.realm.fog - this.scene.fog.density) * Math.min(1, dt * 1.5);
+    this.env.fog.density += (this.realm.fog - this.env.fog.density) * Math.min(1, dt * 1.5);
+    this.scene.fog.density = this.env.fog.density * FOG_K;
     for (let i = 0; i < STREAKS; i++) {
       let s = this.streaks[i]; s.z += dt * speed * 60; if (s.z > CAM_Z + BEHIND) s = this.streaks[i] = this.newStreak(false);
       const z2 = s.z - 1.5 - speed * 2, [ax, ay] = this.bend(s.z), [cx, cy] = this.bend(z2);
@@ -374,8 +383,8 @@ export class World {
       this.renderer.setRenderTarget(this.rt); this.renderer.render(this.nextScene, this.camera); this.renderer.setRenderTarget(null);
       if (P.d <= 1.5) {
         // Through the portal: the new realm becomes the world.
-        this.scene.remove(this.realm.group); this.realm.dispose();
-        this.nextScene.remove(this.next.group); this.realm = this.next; this.scene.add(this.realm.group);
+        this.env.remove(this.realm.group); this.realm.dispose();
+        this.nextScene.remove(this.next.group); this.realm = this.next; this.env.add(this.realm.group);
         this.next = null; this.portal = null; g.visible = false;
       }
     }
