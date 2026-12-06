@@ -83,7 +83,8 @@ def items(spec, job):
     --no-guardians leaves the guardians out, so props can be built while the guardian pictures are still being picked."""
     out = {n: (d, spec["prop_style"]) for n, d in job.get("props", {}).items()}
     if job.get("guardian") and not NO_GUARDIANS:
-        out["guardian"] = (job["guardian"], spec["guardian_style"])
+        # A world can override the guardian style: the default asks for a creature, which turns a machine into a giant.
+        out["guardian"] = (job["guardian"], job.get("guardian_style", spec["guardian_style"]))
     return out
 
 

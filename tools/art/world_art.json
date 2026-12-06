@@ -39,7 +39,8 @@
         "asteroid": "a lumpy asteroid with craters and a thin ring of tiny glowing debris around it",
         "beacon": "a tall space beacon buoy with stacked rings and a glowing light at its tip"
       },
-      "guardian": "The Halo Engine: not a person or robot, no arms, no legs, no head: a floating machine, a great mechanical sphere at the centre of several tilted concentric rings like a gyroscope, panels of light across the sphere, small thruster vents around the rings, one bright eye-like lens"
+      "guardian": "The Halo Engine: a huge hovering mechanical orb at the centre of three tilted concentric rings like a gyroscope or armillary sphere, panels of light across the orb, small thruster vents around the rings, one bright round lens in the middle of the orb",
+      "guardian_style": "a single machine object centred on a plain flat light grey background, whole object in view, seen head-on, symmetrical, no figure, no body, no arms, no legs, no person, no robot, soft even studio light, clean silhouette, polished stylised 3D game boss, pale silver, pearl and white materials with glowing seams, no text, no background scenery"
     },
     "neon": {
       "backdrop": "a city at night in heavy rain seen from a rooftop, wet streets reflecting signs of pure light without any text, steam rising, power lines and water towers, monochrome white and grey light on pure black",
