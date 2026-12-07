@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-07: Adventure secrets: three hidden echo shards and a hidden song per island, secret spirit form [2026-12_01-07.md; adventure.js, rules.js, main.js]
 - 2026-12-07: Each world's own enemy (twin jelly, bud, frost shell, moonlet, strobe, flare, glitch) [2026-12_01-07.md; stages.js, rules.js, main.js, world.js]
 - 2026-12-07: Trailer committed at trailer/resonant-trailer.mp4, linked from README [2026-12_01-07.md; trailer, README.md]
 - 2026-12-07: Living worlds: each world's own creatures and one set piece a ride [2026-12_01-07.md; life.js, stages.js, world.js, main.js]

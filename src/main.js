@@ -5,7 +5,7 @@ import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
 import { Pad, AIM_SPEED, ASSIST } from './pad.js';
-import { Adventure } from './adventure.js';
+import { Adventure, secretsFound } from './adventure.js';
 import { SOFT } from './rules.js';
 
 const $ = id => document.getElementById(id);
@@ -145,7 +145,8 @@ function hideOv() { $('ov').hidden = true; drawChips(); }
 function drawChips() {
   // Every world is open in soft play; only the ride unlocks them one by one.
   const shut = i => i >= unlocked && mode === 'ride';
-  $('chips').innerHTML = STAGES.map((s, i) => `<button type="button" data-i="${i}" ${shut(i) ? 'disabled' : ''} aria-pressed="${i === si}" style="--c:${s.palette[1]};--d:${s.palette[2]}"><small>${shut(i) ? (i + 1) + ' · Locked' : 'World ' + (i + 1)}</small>${esc(s.name)}</button>`).join('');
+  const found = secretsFound();
+  $('chips').innerHTML = STAGES.map((s, i) => `<button type="button" data-i="${i}" ${shut(i) ? 'disabled' : ''} aria-pressed="${i === si}" style="--c:${s.palette[1]};--d:${s.palette[2]}"><small>${shut(i) ? (i + 1) + ' · Locked' : 'World ' + (i + 1)}</small>${esc(s.name)}${found.includes(s.id) ? ' <span title="Hidden song found">✦</span>' : ''}</button>`).join('');
 }
 function applyStage() {
   world.setStage(stage); music.stage = stage; $('nm').textContent = stage.name;
@@ -173,7 +174,7 @@ function showReady() {
 // Soft play is gentler than the ride: you move a spirit freely round the world's island.
 const MODE_TEXT = {
   ride: 'The rail shooter: sweep to lock, release on the beat, face the guardian.',
-  adventure: 'Move freely round the island. Find 8 lights to wake the guardian; calm creatures with a volley. A bump costs a heart, but you can’t lose.',
+  adventure: 'Move freely round the island. Find 8 lights to wake the guardian, and hunt the edges for 3 hidden echo shards; calm creatures with a volley. A bump costs a heart, but you can’t lose.',
   creative: 'Nothing can hurt you. Drop stones on the island and they loop as a tune, like a giant turntable.',
 };
 function clearField() { targets.forEach(t => world.removeTarget(t)); targets = []; shots = []; locks = []; }
@@ -207,6 +208,8 @@ function softEvents(ev) {
     if (e.type === 'light' && e.n < SOFT.LIGHTS) toast(`A light returns: ${e.n} of ${SOFT.LIGHTS}`);
     else if (e.type === 'awake') { toast(`${stage.boss} wakes and sings with you`); setTimeout(() => { if (state === 'play' && adv.on) { state = 'pause'; music.stop(); showOv(`<p class="k">World awakened</p><h2>${esc(stage.name)}</h2><p>All eight lights are back and ${esc(stage.boss)} is singing. Keep exploring, or try another world.</p><button class="go" data-act="resume">Keep exploring</button><button class="go alt" data-act="menu">Choose a world</button>`); } }, 3500); }
     else if (e.type === 'hurt') { flash = 1; pad.rumble(0.6, 0.3, 180); if (e.home) toast('The song carries you home. Your lights are safe.'); }
+    else if (e.type === 'secret') toast(`Echo shard ${e.n} of ${SOFT.SECRETS}: part of a hidden song`);
+    else if (e.type === 'secretAll') toast(`${stage.name}'s hidden song! Your spirit takes its secret form.`);
     else if (e.type === 'calm') toast('Calmed: it blooms into a flower');
     else if (e.type === 'lock') [...$('lk').children].forEach((x, i) => x.classList.toggle('on', i < e.n));
   }
