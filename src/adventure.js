@@ -10,7 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SCALES } from './stages.js';
-import { SOFT, MAX_LOCKS, scatter, moveDir, keepOn, stoneNote, bump, softLayer, seeded, sixteenth, nextSixteenth, volleyDegrees } from './rules.js';
+import { SOFT, MAX_LOCKS, scatter, moveDir, keepOn, stoneNote, bump, softLayer, seeded, sixteenth, nextSixteenth, volleyDegrees, shardGlow, secretSong } from './rules.js';
 import { WORLD_ART, propMesh, backdrop } from './art.js';
 
 // The guardian floats high over the middle, above the camera, so its model never hangs in your way.
@@ -30,7 +30,12 @@ const GEO = {
   dot: new THREE.SphereGeometry(0.3, 10, 8),
   stone: new THREE.CylinderGeometry(0.7, 0.9, 1, 6).translate(0, 0.5, 0),
   core: new THREE.IcosahedronGeometry(1, 2),
+  echo: new THREE.OctahedronGeometry(0.9).scale(0.55, 1.5, 0.55),
 };
+// Which worlds' hidden songs have been found, kept between visits so a secret form stays earned.
+export const SECRET_KEY = 'resonant-secrets';
+export function secretsFound() { try { return JSON.parse(localStorage.getItem(SECRET_KEY)) || []; } catch { return []; } }
+function saveSecret(id) { try { localStorage.setItem(SECRET_KEY, JSON.stringify([...new Set([...secretsFound(), id])])); } catch { /* private mode */ } }
 
 export class Adventure {
   constructor(renderer) {
@@ -107,6 +112,21 @@ export class Adventure {
       const beam = new THREE.Mesh(GEO.beam, beamMat); beam.position.set(p.x, 0, p.z); g.add(beam);
       return { m, beam, y, got: false };
     });
+
+    // Echo shards (adventure only): no beam, out near the edge, and invisible until you are close.
+    this.echoes = [];
+    if (mode === 'adventure') {
+      const lit = this.lights.map(l => ({ x: l.m.position.x, z: l.m.position.z }));
+      scatter(rand, SOFT.SECRETS, R - 16, R - 3, 16, lit).forEach(p => {
+        const m = new THREE.Mesh(GEO.echo, new THREE.MeshBasicMaterial({ color: pal[2], transparent: true, opacity: 0, depthWrite: false }));
+        m.position.set(p.x, 1.8, p.z); g.add(m); this.echoes.push({ m, got: false });
+      });
+    }
+    this.song = secretSong(stage.id); this.echoN = 0;
+    // The secret form: three shards circling the spirit, kept once the world's hidden song is found.
+    this.crown = new THREE.Group(); sp.add(this.crown);
+    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(GEO.echo, new THREE.MeshBasicMaterial({ color: pal[2] })); c.scale.setScalar(0.45); c.position.set(Math.cos(i * 2.09) * 1.6, 0.9, Math.sin(i * 2.09) * 1.6); this.crown.add(c); }
+    this.crown.visible = secretsFound().includes(stage.id);
 
     // Note blossoms: fly through one and it sings its note on the next sixteenth.
     const L = SCALES[stage.scale].length;
@@ -255,6 +275,21 @@ export class Adventure {
         if (this.found >= SOFT.LIGHTS) { this.setGuardianAwake(true); this.burst(this.guardian.position, 260, this.pal[3], 18); ev.push({ type: 'awake' }); }
       }
     }
+    // Echo shards fade in as you near them; each sings two notes of the hidden song, and the third plays it whole.
+    for (const e of this.echoes) {
+      if (e.got) continue;
+      const d = Math.hypot(e.m.position.x - sp.x, e.m.position.z - sp.z);
+      e.m.material.opacity = shardGlow(d) * (0.75 + pulse * 0.25); e.m.rotation.y += dt * 2; e.m.position.y = 1.8 + Math.sin(now * 1.7) * 0.3;
+      if (d < 2.6) {
+        e.got = true; e.m.visible = false; this.echoN++; this.burst(e.m.position, 70, this.pal[2], 9);
+        const q = sixteenth(this.stage.bpm), t0 = nextSixteenth(now, music.lastBeat, q);
+        const part = this.echoN >= SOFT.SECRETS ? this.song : this.song.slice((this.echoN - 1) * 2, this.echoN * 2);
+        part.forEach((deg, i) => music.note(deg, t0 + i * q * 2));
+        if (this.echoN >= SOFT.SECRETS) { this.crown.visible = true; saveSecret(this.stage.id); this.burst(sp, 160, this.pal[2], 14); ev.push({ type: 'secretAll' }); }
+        else ev.push({ type: 'secret', n: this.echoN });
+      }
+    }
+    if (this.crown.visible) this.crown.rotation.y += dt * 1.6;
     music.layer = this.mode === 'creative' ? Math.min(3, 1 + Math.floor(this.stones.length / 6)) : softLayer(this.found);
 
     // Blossoms sing when you pass by them, always on the next sixteenth.

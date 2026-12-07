@@ -46,3 +46,13 @@ test('bumps cost a heart, never end the game, and do nothing when invincible', (
 test('the song fills in as lights return', () => {
   assert.deepEqual([0, 1, 2, 4, 5, 7, 8].map(softLayer), [0, 0, 1, 1, 2, 2, 3]);
 });
+
+test('secret shards fade in only up close, and each world has its own hidden song', async () => {
+  const { shardGlow, secretSong, SOFT } = await import('../src/rules.js');
+  const { STAGES } = await import('../src/stages.js');
+  assert.equal(shardGlow(SOFT.SEEN + 1), 0); assert.equal(shardGlow(3), 1); assert.ok(shardGlow(11) > 0 && shardGlow(11) < 1);
+  assert.deepEqual(secretSong('tidal'), secretSong('tidal'));
+  const songs = new Set(STAGES.map(s => secretSong(s.id).join()));
+  assert.equal(songs.size, STAGES.length);
+  assert.ok(STAGES.every(s => secretSong(s.id).length === 6));
+});

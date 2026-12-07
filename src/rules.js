@@ -123,7 +123,17 @@ export const realmFor = (stage, wave) => stage.realms[(wave % 4) < 2 ? 0 : 2];
 
 // R is the island's radius. LIGHTS wake the guardian; HEARTS is how many bumps you can take before the
 // song carries you home (never a game over). SPEED is how fast the spirit moves, in units a second.
-export const SOFT = { R: 70, LIGHTS: 8, HEARTS: 3, SPEED: 13, STONES: 32, GRACE: 1.5 };
+export const SOFT = { R: 70, LIGHTS: 8, HEARTS: 3, SPEED: 13, STONES: 32, GRACE: 1.5, SECRETS: 3, SEEN: 16 };
+
+// Secrets: three echo shards hide near the edge of each island, with no beam. They fade in only once
+// you are close (SEEN units), so they have to be hunted for. Each one sings part of the world's hidden
+// song; finding all three plays it whole and gives the spirit that world's secret form.
+export const shardGlow = d => Math.max(0, Math.min(1, (SOFT.SEEN - d) / (SOFT.SEEN - 6)));
+// The hidden song: six scale degrees, the same every visit to a world and different between worlds.
+export function secretSong(id) {
+  const rand = seeded([...id].reduce((a, c) => (a * 37 + c.charCodeAt(0)) >>> 0, 11));
+  let d = 0; return Array.from({ length: 6 }, (_, i) => (i ? (d += [-2, -1, 1, 2, 3][Math.floor(rand() * 5)]) : d));
+}
 
 // Spreads n points over a ring of the island (between rMin and rMax from the middle), at least gap
 // apart and clear of anything in avoid, so lights, flowers and landmarks never pile up. Seeded per
