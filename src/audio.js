@@ -58,6 +58,8 @@ export class Music {
     if (s === 0 || s === 6 || s === 10) this.tone(this.deg(c) - 12, t, q * (s === 0 ? 5 : 3), 'sawtooth', 0.1, false, 520);
     if (s === 0) (L >= 2 ? [0, 2, 4] : [0, 4]).forEach(k => this.tone(this.deg(c + k), t, q * 16, 'sine', 0.045, true));
     if (L >= 3 && s % 2 === 1) this.tone(this.deg(c + [0, 2, 4, 7][(s >> 1) % 4]) + 12, t, q * 0.9, 'triangle', 0.03, true);
+    // Soft play's creative stones are scheduled from here, so they loop on the song's own clock.
+    this.onStep?.(s, t);
   }
   tick() {
     while (this.next < this.now + 0.12) {

@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-07: Soft play: Adventure and Creative modes, moving a spirit freely round each world's island [2026-12_01-07.md; adventure.js, rules.js, main.js, pad.js, audio.js, index.html]
 - 2026-12-07: Edge steering: aim pushed to an edge turns the camera, ride stays automatic [2026-12_01-07.md; steer.js, world.js]
 - 2026-12-07: Enemies stand out (world dimmed behind the action) and bloom glare is down [2026-12_01-07.md; world.js]
 - 2026-12-07: The guardian waits for its model instead of rising as the plain core [2026-12_01-07.md; main.js]

@@ -5,6 +5,8 @@ import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
 import { Pad, AIM_SPEED, ASSIST } from './pad.js';
+import { Adventure } from './adventure.js';
+import { SOFT } from './rules.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,8 +18,10 @@ const store = { get(k, d) { try { return +localStorage.getItem(k) || d; } catch 
 const REC = (() => { const m = location.hash.match(/^#record=(\d+),(\d+),([\d.]+),(\d)$/); return m && { si: +m[1], wave: +m[2], secs: +m[3], layer: +m[4], idle: 0, vt: 0 }; })();
 const cv = $('cv'), world = new World(cv), music = new Music();
 if (REC) { document.documentElement.classList.add('rec'); music.clock = () => REC.vt; music.offline = REC.secs; }
-const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); world.resize(r.width, r.height); }); ro.observe(cv);
-window.__app = { renderer: world.renderer, world };
+// Soft play (adventure and creative) draws its own island scene with the same renderer.
+const adv = new Adventure(world.renderer);
+const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); world.resize(r.width, r.height); adv.resize(r.width, r.height); }); ro.observe(cv);
+window.__app = { renderer: world.renderer, world, adv };
 
 let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0;
 // artReady: this world's own art (and so its guardian model) has arrived. artHold: how much longer the
@@ -27,6 +31,9 @@ let bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
 const pad = new Pad(); let padDown = false;
+// mode: 'ride' (the rail shooter), 'adventure' or 'creative' (soft play, see adventure.js).
+// #adventure or #creative in the URL picks that mode, for testing.
+let mode = location.hash === '#adventure' || location.hash === '#creative' ? location.hash.slice(1) : 'ride', actDown = false, actBtn = false, actPrev = false;
 pad.onConnect = (g, on) => toast(on ? 'Controller connected. Stick to aim, hold A or a trigger, let go to fire.' : 'Controller disconnected');
 
 // Light pulse setting. Gentle is the default; Off is the default when the device asks for
@@ -125,10 +132,12 @@ function release() {
 function drawLockPips() { [...$('lk').children].forEach((e, i) => e.classList.toggle('on', i < locks.length)); }
 
 function stats() { return { acc: tot.hit / Math.max(1, tot.hit + tot.miss), bv: tot.bv, diff }; }
-function showOv(h) { const o = $('ov'); o.innerHTML = `<div class="card">${h}</div>`; o.hidden = false; drawChips(); o.querySelector('button')?.focus({ preventScroll: true }); }
+function showOv(h) { const o = $('ov'); o.innerHTML = `<div class="card">${h}</div>`; o.hidden = false; drawChips(); (o.querySelector('button.go') || o.querySelector('button'))?.focus({ preventScroll: true }); }
 function hideOv() { $('ov').hidden = true; drawChips(); }
 function drawChips() {
-  $('chips').innerHTML = STAGES.map((s, i) => `<button type="button" data-i="${i}" ${i >= unlocked ? 'disabled' : ''} aria-pressed="${i === si}" style="--c:${s.palette[1]};--d:${s.palette[2]}"><small>${i >= unlocked ? (i + 1) + ' · Locked' : 'World ' + (i + 1)}</small>${esc(s.name)}</button>`).join('');
+  // Every world is open in soft play; only the ride unlocks them one by one.
+  const shut = i => i >= unlocked && mode === 'ride';
+  $('chips').innerHTML = STAGES.map((s, i) => `<button type="button" data-i="${i}" ${shut(i) ? 'disabled' : ''} aria-pressed="${i === si}" style="--c:${s.palette[1]};--d:${s.palette[2]}"><small>${shut(i) ? (i + 1) + ' · Locked' : 'World ' + (i + 1)}</small>${esc(s.name)}</button>`).join('');
 }
 function applyStage() {
   world.setStage(stage); music.stage = stage; $('nm').textContent = stage.name;
@@ -140,6 +149,7 @@ function applyStage() {
     artReady = true;
     if (world.realm && !world.portal) world.setRealm(world.realm.name);
     if (boss && !boss.dead && !boss.guardianMat) { world.removeTarget(boss); world.addTarget(boss); }
+    if (adv.on) adv.addArt();
   });
   // The palette goes on the root, not just the stage, so the page around the game takes on the world's colours.
   stage.palette.forEach((c, i) => document.documentElement.style.setProperty('--w' + i, c));
@@ -148,16 +158,51 @@ function showReady() {
   state = 'ready'; applyStage(); $('wv').textContent = 'Ready'; $('bb').hidden = true;
   showOv(`<p class="k">Stage ${si + 1} of ${STAGES.length}</p><h2>${esc(stage.name)}</h2><p>${esc(stage.line)}</p>
   <ul class="tags"><li>${SCALE_NAMES[stage.scale]}</li><li>${stage.bpm} BPM</li><li>${stage.shapes.join(' · ')}</li><li>Guardian: ${esc(stage.boss)}</li></ul>
+  <div class="modes" role="group" aria-label="Mode">${[['ride', 'Ride'], ['adventure', 'Adventure'], ['creative', 'Creative']].map(([m, n]) => `<button type="button" data-mode="${m}" aria-pressed="${m === mode}">${n}</button>`).join('')}</div>
+  <p class="small" id="mdesc">${MODE_TEXT[mode]}</p>
   <button class="go" data-act="play">Play</button>`);
 }
+// Soft play is gentler than the ride: you move a spirit freely round the world's island.
+const MODE_TEXT = {
+  ride: 'The rail shooter: sweep to lock, release on the beat, face the guardian.',
+  adventure: 'Move freely round the island. Find 8 lights to wake the guardian; calm creatures with a volley. A bump costs a heart, but you can’t lose.',
+  creative: 'Nothing can hurt you. Drop stones on the island and they loop as a tune, like a giant turntable.',
+};
 function clearField() { targets.forEach(t => world.removeTarget(t)); targets = []; shots = []; locks = []; }
 function play() {
   music.init(); if (!REC) music.ac.resume?.();
+  if (mode !== 'ride' && !REC) { playSoft(); return; }
+  leaveSoft();
   clearField(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
   state = 'play'; hideOv(); applyStage(); music.start(stage);
   // #guardian in the URL skips straight to the guardian, for testing and recording.
   if (REC) { wave = REC.wave; ws = { hit: 0, miss: 0, dmg: 0 }; if (wave >= 4) startBoss(); else startWave(); } else if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
   drawLockPips();
+}
+function playSoft() {
+  clearField(); state = 'play'; hideOv(); applyStage(); music.layer = 0; music.start(stage);
+  document.body.classList.add('soft'); adv.enter(stage, mode, music); updateSoftHud();
+  $('bb').hidden = true;
+  toast(mode === 'creative' ? 'Move with the stick, WASD or by holding on the island. Space, A or ✦ drops a stone.' : 'Move with the stick, WASD or by holding on the island. Find the 8 lights.');
+}
+function leaveSoft() { if (adv.on) { adv.exit(); music.layer = 0; } document.body.classList.remove('soft'); $('lk').style.display = ''; }
+function updateSoftHud() {
+  $('nm').textContent = stage.name + (mode === 'creative' ? ' · Creative' : ' · Adventure');
+  $('wv').textContent = mode === 'creative' ? `${adv.stones.length} of ${SOFT.STONES} stones` : adv.awake ? `${stage.boss} is awake` : `Lights ${adv.found} of ${SOFT.LIGHTS}`;
+  $('sc').textContent = mode === 'creative' ? '∞' : '♥'.repeat(adv.hearts) + '♡'.repeat(SOFT.HEARTS - adv.hearts);
+  $('cb').textContent = mode === 'creative' ? 'Invincible' : 'Hearts';
+  $('act').textContent = mode === 'creative' ? '✦ Stone' : '✦ Calm';
+  $('lk').style.display = mode === 'creative' ? 'none' : '';
+}
+function softEvents(ev) {
+  for (const e of ev) {
+    if (e.type === 'light' && e.n < SOFT.LIGHTS) toast(`A light returns: ${e.n} of ${SOFT.LIGHTS}`);
+    else if (e.type === 'awake') { toast(`${stage.boss} wakes and sings with you`); setTimeout(() => { if (state === 'play' && adv.on) { state = 'pause'; music.stop(); showOv(`<p class="k">World awakened</p><h2>${esc(stage.name)}</h2><p>All eight lights are back and ${esc(stage.boss)} is singing. Keep exploring, or try another world.</p><button class="go" data-act="resume">Keep exploring</button><button class="go alt" data-act="menu">Choose a world</button>`); } }, 3500); }
+    else if (e.type === 'hurt') { flash = 1; pad.rumble(0.6, 0.3, 180); if (e.home) toast('The song carries you home. Your lights are safe.'); }
+    else if (e.type === 'calm') toast('Calmed: it blooms into a flower');
+    else if (e.type === 'lock') [...$('lk').children].forEach((x, i) => x.classList.toggle('on', i < e.n));
+  }
+  if (ev.length) updateSoftHud();
 }
 function saveBest() { if (score > best) { best = score; store.set('resonant-best', best); } }
 function stageClear() {
@@ -175,25 +220,35 @@ function gameOver() {
   showOv(`<p class="k">The song faded</p><h2>${score.toLocaleString()}</h2><p>You reached ${boss ? 'the guardian' : 'wave ' + (wave + 1)}. The director will go a little gentler.</p><button class="go" data-act="retry">Try again</button>`);
 }
 
-$('chips').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b || state === 'play') return; const i = +b.dataset.i; if (i >= unlocked) return; si = i; stage = STAGES[i]; showReady(); });
+$('chips').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b || state === 'play') return; const i = +b.dataset.i; if (i >= unlocked && mode === 'ride') return; si = i; stage = STAGES[i]; showReady(); });
 $('ov').addEventListener('click', e => {
   const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
   if (a === 'play') play();
   else if (a === 'retry') { diff = Math.max(0.6, diff - 0.2); play(); }
   else if (a === 'next') { si++; stage = STAGES[si]; showReady(); }
   else if (a === 'resume') { state = 'play'; hideOv(); music.start(stage); }
+  else if (a === 'menu') { leaveSoft(); showReady(); }
 });
+$('ov').addEventListener('click', e => {
+  const b = e.target.closest('button[data-mode]'); if (!b) return;
+  mode = b.dataset.mode; $('ov').querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('mdesc').textContent = MODE_TEXT[mode]; drawChips();
+});
+// The on-screen action button, for touch screens in soft play (Space and A do the same).
+const actOn = e => { e.preventDefault(); actBtn = true; }, actOff = () => { actBtn = false; };
+$('act').addEventListener('pointerdown', actOn); $('act').addEventListener('pointerup', actOff); $('act').addEventListener('pointerleave', actOff); $('act').addEventListener('pointercancel', actOff);
 const setPtr = e => { const r = cv.getBoundingClientRect(); ptr.x = Math.min(r.width, Math.max(0, e.clientX - r.left)); ptr.y = Math.min(r.height, Math.max(0, e.clientY - r.top)); };
 addEventListener('pointerdown', () => document.body.classList.remove('pad'));
-cv.addEventListener('pointerdown', e => { if (state !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* old browsers */ } ptr.down = true; setPtr(e); tryLock(); });
-cv.addEventListener('pointermove', e => { setPtr(e); ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; tryLock(); });
+// In soft play the pointer walks the spirit (adventure.js), so it never locks or fires here.
+cv.addEventListener('pointerdown', e => { if (state !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* old browsers */ } ptr.down = true; setPtr(e); if (!adv.on) tryLock(); });
+cv.addEventListener('pointermove', e => { setPtr(e); ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; if (!adv.on) tryLock(); });
 // A mouse that runs off the game during play pins the reticle to the nearest edge, so pushing
 // past the edge keeps turning the camera (src/steer.js) instead of dropping the aim.
-cv.addEventListener('pointerleave', e => { if (!(e.pointerType === 'mouse' && state === 'play')) ptr.in = false; });
-addEventListener('pointermove', e => { if (state !== 'play' || e.pointerType !== 'mouse' || e.target === cv) return; setPtr(e); ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; });
-const up = () => { if (ptr.down) { ptr.down = false; release(); } };
+cv.addEventListener('pointerleave', e => { if (!(e.pointerType === 'mouse' && state === 'play' && !adv.on)) ptr.in = false; });
+addEventListener('pointermove', e => { if (state !== 'play' || adv.on || e.pointerType !== 'mouse' || e.target === cv) return; setPtr(e); ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; });
+const up = () => { if (ptr.down) { ptr.down = false; if (!adv.on) release(); } };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-function pause() { state = 'pause'; music.stop(); showOv(`<p class="k">Paused</p><h2>${esc(stage.name)}</h2><button class="go" data-act="resume">Resume</button>`); }
+function pause() { state = 'pause'; music.stop(); showOv(`<p class="k">Paused</p><h2>${esc(stage.name)}</h2><button class="go" data-act="resume">Resume</button>${adv.on ? '<button class="go alt" data-act="menu">Choose a world</button>' : ''}`); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
 // Space and the arrows would scroll the page during play; they aim and lock instead.
 addEventListener('keydown', e => {
@@ -233,6 +288,11 @@ function moveFocus(d) {
 // the lock; in the menus it moves focus and presses buttons.
 function padInput(dt) {
   const s = pad.poll(), p = s.pressed;
+  if (state === 'play' && adv.on) {
+    if (p.start) { pause(); return; }
+    actDown = s.lock || actBtn; softIn = s;
+    return;
+  }
   if (state === 'play') {
     if (p.start) { pause(); return; }
     if (s.aim.x || s.aim.y) {
@@ -312,12 +372,26 @@ function update(dt) {
   $('ret').classList.toggle('on', state === 'play' && ptr.in); $('ret').classList.toggle('down', ptr.down);
 }
 
-let last = performance.now() / 1000, t = 0;
+let last = performance.now() / 1000, t = 0, softIn = null;
 function frame() {
   const tp = performance.now() / 1000, dt = Math.min(0.05, tp - last); last = tp;
   padInput(dt); step(dt); requestAnimationFrame(frame);
 }
 function step(dt, noRender = false) {
+  if (adv.on) {
+    // Soft play runs its own island instead of the tunnel; the song keeps time underneath.
+    if (state === 'play') {
+      music.update(); t += dt;
+      const s = softIn || { move: { x: 0, y: 0 }, look: { x: 0, y: 0 } }, act = actDown || actBtn;
+      const r = cv.getBoundingClientRect();
+      const ev = adv.update(dt, { move: s.move, look: s.look, act, actPressed: act && !actPrev, ptr: { down: ptr.down, x: ptr.x / r.width * 2 - 1, y: -(ptr.y / r.height * 2 - 1) } }, music.phase());
+      actPrev = act; softEvents(ev);
+    }
+    flash = Math.max(0, flash - dt * 2); $('hurt').style.opacity = Math.min(1, flash).toFixed(2);
+    [...$('lp').children].forEach((e, i) => e.classList.toggle('on', i <= music.layer));
+    if (!noRender) adv.render(state === 'pause' ? 0 : dt);
+    return;
+  }
   if (state !== 'pause') { update(dt); t += dt; }
   // In the menus the camera looks around the tunnel on its own, a new direction every 9 seconds.
   if (state !== 'play' && state !== 'pause') {

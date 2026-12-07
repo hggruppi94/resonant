@@ -92,3 +92,56 @@ export const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 // too much transition to Hayden, so a stage keeps one realm for waves 1-2 and passes through one
 // portal into a second realm for waves 3-4; the third portal leads to the guardian's lair.
 export const realmFor = (stage, wave) => stage.realms[(wave % 4) < 2 ? 0 : 2];
+
+// ---- Soft play: the adventure and creative modes, where you walk a spirit round a world's island ----
+
+// R is the island's radius. LIGHTS wake the guardian; HEARTS is how many bumps you can take before the
+// song carries you home (never a game over). SPEED is how fast the spirit moves, in units a second.
+export const SOFT = { R: 70, LIGHTS: 8, HEARTS: 3, SPEED: 13, STONES: 32, GRACE: 1.5 };
+
+// Spreads n points over a ring of the island (between rMin and rMax from the middle), at least gap
+// apart and clear of anything in avoid, so lights, flowers and landmarks never pile up. Seeded per
+// world, so each world's island is laid out the same way every visit.
+export function scatter(rand, n, rMin, rMax, gap, avoid = []) {
+  const out = [];
+  for (let tries = 0; out.length < n && tries < n * 200; tries++) {
+    const a = rand() * Math.PI * 2, r = Math.sqrt(rMin * rMin + rand() * (rMax * rMax - rMin * rMin));
+    const p = { x: Math.cos(a) * r, z: Math.sin(a) * r };
+    if ([...out, ...avoid].every(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 >= gap * gap)) out.push(p);
+  }
+  return out;
+}
+
+// Stick input to a walking direction on the ground, relative to the camera, which sits behind the
+// spirit at angle yaw (three.js convention: yaw 0 looks along -z, positive yaw turns left).
+// Up on the stick always walks away from the camera, right walks to the camera's right.
+export function moveDir(ix, iy, yaw) {
+  return { x: Math.cos(yaw) * ix + Math.sin(yaw) * iy, z: -Math.sin(yaw) * ix + Math.cos(yaw) * iy };
+}
+
+// Keeps the spirit on the island: at the edge it slides along it instead of falling off.
+export function keepOn(x, z, R) {
+  const d = Math.hypot(x, z);
+  return d <= R ? { x, z } : { x: x / d * R, z: z / d * R };
+}
+
+// The island is a giant turntable sequencer. A stone's angle round the middle picks which of the bar's
+// 16 sixteenths it plays on, and its distance from the middle picks the note: low near the middle,
+// rising toward the edge across two octaves of the world's scale.
+export function stoneNote(x, z, R, scaleLen) {
+  const a = (Math.atan2(x, -z) + Math.PI * 2) % (Math.PI * 2);
+  const step = Math.floor(a / (Math.PI * 2) * 16) % 16;
+  const deg = Math.min(scaleLen * 2 - 1, Math.floor(Math.hypot(x, z) / R * scaleLen * 2));
+  return { step, deg };
+}
+
+// A bump from a creature. In creative mode, or in the grace time after a bump, nothing happens. At no
+// hearts left the player floats home with hearts refilled, and keeps every light they found.
+export function bump(hearts, invincible, sinceHurt) {
+  if (invincible || sinceHurt < SOFT.GRACE) return { hearts, hurt: false, home: false };
+  if (hearts <= 1) return { hearts: SOFT.HEARTS, hurt: true, home: true };
+  return { hearts: hearts - 1, hurt: true, home: false };
+}
+
+// The song grows as the lights come back: drums at 2 lights, more at 5, everything once all 8 are lit.
+export const softLayer = lights => (lights >= SOFT.LIGHTS ? 3 : lights >= 5 ? 2 : lights >= 2 ? 1 : 0);
