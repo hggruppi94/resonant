@@ -21,7 +21,7 @@ const FOG_K = 0.7;
 const ENV_DIM = 0.6, ENV_SAT = 0.7;
 export const CAM_Z = 8, SPAWN_Z = -110, PASS_Z = 4, SX = 9, SY = 5.5, BOSS_Z = -38;
 const AHEAD = { f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], k: 1, side: 0 };
-export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, core: 3.4 };
+export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, core: 3.4, sig: 1.3 };
 const SEED = new THREE.Color('#ffd54a'), SHARD = new THREE.Color('#ff2d55');
 // The tunnel runs from 150 units ahead to 60 behind, so it is still there when you turn round.
 const TUNNEL = 210, BEHIND = 60;
@@ -49,6 +49,11 @@ const GEO = {
   coreBody: new THREE.IcosahedronGeometry(1.4, 2),
   shield: new THREE.IcosahedronGeometry(3.9, 1),
   moon: new THREE.SphereGeometry(0.26, 10, 8),
+  // Each world's own enemy has a shape no ordinary target uses, so it reads as different at a glance.
+  shellCage: new THREE.IcosahedronGeometry(1.25, 1),
+  tail: new THREE.ConeGeometry(0.5, 2.4, 8).rotateX(-Math.PI / 2).translate(0, 0, -1.4),
+  wireCube: new THREE.EdgesGeometry(new THREE.BoxGeometry(1.6, 1.6, 1.6)),
+  tilt: new THREE.TorusGeometry(1.05, 0.07, 6, 40),
 };
 
 export class World {
@@ -197,7 +202,8 @@ export class World {
     g.add(this.portalDisc, this.portalRim, this.portalInner); this.env.add(g);
   }
 
-  colorOf(t) { return t.type === 'seed' ? SEED : t.type === 'shard' ? SHARD : this.pal[t.ci]; }
+  // A world's own enemy wears its accent colour so it stands out; a flare is red like a shard because it hurts too.
+  colorOf(t) { return t.type === 'seed' ? SEED : t.type === 'shard' || t.sig === 'flare' ? SHARD : t.sig ? this.pal[2] : this.pal[t.ci]; }
 
   // Builds the mesh for one target. Each target gets its own material so a hit can flash it.
   addTarget(t) {
@@ -205,7 +211,8 @@ export class World {
     const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.1 });
     const lit = new THREE.MeshStandardMaterial({ color: light, emissive: light, emissiveIntensity: 1.2 });
     const g = new THREE.Group(); const add = (geo, m = mat) => { const x = new THREE.Mesh(geo, m); g.add(x); return x; };
-    const kind = t.type === 'seed' || t.type === 'shard' || t.type === 'core' ? t.type : t.shape;
+    const kind = t.sig || (t.type === 'seed' || t.type === 'shard' || t.type === 'core' ? t.type : t.shape);
+    const wire = (geo, c = light) => { const l = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: c })); g.add(l); return l; };
     if (kind === 'orb') add(GEO.orb);
     else if (kind === 'cube') { add(GEO.cube); g.add(new THREE.LineSegments(GEO.cubeEdge, new THREE.LineBasicMaterial({ color: light }))); }
     else if (kind === 'star') add(GEO.star);
@@ -213,6 +220,13 @@ export class World {
     else if (kind === 'ring') { add(GEO.ring); add(GEO.dot, lit); }
     else if (kind === 'petal') { for (let i = 0; i < 5; i++) add(GEO.petal).rotation.z = i / 5 * Math.PI * 2; add(GEO.dot, lit); }
     else if (kind === 'seed') add(GEO.seed);
+    else if (kind === 'splitter') { add(GEO.bell).position.x = -0.55; add(GEO.bell).position.x = 0.55; t.tent = [-0.8, -0.3, 0.3, 0.8].map(x => { const m = add(GEO.tentacle); m.position.x = x; return m; }); }
+    else if (kind === 'bloomer') { for (let i = 0; i < 3; i++) { const m = add(GEO.petal); m.rotation.z = i / 3 * Math.PI * 2; m.rotation.x = 0.5; } add(GEO.dot, lit); }
+    else if (kind === 'shell') { add(GEO.dot, lit).scale.setScalar(2); t.cage = add(GEO.shellCage, new THREE.MeshBasicMaterial({ color: light, wireframe: true, transparent: true, opacity: 0.7 })); }
+    else if (kind === 'orbiter') { add(GEO.orb).scale.setScalar(0.6); add(GEO.tilt, lit).rotation.x = 1.2; }
+    else if (kind === 'blinker') { add(GEO.cube).scale.setScalar(0.55); wire(GEO.wireCube); }
+    else if (kind === 'flare') { add(GEO.star); add(GEO.tail); }
+    else if (kind === 'glitch') { wire(GEO.wireCube, this.pal[2]); add(GEO.cube).scale.setScalar(0.4); wire(GEO.cubeEdge); }
     else if (kind === 'shard') add(GEO.shard);
     else if (kind === 'core' && WORLD_ART[this.stageId]?.guardian) {
       // The world's own guardian model. Its picture glows in the world's main colour, and this
@@ -359,6 +373,9 @@ export class World {
       t.mat.emissiveIntensity = (t.guardianMat ? 0.5 + pulse * 0.1 : 0.85 + pulse * 0.3) + (t.hitFlash || 0) * 0.8; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
       if (t.tent) t.tent.forEach((m, i) => { m.rotation.z = Math.sin(view.t * 5 + i) * 0.35; });
       if (t.moons) t.moons.forEach((m, i) => { m.visible = i < t.hp; const a = view.t * 2 + i * 2.1; m.position.set(Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0); });
+      // A strobe shows only as a faint outline while it is shut; a frost shell's cage goes once it is cracked.
+      if (t.sig === 'blinker') g.scale.multiplyScalar(t.hide ? 0.55 : 1.1);
+      if (t.cage) t.cage.visible = t.hp > 1;
       if (t.shieldMesh) { t.shieldMesh.visible = !!t.shield; t.shieldMesh.rotation.y = view.t * 0.6; }
     }
 

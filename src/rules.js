@@ -3,8 +3,12 @@ import { SCALES } from './stages.js';
 
 export const MAX_LOCKS = 8;
 export const BEAT_WINDOW = 0.09; // seconds either side of a beat that still count as "on beat"
-export const POINTS = { note: 100, big: 300, petal: 150, core: 2500, seed: 50, shard: 75 };
-export const HP = { note: 1, big: 3, petal: 2, core: 18, seed: 1, shard: 1 };
+export const POINTS = { note: 100, big: 300, petal: 150, core: 2500, seed: 50, shard: 75, sig: 200 };
+export const HP = { note: 1, big: 3, petal: 2, core: 18, seed: 1, shard: 1, sig: 1 };
+// A world's own enemy ('sig' targets): how many locks it takes. Everything else about it is in sigMove.
+export const SIG_HP = { splitter: 1, bloomer: 1, shell: 2, orbiter: 1, blinker: 1, flare: 1, glitch: 1 };
+// The depth at which an untouched bud bursts open into three notes.
+export const BLOOM_Z = -55;
 
 // Scale degree to MIDI note. Degrees past the scale's length climb into the next octave,
 // and negative degrees fall below the root.
@@ -66,12 +70,34 @@ export function buildWave(stage, wave, diff, rand = Math.random) {
     else { const k = Math.floor(i / 6), a = (i % 6) / 6 * Math.PI * 2 + k; e.x = Math.cos(a) * 0.35; e.y = Math.sin(a) * 0.35; e.vx = Math.cos(a) * 0.18; e.vy = Math.sin(a) * 0.12; if (i % 6 === 5) at += gap * 3; }
     const roll = rand();
     if (roll < 0.07) e.type = 'seed';
+    // About one in six notes is the world's own enemy, a little more each wave.
+    else if (stage.enemy && roll > 0.84 - wave * 0.02) e.type = 'sig';
     else if (roll < 0.15 + wave * 0.03) e.type = 'big';
     out.push(e);
   }
   const shards = Math.floor(n * 0.1 * diff);
   for (let i = 0; i < shards; i++) out.push({ at: r(1.5, Math.max(2, at)), type: 'shard', x: r(-1.4, 1.4), y: r(-0.9, 0.9), vx: 0, vy: 0, va: 0 });
   return out.sort((a, b) => a.at - b.at);
+}
+
+// Moves a world's own enemy for one frame. t has x, y, z, vz, sig and the fields set
+// here; phase is the beat phase (0 on the beat, rising to 1). Returns nothing: it edits t.
+export function sigMove(t, dt, phase) {
+  t.sa = (t.sa || 0) + dt;
+  if (t.sig === 'orbiter') {
+    // Circles a centre that drifts in like a note, so the lock has to chase it.
+    t.cx ??= t.x; t.cy ??= t.y; const a = t.sa * 3.2 + (t.ph || 0);
+    t.x = t.cx + Math.cos(a) * 0.45; t.y = t.cy + Math.sin(a) * 0.32;
+  } else if (t.sig === 'blinker') {
+    // Open for the first half of each beat, shut for the second: lock it on the beat.
+    t.hide = phase > 0.5;
+  } else if (t.sig === 'flare') {
+    t.vz *= 1 + dt * 0.9;
+  } else if (t.sig === 'glitch') {
+    // Jumps when a new beat starts (the phase wraps from near 1 back to near 0).
+    if (t.lastPhase !== undefined && phase < t.lastPhase - 0.5) { t.x = Math.max(-1.5, Math.min(1.5, t.x + (t.jx = -(t.jx || 0.7)) )); t.y = -t.y * 0.8; }
+    t.lastPhase = phase;
+  }
 }
 
 // A tiny seeded RNG for tests and recordings.
