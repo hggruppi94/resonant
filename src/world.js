@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VIEWS } from './stages.js';
 import { viewDir, turn } from './rules.js';
+import { steer, aimFrom } from './steer.js';
 import { buildRealm } from './realms.js';
 import { WORLD_ART } from './art.js';
 
@@ -287,17 +288,23 @@ export class World {
   // The camera turns to face where the wave is coming from: a wall, the ceiling, or all the
   // way round to look behind. The turn is eased over about two seconds and always takes the
   // short way round. It banks into the turn and into the bend ahead, and leans a little
-  // towards the pointer. Aiming is done through this same camera, so it always matches.
+  // towards the pointer, and turns further when the aim is pushed to an edge (src/steer.js).
+  // Aiming is done through this same camera, so it always matches.
   moveCamera(dt, view, pulse) {
     const v = VIEWS[view.view] || VIEWS.ahead, e = Math.min(1, dt * 1.4);
     const c = this.cam || (this.cam = { yaw: 0, pitch: 0, roll: 0 });
     const dy = turn(c.yaw, v.yaw);
     c.yaw += dy * e; c.pitch += (v.pitch - c.pitch) * e;
     c.roll += (-dy * 0.3 - c.roll) * Math.min(1, dt * 2);
+    // Edge steering: with the aim pushed out to an edge, the camera turns further that way on
+    // top of the wave's view. The ride itself never changes; it eases back once the aim leaves.
+    const on = view.steer && view.pointer.in;
+    this.steerOff = steer(this.steerOff || {}, on ? aimFrom(view.pointer.x, view.pointer.y, this.W, this.H) : null, dt);
+    const so = this.steerOff, d = { yaw: c.yaw + so.yaw, pitch: c.pitch + so.pitch };
     const px = view.pointer.in ? (view.pointer.x / this.W - 0.5) : 0, py = view.pointer.in ? (view.pointer.y / this.H - 0.5) : 0;
     this.look.x += (px - this.look.x) * Math.min(1, dt * 3); this.look.y += (py - this.look.y) * Math.min(1, dt * 3);
-    const f = new THREE.Vector3(...viewDir(c)), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f);
-    const ahead = Math.max(0, Math.cos(c.yaw)), [lx, ly] = this.bend(-60), [nx] = this.bend(-20);
+    const f = new THREE.Vector3(...viewDir(d)), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f);
+    const ahead = Math.max(0, Math.cos(d.yaw)), [lx, ly] = this.bend(-60), [nx] = this.bend(-20);
     const cp = new THREE.Vector3(0, pulse * 0.03, CAM_Z).addScaledVector(r, this.look.x * 0.8).addScaledVector(u, -this.look.y * 0.5);
     const tgt = cp.clone().addScaledVector(f, 40).addScaledVector(r, this.look.x * 2).addScaledVector(u, -this.look.y * 1.2);
     tgt.x += lx * 0.12 * ahead; tgt.y += ly * 0.12 * ahead;

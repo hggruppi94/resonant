@@ -29,6 +29,8 @@ Read this first in every session so each one builds on the last instead of start
   platformer-1's `tools/trellis_stages` scripts. Prompts in `realm_art.json` (realms) and
   `world_art.json` (`--spec worlds`: each world's backdrop, props, guardian); keep them original.
   `shrink.mjs` compresses the art before it is committed (about 107 MB to 7 MB); make_art.py runs it.
+- `src/steer.js`: edge steering: the aim pushed into the outer 30% of the view turns the camera on top of the
+  wave's view, then eases back. Pure, so node tests it. Ride modes only; soft play has its own free movement.
 - `src/pad.js`: controller and keyboard input, read once a frame; `ASSIST` sets the aim assist.
 - `src/main.js`: game state, spawning, lock-on, the guardian, HUD and menus.
 - `tests/*.test.mjs`: node tests for stages and rules.
