@@ -3,7 +3,10 @@
   "props": {
     "streetlamp": "streetlamp.glb",
     "drone": "drone.glb",
-    "watertank": "watertank.glb"
+    "watertank": "watertank.glb",
+    "vending": "vending.glb",
+    "umbrella": "umbrella.glb",
+    "fan": "fan.glb"
   },
   "guardian": "guardian.glb"
 }

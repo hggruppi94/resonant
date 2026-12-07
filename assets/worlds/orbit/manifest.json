@@ -3,7 +3,10 @@
   "props": {
     "satellite": "satellite.glb",
     "asteroid": "asteroid.glb",
-    "beacon": "beacon.glb"
+    "beacon": "beacon.glb",
+    "probe": "probe.glb",
+    "crystalmoon": "crystalmoon.glb",
+    "station": "station.glb"
   },
   "guardian": "guardian.glb"
 }

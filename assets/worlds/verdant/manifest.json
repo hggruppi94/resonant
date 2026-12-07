@@ -3,7 +3,10 @@
   "props": {
     "fern": "fern.glb",
     "bud": "bud.glb",
-    "tree": "tree.glb"
+    "tree": "tree.glb",
+    "mushrooms": "mushrooms.glb",
+    "seedhead": "seedhead.glb",
+    "pitcher": "pitcher.glb"
   },
   "guardian": "guardian.glb"
 }
