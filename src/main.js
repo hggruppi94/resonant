@@ -237,11 +237,15 @@ $('ov').addEventListener('click', e => {
 // The on-screen action button, for touch screens in soft play (Space and A do the same).
 const actOn = e => { e.preventDefault(); actBtn = true; }, actOff = () => { actBtn = false; };
 $('act').addEventListener('pointerdown', actOn); $('act').addEventListener('pointerup', actOff); $('act').addEventListener('pointerleave', actOff); $('act').addEventListener('pointercancel', actOff);
-const setPtr = e => { const r = cv.getBoundingClientRect(); ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; };
+const setPtr = e => { const r = cv.getBoundingClientRect(); ptr.x = Math.min(r.width, Math.max(0, e.clientX - r.left)); ptr.y = Math.min(r.height, Math.max(0, e.clientY - r.top)); };
 addEventListener('pointerdown', () => document.body.classList.remove('pad'));
+// In soft play the pointer walks the spirit (adventure.js), so it never locks or fires here.
 cv.addEventListener('pointerdown', e => { if (state !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* old browsers */ } ptr.down = true; setPtr(e); if (!adv.on) tryLock(); });
 cv.addEventListener('pointermove', e => { setPtr(e); ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; if (!adv.on) tryLock(); });
-cv.addEventListener('pointerleave', () => { ptr.in = false; });
+// A mouse that runs off the game during play pins the reticle to the nearest edge, so pushing
+// past the edge keeps turning the camera (src/steer.js) instead of dropping the aim.
+cv.addEventListener('pointerleave', e => { if (!(e.pointerType === 'mouse' && state === 'play' && !adv.on)) ptr.in = false; });
+addEventListener('pointermove', e => { if (state !== 'play' || adv.on || e.pointerType !== 'mouse' || e.target === cv) return; setPtr(e); ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; });
 const up = () => { if (ptr.down) { ptr.down = false; if (!adv.on) release(); } };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 function pause() { state = 'pause'; music.stop(); showOv(`<p class="k">Paused</p><h2>${esc(stage.name)}</h2><button class="go" data-act="resume">Resume</button>${adv.on ? '<button class="go alt" data-act="menu">Choose a world</button>' : ''}`); }
@@ -396,7 +400,7 @@ function step(dt, noRender = false) {
     const tour = REALMS[Math.floor(t / 14) % REALMS.length];
     if (tour !== world.realmName) world.portalTo(tour, view);
   }
-  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, view, noRender });
+  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, view, noRender, steer: state === 'play' && !REC });
 }
 showReady();
 if (REC) {

@@ -5,8 +5,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VIEWS } from './stages.js';
 import { viewDir, turn } from './rules.js';
+import { steer, aimFrom } from './steer.js';
 import { buildRealm } from './realms.js';
 import { WORLD_ART } from './art.js';
 
@@ -14,6 +16,8 @@ const tint3 = (a, b, k) => a.clone().lerp(b, k);
 
 // Enemies sit in thinner fog than the world around them, so they read clearly against the art.
 const FOG_K = 0.7;
+// How much the world behind the action is dimmed (brightness, then saturation kept).
+const ENV_DIM = 0.6, ENV_SAT = 0.7;
 export const CAM_Z = 8, SPAWN_Z = -110, PASS_Z = 4, SX = 9, SY = 5.5, BOSS_Z = -38;
 const AHEAD = { f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], k: 1, side: 0 };
 export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, core: 3.4 };
@@ -66,9 +70,20 @@ export class World {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(r, target);
     this.composer.addPass(new RenderPass(this.env, this.camera));
+    // Between the two, the world is dimmed and drained of some colour, so the enemies are the brightest,
+    // most saturated things in view (Hayden: enemies must stand out from the background, less glare).
+    this.envDim = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, k: { value: ENV_DIM }, sat: { value: ENV_SAT } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float k, sat; varying vec2 vUv;
+        void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.299, .587, .114));
+          // Bright parts are pressed down harder than dark ones, which is what takes the glare out of pale art.
+          vec3 d = mix(vec3(l), c.rgb, sat) * k; gl_FragColor = vec4(d / (1. + d * .6), c.a); }`,
+    });
+    this.composer.addPass(this.envDim);
     const action = new RenderPass(this.scene, this.camera); action.clear = false; action.clearDepth = true;
     this.composer.addPass(action);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.9, 0.55, 0.12); this.composer.addPass(this.bloom);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.45, 0.3); this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
     // The environment around you is a realm (see realms.js). The next realm is built in its own
@@ -273,17 +288,23 @@ export class World {
   // The camera turns to face where the wave is coming from: a wall, the ceiling, or all the
   // way round to look behind. The turn is eased over about two seconds and always takes the
   // short way round. It banks into the turn and into the bend ahead, and leans a little
-  // towards the pointer. Aiming is done through this same camera, so it always matches.
+  // towards the pointer, and turns further when the aim is pushed to an edge (src/steer.js).
+  // Aiming is done through this same camera, so it always matches.
   moveCamera(dt, view, pulse) {
     const v = VIEWS[view.view] || VIEWS.ahead, e = Math.min(1, dt * 1.4);
     const c = this.cam || (this.cam = { yaw: 0, pitch: 0, roll: 0 });
     const dy = turn(c.yaw, v.yaw);
     c.yaw += dy * e; c.pitch += (v.pitch - c.pitch) * e;
     c.roll += (-dy * 0.3 - c.roll) * Math.min(1, dt * 2);
+    // Edge steering: with the aim pushed out to an edge, the camera turns further that way on
+    // top of the wave's view. The ride itself never changes; it eases back once the aim leaves.
+    const on = view.steer && view.pointer.in;
+    this.steerOff = steer(this.steerOff || {}, on ? aimFrom(view.pointer.x, view.pointer.y, this.W, this.H) : null, dt);
+    const so = this.steerOff, d = { yaw: c.yaw + so.yaw, pitch: c.pitch + so.pitch };
     const px = view.pointer.in ? (view.pointer.x / this.W - 0.5) : 0, py = view.pointer.in ? (view.pointer.y / this.H - 0.5) : 0;
     this.look.x += (px - this.look.x) * Math.min(1, dt * 3); this.look.y += (py - this.look.y) * Math.min(1, dt * 3);
-    const f = new THREE.Vector3(...viewDir(c)), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f);
-    const ahead = Math.max(0, Math.cos(c.yaw)), [lx, ly] = this.bend(-60), [nx] = this.bend(-20);
+    const f = new THREE.Vector3(...viewDir(d)), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f);
+    const ahead = Math.max(0, Math.cos(d.yaw)), [lx, ly] = this.bend(-60), [nx] = this.bend(-20);
     const cp = new THREE.Vector3(0, pulse * 0.03, CAM_Z).addScaledVector(r, this.look.x * 0.8).addScaledVector(u, -this.look.y * 0.5);
     const tgt = cp.clone().addScaledVector(f, 40).addScaledVector(r, this.look.x * 2).addScaledVector(u, -this.look.y * 1.2);
     tgt.x += lx * 0.12 * ahead; tgt.y += ly * 0.12 * ahead;
@@ -371,7 +392,7 @@ export class World {
     this.emitter.rotation.z = view.t * 2; this.emitter.scale.setScalar(1 + pulse * 0.2);
 
     // Getting hit no longer brightens the whole screen; the page shows a soft red edge instead.
-    this.bloom.strength = 0.7 + pulse * 0.2 + view.flash * 0.1 * this.pulseK;
+    this.bloom.strength = 0.45 + pulse * 0.15 + view.flash * 0.1 * this.pulseK;
     this.renderer.toneMappingExposure = 0.95;
     if (this.portal) {
       const P = this.portal; P.d -= dt * 85 * Math.max(0.8, speed);
