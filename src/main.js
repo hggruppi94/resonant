@@ -27,7 +27,7 @@ let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, 
 // artReady: this world's own art (and so its guardian model) has arrived. artHold: how much longer the
 // guardian will wait for it before rising as the plain core instead.
 let artReady = false, artHold = 0;
-let bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
+let pieceAt = -1, bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
 const pad = new Pad(); let padDown = false;
@@ -71,6 +71,9 @@ function startWave() {
   delay = Math.max(delay, world.portalTo(realmFor(stage, wave), view));
   queue = buildWave(stage, wave, diff).map(e => ({ ...e, at: e.at + delay })); waveT = 0; ws = { hit: 0, miss: 0, dmg: 0 };
   const pat = stage.waves[wave % 4], from = view === 'ahead' ? '' : view === 'behind' ? ' · from behind' : view === 'up' ? ' · from above' : ` · from the ${view}`;
+  // The third wave opens with the world's set piece, after the second portal, as the song builds.
+  // It runs on game time (waveT), so a pause or a recording's virtual clock holds it too.
+  pieceAt = wave === 2 ? delay : -1;
   $('wv').textContent = `Wave ${wave + 1} of 4 · ${pat}${from}`; toast(`Wave ${wave + 1}: ${pat}${from}`);
 }
 function endWave() {
@@ -321,7 +324,7 @@ function update(dt) {
   const now = music.now; music.update();
   if (REC && state === 'play') autopilot(dt);
   if (state === 'play') {
-    waveT += dt;
+    waveT += dt; if (pieceAt >= 0 && waveT >= pieceAt) { pieceAt = -1; world.setPiece(view); }
     while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
     tryLock();
     if (bossWait > 0) {
