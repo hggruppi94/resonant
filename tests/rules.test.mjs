@@ -1,7 +1,7 @@
 // Run with: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGES, validateStage, SCALES, VIEWS, CREATURES, PIECES } from '../src/stages.js';
+import { STAGES, validateStage, SCALES, VIEWS, CREATURES, PIECES, ENEMIES } from '../src/stages.js';
 import { degToMidi, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, seeded, MAX_LOCKS, viewDir, turn, realmFor } from '../src/rules.js';
 
 test('every stage is playable and ids are unique', () => {
@@ -116,4 +116,20 @@ test('every world has its own creatures and its own set piece', () => {
   assert.ok(c.every(x => CREATURES.includes(x)) && p.every(x => PIECES.includes(x)));
   assert.equal(new Set(c).size, STAGES.length); assert.equal(new Set(p).size, STAGES.length);
   assert.ok(validateStage({ ...STAGES[0], life: { creature: 'dragon', piece: 'bloom' } }).includes('life'));
+});
+
+test('every world has its own enemy, and waves bring it', async () => {
+  const { buildWave, seeded, sigMove, SIG_HP } = await import('../src/rules.js');
+  const kinds = STAGES.map(s => s.enemy);
+  assert.equal(new Set(kinds).size, STAGES.length);
+  assert.ok(kinds.every(k => ENEMIES[k] && SIG_HP[k]));
+  for (const s of STAGES) assert.ok(buildWave(s, 2, 1, seeded(7)).some(e => e.type === 'sig'), s.id);
+  assert.ok(!buildWave({ ...STAGES[0], enemy: undefined }, 2, 1, seeded(7)).some(e => e.type === 'sig'));
+  assert.ok(validateStage({ ...STAGES[0], enemy: 'dragon' }).includes('enemy'));
+});
+test('the strobe is only open on the beat, and the glitch jumps on each new beat', async () => {
+  const { sigMove } = await import('../src/rules.js');
+  const b = { sig: 'blinker', x: 0, y: 0 }; sigMove(b, 0.01, 0.1); assert.equal(b.hide, false); sigMove(b, 0.01, 0.7); assert.equal(b.hide, true);
+  const g = { sig: 'glitch', x: 0, y: 0.5 }; sigMove(g, 0.01, 0.9); const x0 = g.x; sigMove(g, 0.01, 0.05); assert.notEqual(g.x, x0);
+  const o = { sig: 'orbiter', x: 0.2, y: 0 }; sigMove(o, 0.3, 0); const p1 = [o.x, o.y]; sigMove(o, 0.3, 0); assert.notDeepEqual([o.x, o.y], p1);
 });

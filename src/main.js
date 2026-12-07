@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
-import { STAGES, SCALE_NAMES, REALMS } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor } from './rules.js';
+import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, sigMove, BLOOM_Z } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -27,7 +27,7 @@ let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, 
 // artReady: this world's own art (and so its guardian model) has arrived. artHold: how much longer the
 // guardian will wait for it before rising as the plain core instead.
 let artReady = false, artHold = 0;
-let pieceAt = -1, bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
+let sigSeen = false, pieceAt = -1, bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
 const pad = new Pad(); let padDown = false;
@@ -53,11 +53,13 @@ music.stage = stage;
 
 function speedOf() { return (0.1 + 0.03 * diff) * (stage.bpm / 110); }
 function spawn(type, x, y, o = {}) {
-  const t = { type, x, y, z: o.z ?? SPAWN_Z, vx: o.vx || 0, vy: o.vy || 0, va: o.va || 0, vz: o.vz ?? speedOf() * 135, hp: HP[type], pend: 0, ll: 0,
+  const t = { type, x, y, z: o.z ?? SPAWN_Z, vx: o.vx || 0, vy: o.vy || 0, va: o.va || 0, vz: o.vz ?? speedOf() * 135, hp: type === 'sig' ? SIG_HP[stage.enemy] : HP[type], sig: type === 'sig' ? stage.enemy : null, ph: Math.random() * 6, pend: 0, ll: 0,
     rot: Math.random() * 6, spin: (Math.random() - 0.5) * 3, shape: stage.shapes[Math.floor(Math.random() * stage.shapes.length)], ci: Math.random() < 0.5 ? 1 : 2, dead: false, gone: false };
   // Each target belongs to the view it spawned in, so it keeps coming from that side even
   // after the camera turns again.
   t.basis = world.basis(o.view || view); t.fz = 0;
+  // The first time a world's own enemy shows up in a ride, say what it does.
+  if (t.sig && !sigSeen && state === 'play') { sigSeen = true; toast('New: ' + ENEMIES[t.sig]); }
   t.max = t.hp; targets.push(t); world.addTarget(t); return t;
 }
 function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2800); }
@@ -105,6 +107,9 @@ function kill(t, mult) {
   t.dead = true; world.burst(t, t.type === 'core' ? 220 : t.type === 'big' ? 70 : 34);
   score += scoreFor(t.type, combo, mult); combo++;
   if (t.type !== 'seed' && t.type !== 'shard') { ws.hit++; tot.hit++; }
+  // Some worlds' own enemies leave something behind: a twin jelly splits, a frost shell slows the field.
+  if (t.sig === 'splitter') for (const d of [-1, 1]) spawn('note', t.x + d * 0.15, t.y, { z: t.z, vz: t.vz * 0.8, vx: d * 0.45 }).basis = t.basis;
+  if (t.sig === 'shell') { targets.forEach(o => { if (o !== t && o.type !== 'core' && o.type !== 'petal') o.vz *= 0.6; }); pop('Frozen'); }
   if (t.type === 'seed') { harmony = Math.min(100, harmony + 20); toast('+ Harmony'); }
   if (t.type === 'core') { music.boom(); flash = 0.8; if (REC) REC.bossDead = music.now; else setTimeout(() => { if (state === 'play') stageClear(); }, 1600); }
 }
@@ -113,7 +118,7 @@ function tryLock() {
   if (!ptr.down || state !== 'play' || locks.length >= MAX_LOCKS) return;
   const now = music.now;
   for (const t of targets) {
-    if (t.dead || t.gone || t.pend >= t.hp || now - t.ll < 0.12 || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield)) continue;
+    if (t.dead || t.gone || t.pend >= t.hp || now - t.ll < 0.12 || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield) || t.hide) continue;
     const s = world.screen(t), r = s.r + 18;
     if (s.front && (s.x - ptr.x) ** 2 + (s.y - ptr.y) ** 2 < r * r) {
       t.pend++; t.ll = now; locks.push(t); music.blip(locks.length);
@@ -176,7 +181,7 @@ function play() {
   music.init(); if (!REC) music.ac.resume?.();
   if (mode !== 'ride' && !REC) { playSoft(); return; }
   leaveSoft();
-  clearField(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
+  clearField(); sigSeen = false; view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
   state = 'play'; hideOv(); applyStage(); music.start(stage);
   // #guardian in the URL skips straight to the guardian, for testing and recording.
   if (REC) { wave = REC.wave; ws = { hit: 0, miss: 0, dmg: 0 }; if (wave >= 4) startBoss(); else startWave(); } else if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
@@ -264,7 +269,7 @@ addEventListener('keydown', e => {
 function autopilot(dt) {
   let best = null, bd = Infinity;
   for (const t of targets) {
-    if (t.dead || t.gone || t.pend >= t.hp || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield)) continue;
+    if (t.dead || t.gone || t.pend >= t.hp || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield) || t.hide) continue;
     const s = world.screen(t);
     if (!s.front || s.x < 40 || s.y < 40 || s.x > world.W - 40 || s.y > world.H - 40) continue;
     const d = (s.x - ptr.x) ** 2 + (s.y - ptr.y) ** 2; if (d < bd) { bd = d; best = s; }
@@ -355,6 +360,15 @@ function update(dt) {
     t.rot += t.spin * dt;
     if (t.type === 'petal' && boss) { t.ang += dt * 0.9; t.x = boss.x + Math.cos(t.ang) * 0.95; t.y = boss.y + Math.sin(t.ang) * 0.75; continue; }
     if (t.type === 'core') { t.x = Math.sin(now * 0.5) * 0.45; t.y = Math.cos(now * 0.37) * 0.25; continue; }
+    if (t.sig) {
+      sigMove(t, dt, music.phase());
+      // A bud nobody popped bursts into three notes as it nears.
+      if (t.sig === 'bloomer' && t.z > BLOOM_Z && !t.pend) {
+        t.gone = true; world.burst(t, 24);
+        for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; spawn('note', t.x, t.y, { z: t.z, vz: t.vz, vx: Math.cos(a) * 0.5, vy: Math.sin(a) * 0.4 }).basis = t.basis; }
+        continue;
+      }
+    }
     if (t.va) { const a = Math.atan2(t.y, t.x) + t.va * dt, r = Math.hypot(t.x, t.y); t.x = Math.cos(a) * r; t.y = Math.sin(a) * r; }
     if (t.type === 'shard') { t.x *= 1 - dt * 0.6; t.y *= 1 - dt * 0.6; }
     t.x += t.vx * dt; t.y += t.vy * dt; t.z += t.vz * dt;
@@ -362,7 +376,7 @@ function update(dt) {
     t.fz += t.basis.side * stage.bpm / 110 * 9 * dt;
     if (t.z > PASS_Z || t.fz > 45) {
       t.gone = true;
-      if (state === 'play') { if (t.type === 'shard' && t.z > PASS_Z) damage(); else if (t.type === 'note' || t.type === 'big') { ws.miss++; tot.miss++; combo = 0; } }
+      if (state === 'play') { if ((t.type === 'shard' || t.sig === 'flare') && t.z > PASS_Z) damage(); else if (t.type === 'note' || t.type === 'big' || t.type === 'sig') { ws.miss++; tot.miss++; combo = 0; } }
     }
   }
   targets = targets.filter(t => { if (t.dead || t.gone) { world.removeTarget(t); return false; } return true; });
