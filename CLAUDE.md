@@ -30,6 +30,8 @@ Read this first in every session so each one builds on the last instead of start
   `world_art.json` (`--spec worlds`: each world's backdrop, props, guardian); keep them original.
   `shrink.mjs` compresses the art before it is committed (about 107 MB to 7 MB); make_art.py runs it.
 - `src/pad.js`: controller and keyboard input, read once a frame; `ASSIST` sets the aim assist.
+- `src/adventure.js`: soft play (Adventure and Creative modes): a spirit you move freely round a world's island,
+  with its own scene and composer on the shared renderer. Its rules (`SOFT`, `stoneNote`, `bump`...) are in `rules.js`.
 - `src/main.js`: game state, spawning, lock-on, the guardian, HUD and menus.
 - `tests/*.test.mjs`: node tests for stages and rules.
 - `docs/log/`: the work log, one file per week, newest entry at the top, plus `INDEX.md`.
@@ -39,7 +41,7 @@ Read this first in every session so each one builds on the last instead of start
 - **Run it:** any static server from the repo root (`python3 -m http.server 8000`), then open
   `http://localhost:8000`. ES modules need http://, not file://.
 - **Test:** `node --test tests/*.test.mjs`. Every stage must pass `validateStage()`.
-- **Jump to a guardian:** open the page with `#guardian` and press Play.
+- **Jump to a guardian:** open the page with `#guardian` and press Play. `#adventure` or `#creative` preselects soft play.
 - **Check it in a browser** after any change to the look or the game loop: laptop width and a 390 px phone,
   no console errors, nothing blank. The open-3d-skills `site-check` and `frame-capture` skills fit this.
 - **Rendering rules** (from open-3d-skills `threejs-scene`): ACES tone mapping, antialiasing in the composer's
