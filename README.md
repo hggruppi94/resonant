@@ -1,8 +1,11 @@
 # Resonant
 
 A rhythm rail shooter where every shot is a note. Hold and sweep to lock on to up to eight targets, then let go:
-each shot lands on the beat and plays a note of the song. Six worlds, six songs, six guardians, and a director that
+each shot lands on the beat and plays a note of the song. Seven worlds, seven songs, seven guardians, and a director that
 adjusts the pace to how you play.
+
+**Trailer:** [trailer/resonant-trailer.mp4](trailer/resonant-trailer.mp4) (45.8 s, 1080p), also at
+https://haydenautomates.com/resonant/trailer/resonant-trailer.mp4. Made with `#record` and `tools/trailer`.
 
 ## Play locally
 
