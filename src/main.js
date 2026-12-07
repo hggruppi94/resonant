@@ -20,6 +20,9 @@ const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); worl
 window.__app = { renderer: world.renderer, world };
 
 let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0;
+// artReady: this world's own art (and so its guardian model) has arrived. artHold: how much longer the
+// guardian will wait for it before rising as the plain core instead.
+let artReady = false, artHold = 0;
 let bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
@@ -74,8 +77,9 @@ function startBoss() {
   view = 'ahead';
   // The guardian waits in its lair: go through the portal first, then it rises.
   const wait = world.portalTo(stage.lair, 'ahead');
-  if (wait) { bossWait = wait; $('wv').textContent = 'Guardian ahead'; toast('A portal opens…'); return; }
-  spawnBoss();
+  // The guardian always rises from the game loop, so it can hold back until its model has loaded.
+  bossWait = Math.max(wait, 1e-6); artHold = 6; $('wv').textContent = 'Guardian ahead';
+  if (wait) toast('A portal opens…');
 }
 function spawnBoss() {
   boss = spawn('core', 0, 0, { z: BOSS_Z, vz: 0 }); boss.hp = boss.max = Math.round(HP.core * diff * (REC ? 3 : 1)); boss.shield = true; // A recorded fight is longer, so it lasts long enough to show.
@@ -130,9 +134,10 @@ function applyStage() {
   world.setStage(stage); music.stage = stage; $('nm').textContent = stage.name;
   // Fetch this world's own art when it is chosen, then rebuild the realm so it appears (if still on that world).
   // A guardian that rose before its model arrived (a quick #guardian jump on a slow line) swaps to the model.
-  const id = stage.id;
+  const id = stage.id; artReady = false;
   loadWorldArt([id]).then(() => {
     if (stage.id !== id) return;
+    artReady = true;
     if (world.realm && !world.portal) world.setRealm(world.realm.name);
     if (boss && !boss.dead && !boss.guardianMat) { world.removeTarget(boss); world.addTarget(boss); }
   });
@@ -256,7 +261,12 @@ function update(dt) {
     waveT += dt;
     while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
     tryLock();
-    if (bossWait > 0) { bossWait -= dt; if (bossWait <= 0) spawnBoss(); }
+    if (bossWait > 0) {
+      bossWait -= dt;
+      // On a slow line the guardian's model can still be downloading: it waits in its lair (up to six
+      // seconds) rather than rising as the plain core and swapping to the model in front of the player.
+      if (bossWait <= 0) { if (!artReady && artHold > 0) { artHold -= dt; bossWait = 1e-6; } else spawnBoss(); }
+    }
     if (boss && !boss.dead) {
       boss.shield = targets.some(t => t.type === 'petal' && !t.dead);
       bossT += dt;
