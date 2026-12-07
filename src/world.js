@@ -10,6 +10,7 @@ import { VIEWS } from './stages.js';
 import { viewDir, turn } from './rules.js';
 import { steer, aimFrom } from './steer.js';
 import { buildRealm } from './realms.js';
+import { buildLife } from './life.js';
 import { WORLD_ART } from './art.js';
 
 const tint3 = (a, b, k) => a.clone().lerp(b, k);
@@ -146,9 +147,15 @@ export class World {
     this.streakMat.color.copy(p[3]);
     this.portalRim.material.color.copy(p[2]); this.portalInner.material.color.copy(p[3]);
     this.setRealm(this.realm ? this.realm.name : 'conduit');
+    // The world's own creatures stay with it through every portal, so they live in env, not in a realm.
+    if (this.life) { this.env.remove(this.life.group); this.life.dispose(); }
+    this.life = buildLife(stage.life, p); if (this.life) this.env.add(this.life.group);
     this.trailMat.color.copy(p[2]); this.heads.forEach(h => h.material.color.copy(p[2]));
     this.reticles.forEach(r => r.material.color.copy(p[3])); this.emitter.material.color.copy(p[3]);
   }
+
+  // The world's one big set piece (a whale overhead, an eruption...), once a ride.
+  setPiece(view) { this.life?.spark(VIEWS[view] || VIEWS.ahead); }
 
   // Swap straight to a realm, with no portal (stage start and palette changes).
   setRealm(name) {
@@ -326,7 +333,7 @@ export class World {
     this.bg.copy(this.pal[0]).lerp(this.pal[1], 0.05 + 0.05 * Math.sin(view.t * 0.25));
     this.env.background.copy(this.bg); this.env.fog.color.copy(this.bg); this.scene.fog.color.copy(this.bg);
     const ctx = { t: view.t, speed, pulse, bend: z => this.bend(z) };
-    this.realm.update(dt, ctx);
+    this.realm.update(dt, ctx); this.life?.update(dt, ctx);
     // Fog and winding ease towards what the realm wants, so a portal never snaps them.
     this.bendK += (this.realm.bend - this.bendK) * Math.min(1, dt * 0.8);
     this.env.fog.density += (this.realm.fog - this.env.fog.density) * Math.min(1, dt * 1.5);

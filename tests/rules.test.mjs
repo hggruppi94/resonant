@@ -1,7 +1,7 @@
 // Run with: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGES, validateStage, SCALES, VIEWS } from '../src/stages.js';
+import { STAGES, validateStage, SCALES, VIEWS, CREATURES, PIECES } from '../src/stages.js';
 import { degToMidi, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, seeded, MAX_LOCKS, viewDir, turn, realmFor } from '../src/rules.js';
 
 test('every stage is playable and ids are unique', () => {
@@ -109,4 +109,11 @@ test('a stage opens two portals before its lair, not one every wave', () => {
     assert.equal(seen[0], seen[1]); assert.equal(seen[2], seen[3]);
     assert.ok(seen.every(r => s.realms.includes(r)));
   }
+});
+
+test('every world has its own creatures and its own set piece', () => {
+  const c = STAGES.map(s => s.life?.creature), p = STAGES.map(s => s.life?.piece);
+  assert.ok(c.every(x => CREATURES.includes(x)) && p.every(x => PIECES.includes(x)));
+  assert.equal(new Set(c).size, STAGES.length); assert.equal(new Set(p).size, STAGES.length);
+  assert.ok(validateStage({ ...STAGES[0], life: { creature: 'dragon', piece: 'bloom' } }).includes('life'));
 });

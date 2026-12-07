@@ -17,6 +17,10 @@ export const SCALE_NAMES = {
 export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism'];
 export const SHAPES = ['orb', 'cube', 'star', 'jelly', 'ring', 'petal'];
 export const PATTERNS = ['rain', 'stream', 'spiral', 'bloom'];
+// Living worlds (built in life.js): each world has its own creatures moving to the beat outside
+// the play area, and one big set piece that happens once a ride, as the third wave starts.
+export const CREATURES = ['fish', 'firefly', 'glassbird', 'satellite', 'drone', 'cinder', 'packet'];
+export const PIECES = ['leviathan', 'bloom', 'aurora', 'meteors', 'skytrain', 'eruption', 'glitch'];
 
 // Which way the camera faces during a wave, as yaw (turning left/right) and pitch (up/down)
 // in radians. Enemies in that wave come from the direction you are facing: from the walls,
@@ -32,21 +36,21 @@ export const VIEWS = {
 // palette: [background, primary, accent, light]. bpm sets both the song and how fast
 // targets fly in, so the stages climb in tempo from Tidal to Ember.
 export const STAGES = [
-  { id: 'tidal', name: 'Tidal', line: 'A reef that glows at midnight, breathing in slow minor tones.', boss: 'The Lantern Mother',
+  { id: 'tidal', life: { creature: 'fish', piece: 'leviathan' }, name: 'Tidal', line: 'A reef that glows at midnight, breathing in slow minor tones.', boss: 'The Lantern Mother',
     palette: ['#03201f', '#19c3b1', '#ff7a59', '#f4f1e6'], scale: 'minpenta', bpm: 96, root: 50, shapes: ['jelly', 'orb'], waves: ['rain', 'stream', 'bloom', 'spiral'], views: ['ahead', 'right', 'left', 'ahead'], realms: ['conduit', 'horizon', 'hall', 'conduit'], lair: 'horizon' },
-  { id: 'verdant', name: 'Verdant', line: 'A forest growing in fast-forward, every petal a bright chord.', boss: 'The First Seed',
+  { id: 'verdant', life: { creature: 'firefly', piece: 'bloom' }, name: 'Verdant', line: 'A forest growing in fast-forward, every petal a bright chord.', boss: 'The First Seed',
     palette: ['#0a1a0c', '#5fd36a', '#ff8fb1', '#f5fbe9'], scale: 'penta', bpm: 104, root: 55, shapes: ['petal', 'orb'], waves: ['bloom', 'rain', 'spiral', 'stream'], views: ['ahead', 'left', 'up', 'right'], realms: ['hall', 'conduit', 'prism', 'canyon'], lair: 'orrery' },
-  { id: 'frost', name: 'Frost', line: 'An ice cathedral ringing like struck glass.', boss: 'The Glass Bell',
+  { id: 'frost', life: { creature: 'glassbird', piece: 'aurora' }, name: 'Frost', line: 'An ice cathedral ringing like struck glass.', boss: 'The Glass Bell',
     palette: ['#0a1620', '#9fe3ff', '#c7b8ff', '#ffffff'], scale: 'lydian', bpm: 110, root: 57, shapes: ['cube', 'star'], waves: ['stream', 'spiral', 'rain', 'bloom'], views: ['ahead', 'right', 'behind', 'left'], realms: ['conduit', 'hall', 'prism', 'horizon'], lair: 'hall' },
-  { id: 'orbit', name: 'Orbit', line: 'Rings of light circling a sleeping planet.', boss: 'The Halo Engine',
+  { id: 'orbit', life: { creature: 'satellite', piece: 'meteors' }, name: 'Orbit', line: 'Rings of light circling a sleeping planet.', boss: 'The Halo Engine',
     palette: ['#060a1f', '#5b8cff', '#ffd36e', '#f2f4ff'], scale: 'lydian', bpm: 116, root: 53, shapes: ['ring', 'star'], waves: ['spiral', 'bloom', 'stream', 'rain'], views: ['up', 'left', 'behind', 'right'], realms: ['orrery', 'conduit', 'horizon', 'prism'], lair: 'orrery' },
-  { id: 'neon', name: 'Neon', line: 'Rain over a city that hums in the dark.', boss: 'The Static Saint',
+  { id: 'neon', life: { creature: 'drone', piece: 'skytrain' }, name: 'Neon', line: 'Rain over a city that hums in the dark.', boss: 'The Static Saint',
     palette: ['#120818', '#ff3d9a', '#2ee6d6', '#fbefff'], scale: 'minor', bpm: 124, root: 48, shapes: ['cube', 'ring'], waves: ['rain', 'spiral', 'stream', 'bloom'], views: ['ahead', 'behind', 'right', 'left'], realms: ['canyon', 'conduit', 'canyon', 'hall'], lair: 'prism' },
-  { id: 'ember', name: 'Ember', line: 'A volcano singing its loudest song.', boss: 'The Magma Choir',
+  { id: 'ember', life: { creature: 'cinder', piece: 'eruption' }, name: 'Ember', line: 'A volcano singing its loudest song.', boss: 'The Magma Choir',
     palette: ['#1c0904', '#ff5a1f', '#ffc23d', '#fff1dc'], scale: 'dorian', bpm: 132, root: 52, shapes: ['star', 'petal'], waves: ['stream', 'bloom', 'spiral', 'rain'], views: ['right', 'behind', 'left', 'up'], realms: ['conduit', 'canyon', 'horizon', 'prism'], lair: 'orrery' },
   // Hayden asked for a cyberpunk world built around #570CEE, then "a smidge more purple": #6A0CEE.
   // It is the fastest stage, so it comes last; acid lime keeps it apart from Neon's pink and teal.
-  { id: 'cipher', name: 'Cipher', line: 'A city made of circuitry, running hot in violet.', boss: 'The Glitch Regent',
+  { id: 'cipher', life: { creature: 'packet', piece: 'glitch' }, name: 'Cipher', line: 'A city made of circuitry, running hot in violet.', boss: 'The Glitch Regent',
     palette: ['#0d0420', '#6a0cee', '#c6ff3d', '#f3eaff'], scale: 'minor', bpm: 140, root: 46, shapes: ['cube', 'star'], waves: ['stream', 'rain', 'bloom', 'spiral'], views: ['ahead', 'up', 'right', 'behind'], realms: ['canyon', 'prism', 'conduit', 'hall'], lair: 'prism' },
 ];
 
@@ -69,6 +73,8 @@ export function validateStage(s) {
   if (!Array.isArray(s.realms) || s.realms.length !== 4 || !s.realms.every(x => REALMS.includes(x))) bad.push('realms');
   if (!REALMS.includes(s.lair)) bad.push('lair');
   if (!s.boss) bad.push('boss');
+  // Life is optional (a drafted stage can leave it out), but when given it must name real kinds.
+  if (s.life && (!CREATURES.includes(s.life.creature) || !PIECES.includes(s.life.piece))) bad.push('life');
   return bad;
 }
 
