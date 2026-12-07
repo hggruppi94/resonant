@@ -3,7 +3,10 @@
   "props": {
     "coral": "coral.glb",
     "shell": "shell.glb",
-    "anemone": "anemone.glb"
+    "anemone": "anemone.glb",
+    "clam": "clam.glb",
+    "kelp": "kelp.glb",
+    "reefarch": "reefarch.glb"
   },
   "guardian": "guardian.glb"
 }

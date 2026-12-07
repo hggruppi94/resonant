@@ -3,7 +3,10 @@
   "props": {
     "server": "server.glb",
     "hologram": "hologram.glb",
-    "datacube": "datacube.glb"
+    "datacube": "datacube.glb",
+    "antenna": "antenna.glb",
+    "chip": "chip.glb",
+    "cableknot": "cableknot.glb"
   },
   "guardian": "guardian.glb"
 }

@@ -3,7 +3,10 @@
   "props": {
     "basalt": "basalt.glb",
     "vent": "vent.glb",
-    "obsidian": "obsidian.glb"
+    "obsidian": "obsidian.glb",
+    "lavaflower": "lavaflower.glb",
+    "magmaegg": "magmaegg.glb",
+    "ashpine": "ashpine.glb"
   },
   "guardian": "guardian.glb"
 }

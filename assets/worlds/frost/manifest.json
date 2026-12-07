@@ -3,7 +3,10 @@
   "props": {
     "icespire": "icespire.glb",
     "chandelier": "chandelier.glb",
-    "snowflake": "snowflake.glb"
+    "snowflake": "snowflake.glb",
+    "iceharp": "iceharp.glb",
+    "geode": "geode.glb",
+    "icelantern": "icelantern.glb"
   },
   "guardian": "guardian.glb"
 }
