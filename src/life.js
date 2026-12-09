@@ -3,6 +3,7 @@
 // shapes and instanced, so a world's life costs two or three draw calls and no art files.
 // It lives in the env scene, so it sits behind the action and is dimmed with the rest of the world.
 import * as THREE from 'three';
+import { bubbleMaterial, gooMaterial, meltCubeGeo, tick } from './goo.js';
 
 const CAM_Z = 8;
 const dummy = new THREE.Object3D();
@@ -19,6 +20,7 @@ const geo = {
   drone: () => new THREE.BoxGeometry(1.8, 0.35, 1.8),
   cinder: () => new THREE.TetrahedronGeometry(0.5),
   packet: () => new THREE.BoxGeometry(1, 1, 1),
+  bubble: () => new THREE.IcosahedronGeometry(1, 3),
 };
 // How many of each, and how they move. All motions ride the same winding path as the tunnel.
 const KIND = {
@@ -29,12 +31,14 @@ const KIND = {
   drone: { n: 40, motion: 'hover', scale: [1, 1.6] },
   cinder: { n: 120, motion: 'rise', scale: [0.6, 1.6] },
   packet: { n: 90, motion: 'stream', scale: [0.8, 1.6], wire: true },
+  // Opal's bubbles are clear with a rainbow film (goo.js), so they get their own material.
+  bubble: { n: 60, motion: 'bubble', scale: [1.2, 3.2], mat: bubbleMaterial },
 };
 
 function creatures(kind, pal) {
   const k = KIND[kind]; if (!k) return null;
   // Pale and dim: these sweep close past the camera, and anything bright blooms out.
-  const mat = new THREE.MeshBasicMaterial({ color: pal[3].clone().lerp(pal[2], 0.45).multiplyScalar(0.55), wireframe: !!k.wire });
+  const mat = k.mat ? k.mat() : new THREE.MeshBasicMaterial({ color: pal[3].clone().lerp(pal[2], 0.45).multiplyScalar(0.55), wireframe: !!k.wire });
   const mesh = new THREE.InstancedMesh(geo[kind](), mat, k.n); mesh.frustumCulled = false;
   const items = Array.from({ length: k.n }, (_, i) => {
     const a = Math.random() * Math.PI * 2, r = rnd(RING + 4, 70);
@@ -71,6 +75,10 @@ function creatures(kind, pal) {
         case 'stream':
           // Data runs past in fast lines, and every packet flickers a little on the beat.
           p.z += dt * c.speed * 45; s *= (Math.sin(c.t * 20 + p.ph * 7) > -0.6 ? 1 : 0.2); break;
+        case 'bubble':
+          // Bubbles float up in wobbly paths, stretching a little as they rise, and swell on the beat.
+          p.y += dt * (3 + p.s); if (p.y > 60) p.y = -60; y = p.y; x = p.x + Math.sin(c.t * 0.9 + p.ph) * 3; p.z += dt * c.speed * 10;
+          sy = 1 + Math.sin(c.t * 3 + p.ph) * 0.08; break;
       }
       if (p.z > CAM_Z + 50) p.z -= 300; if (p.z < -250) p.z += 300;
       const [bx, by] = c.bend(p.z);
@@ -179,6 +187,23 @@ const PIECE = {
       mesh.instanceMatrix.needsUpdate = true;
     } };
   },
+  // A giant cube of goo drops in where you are looking, wobbles, then melts away into a puddle of drips.
+  melt(pal) {
+    const mat = gooMaterial(pal, { wob: 0.03, transparent: true, hazeK: 0.002 });
+    const cube = new THREE.Mesh(meltCubeGeo(31), mat); cube.frustumCulled = false;
+    const g = new THREE.Group(); g.add(cube);
+    // The shader takes its opacity from a uniform, so the fade in buildLife sets it through this.
+    const fadeMat = { set opacity(v) { mat.uniforms.opacity.value = v; } };
+    return { group: g, mats: [fadeMat], update(k) {
+      // Drops in over the first second, holds and wobbles, then sags: it gets lower and wider as it melts.
+      const drop = Math.min(1, k * 6), melt = Math.max(0, (k - 0.35) / 0.65);
+      const h = 1 - melt * 0.85, w = 1 + melt * 0.7, S = 50;
+      // High and far, so it fills the sky above the wave instead of sitting behind the targets.
+      cube.position.set(0, 58 + (1 - drop) ** 2 * 90 - melt * 22, -190);
+      cube.rotation.set(0.35 * (1 - melt), 0.6 + k * 0.8, 0.2 * (1 - melt));
+      cube.scale.set(S * w, S * h, S * w);
+    } };
+  },
   // A glitch storm: huge wireframe blocks flicker in and jump about on the beat.
   glitch(pal) {
     const N = 14, mat = new THREE.MeshBasicMaterial({ color: pal[2].clone().multiplyScalar(0.7), wireframe: true, transparent: true, depthWrite: false });
@@ -214,6 +239,7 @@ export function buildLife(life, pal) {
       if (!pc.ride && v) pc.group.rotation.set(v.pitch, -v.yaw, 0, 'YXZ');
     },
     update(dt, c) {
+      if (life.creature === 'bubble') tick(c.t, c.pulse);
       cr?.update(dt, c);
       if (pc && T >= 0) {
         T += dt; const k = T / PIECE_T;

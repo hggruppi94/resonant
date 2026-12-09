@@ -1,4 +1,4 @@
-// The seven hand-built stages. Each one is pure data, so the game, the tests and (later)
+// The eight hand-built stages. Each one is pure data, so the game, the tests and (later)
 // any tool that drafts new stages all read the same shape.
 export const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11],
@@ -14,12 +14,12 @@ export const SCALE_NAMES = {
 };
 // The environments a stage can pass through (built in realms.js). One per wave, plus a lair
 // for the guardian; a portal opens whenever the next one differs.
-export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism'];
+export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift'];
 export const SHAPES = ['orb', 'cube', 'star', 'jelly', 'ring', 'petal'];
 export const PATTERNS = ['rain', 'stream', 'spiral', 'bloom'];
 // Living worlds (built in life.js): each world has its own creatures moving to the beat outside
 // the play area, and one big set piece that happens once a ride, as the third wave starts.
-export const CREATURES = ['fish', 'firefly', 'glassbird', 'satellite', 'drone', 'cinder', 'packet'];
+export const CREATURES = ['fish', 'firefly', 'glassbird', 'satellite', 'drone', 'cinder', 'packet', 'bubble'];
 // Each world's own enemy (moves in rules.js sigMove, looks in world.js). One kind per world, so every
 // world plays a little differently, not just looks different.
 export const ENEMIES = {
@@ -30,8 +30,9 @@ export const ENEMIES = {
   blinker: 'Strobe: only lockable on the beat',
   flare: 'Flare: speeds up, and hurts if it gets past',
   glitch: 'Glitch: jumps to a new spot every beat',
+  drop: 'Goo drop: bounces on every beat, squashing as it lands',
 };
-export const PIECES = ['leviathan', 'bloom', 'aurora', 'meteors', 'skytrain', 'eruption', 'glitch'];
+export const PIECES = ['leviathan', 'bloom', 'aurora', 'meteors', 'skytrain', 'eruption', 'glitch', 'melt'];
 
 // Which way the camera faces during a wave, as yaw (turning left/right) and pitch (up/down)
 // in radians. Enemies in that wave come from the direction you are facing: from the walls,
@@ -63,6 +64,11 @@ export const STAGES = [
   // It is the fastest stage, so it comes last; acid lime keeps it apart from Neon's pink and teal.
   { id: 'cipher', enemy: 'glitch', life: { creature: 'packet', piece: 'glitch' }, name: 'Cipher', line: 'A city made of circuitry, running hot in violet.', boss: 'The Glitch Regent',
     palette: ['#0d0420', '#6a0cee', '#c6ff3d', '#f3eaff'], scale: 'minor', bpm: 140, root: 46, shapes: ['cube', 'star'], waves: ['stream', 'rain', 'bloom', 'spiral'], views: ['ahead', 'up', 'right', 'behind'], realms: ['canyon', 'prism', 'conduit', 'hall'], lair: 'prism' },
+  // Hayden shared a picture of a pastel dreamscape made of iridescent goo and asked for a world like it.
+  // The only daylight world: it rides through its own two realms (the goo sea and the drip isles) under
+  // a bright sky, so its background colour is only the fallback and the enemies wear hot pink to stand out.
+  { id: 'opal', enemy: 'drop', life: { creature: 'bubble', piece: 'melt' }, name: 'Opal', line: 'A melting candy sky, where everything drips in rainbows.', boss: 'The Molten Pearl',
+    palette: ['#10264a', '#8f7dff', '#ff5fc8', '#fff4cc'], scale: 'major', bpm: 146, root: 55, shapes: ['orb', 'ring'], waves: ['bloom', 'spiral', 'rain', 'stream'], views: ['ahead', 'up', 'behind', 'right'], realms: ['goo', 'horizon', 'drift', 'prism'], lair: 'goo' },
 ];
 
 // Returns a list of problems with a stage, empty when it is playable. The tests run every

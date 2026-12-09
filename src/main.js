@@ -223,7 +223,7 @@ function stageClear() {
   showOv(`<p class="k">Stage cleared</p><h2>${esc(stage.name)}</h2>
   <div class="stats"><div><b>${score.toLocaleString()}</b><span>Score</span></div><div><b>${Math.round(s.acc * 100)}%</b><span>Hits</span></div><div><b>${s.bv}</b><span>Best volley</span></div><div><b>${s.diff.toFixed(2)}×</b><span>Intensity</span></div></div>
   <ul class="log">${dlog.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
-  ${next ? `<button class="go" data-act="next">Next: ${esc(STAGES[si + 1].name)}</button>` : '<p><b>All seven worlds cleared.</b></p>'}<button class="go alt" data-act="play">Play again</button>
+  ${next ? `<button class="go" data-act="next">Next: ${esc(STAGES[si + 1].name)}</button>` : `<p><b>All ${STAGES.length} worlds cleared.</b></p>`}<button class="go alt" data-act="play">Play again</button>
   <p class="small">Best score ${best.toLocaleString()}. The director carries your intensity into the next stage.</p>`);
 }
 function gameOver() {

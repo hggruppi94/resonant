@@ -6,7 +6,7 @@ export const BEAT_WINDOW = 0.09; // seconds either side of a beat that still cou
 export const POINTS = { note: 100, big: 300, petal: 150, core: 2500, seed: 50, shard: 75, sig: 200 };
 export const HP = { note: 1, big: 3, petal: 2, core: 18, seed: 1, shard: 1, sig: 1 };
 // A world's own enemy ('sig' targets): how many locks it takes. Everything else about it is in sigMove.
-export const SIG_HP = { splitter: 1, bloomer: 1, shell: 2, orbiter: 1, blinker: 1, flare: 1, glitch: 1 };
+export const SIG_HP = { splitter: 1, bloomer: 1, shell: 2, orbiter: 1, blinker: 1, flare: 1, glitch: 1, drop: 1 };
 // The depth at which an untouched bud bursts open into three notes.
 export const BLOOM_Z = -55;
 
@@ -97,6 +97,11 @@ export function sigMove(t, dt, phase) {
     // Jumps when a new beat starts (the phase wraps from near 1 back to near 0).
     if (t.lastPhase !== undefined && phase < t.lastPhase - 0.5) { t.x = Math.max(-1.5, Math.min(1.5, t.x + (t.jx = -(t.jx || 0.7)) )); t.y = -t.y * 0.8; }
     t.lastPhase = phase;
+  } else if (t.sig === 'drop') {
+    // Bounces like a ball of goo: it lands on every beat (phase 0) and is highest halfway between,
+    // so the easiest moment to lock it is mid-air. sq is how squashed it is, 1 when round.
+    t.by ??= t.y; t.y = t.by - 0.22 + 0.5 * 4 * phase * (1 - phase);
+    t.sq = phase < 0.15 ? 0.6 + phase / 0.15 * 0.4 : 1 + 0.12 * Math.sin(phase * Math.PI);
   }
 }
 

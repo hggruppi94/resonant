@@ -2,7 +2,7 @@
 
 A rhythm rail shooter for the browser, built by Hayden. The player rides down a tunnel of light, holds and sweeps
 to lock up to eight targets, and lets go: every shot lands on the next sixteenth note and plays a note in the
-song's key. Seven hand-built worlds (Tidal, Verdant, Frost, Orbit, Neon, Ember, Cipher), each with its own palette,
+song's key. Eight hand-built worlds (Tidal, Verdant, Frost, Orbit, Neon, Ember, Cipher, Opal), each with its own palette,
 scale, tempo, art and guardian. A director reads every wave and turns the intensity up or down to fit the player.
 
 Resonant is a stand-alone game. It is inspired by the feel of synesthetic rail shooters, but every name, stage,
@@ -13,7 +13,7 @@ Read this first in every session so each one builds on the last instead of start
 ## Where things are
 
 - `index.html`: the page, the HUD, the menus and the three.js import map (pinned to three r169 on jsDelivr).
-- `src/stages.js`: the seven stages as plain data, plus `validateStage()` and `VIEWS`. Add or change a stage here.
+- `src/stages.js`: the eight stages as plain data, plus `validateStage()` and `VIEWS`. Add or change a stage here.
   Each stage's `views` says which way the camera turns for each wave (ahead, right, left, up, behind); enemies in
   that wave come from that direction. Guardians are always faced head-on.
 - `src/rules.js`: every game rule with no three.js, audio or DOM in it (timing, scoring, the director, wave
@@ -22,13 +22,17 @@ Read this first in every session so each one builds on the last instead of start
   same clock, which is why they always land in time.
 - `src/world.js`: the three.js scene: the hex tunnel, star streaks, target meshes, shots, particles, reticles,
   the camera lean and the bloom that pulses on the beat.
-- `src/realms.js`: the six realms (whole environments) a stage rides through, with portals between them
+- `src/realms.js`: the eight realms (whole environments) a stage rides through, with portals between them
   (`World.portalTo`). `src/art.js` loads generated art from `assets/realms/<realm>/` when it exists, and each
   world's own backdrop, props and guardian model from `assets/worlds/<stage id>/` when that world is chosen.
 - `tools/art/`: `MAKE_ART.bat` makes realm art on Hayden's PC (Qwen-Image-Edit via ComfyUI, then TRELLIS.2), using
   platformer-1's `tools/trellis_stages` scripts. Prompts in `realm_art.json` (realms) and
   `world_art.json` (`--spec worlds`: each world's backdrop, props, guardian); keep them original.
   `shrink.mjs` compresses the art before it is committed (about 107 MB to 7 MB); make_art.py runs it.
+- `src/goo.js`: Opal's iridescent goo: the unlit sheen shader (rainbow film, highlight, rim, haze), bubbles, the
+  pastel sky and the goo shapes (castles, dripping isles, melting cubes, the goo drop). Used by the `goo` and
+  `drift` realms, Opal's bubbles and its melting-cube set piece. A realm can set `glare` (bloom threshold) and
+  `dim` ([brightness, saturation] of the env pass); Opal's daylight realms use them so the sky stays pastel.
 - `src/life.js`: each world's living creatures and its once-a-ride set piece (`stage.life` in stages.js).
 - `src/steer.js`: edge steering: the aim pushed into the outer 30% of the view turns the camera on top of the
   wave's view, then eases back. Pure, so node tests it. Ride modes only; soft play has its own free movement.

@@ -133,3 +133,11 @@ test('the strobe is only open on the beat, and the glitch jumps on each new beat
   const g = { sig: 'glitch', x: 0, y: 0.5 }; sigMove(g, 0.01, 0.9); const x0 = g.x; sigMove(g, 0.01, 0.05); assert.notEqual(g.x, x0);
   const o = { sig: 'orbiter', x: 0.2, y: 0 }; sigMove(o, 0.3, 0); const p1 = [o.x, o.y]; sigMove(o, 0.3, 0); assert.notDeepEqual([o.x, o.y], p1);
 });
+
+test('a goo drop lands on the beat and is highest between beats', async () => {
+  const { sigMove } = await import('../src/rules.js');
+  const t = { sig: 'drop', x: 0, y: 0.2, z: -50 };
+  sigMove(t, 0.01, 0); const low = t.y, squashed = t.sq;
+  sigMove(t, 0.01, 0.5); const high = t.y;
+  assert.ok(high - low > 0.4); assert.ok(squashed < 0.7); assert.ok(t.sq >= 1);
+});

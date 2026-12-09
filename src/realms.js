@@ -6,6 +6,7 @@
 // walls, the ceiling or behind.
 import * as THREE from 'three';
 import { ART, propMesh, backdrop } from './art.js';
+import { gooMaterial, bubbleMaterial, gooSky, castleGeo, islandGeo, meltCubeGeo, tick } from './goo.js';
 
 const CAM_Z = 8;
 const wrap = (z, lo, len) => ((((z - lo) % len) + len) % len) + lo;
@@ -233,6 +234,79 @@ const BUILDERS = {
       });
       shards.instanceMatrix.needsUpdate = true;
       cages[0].rotation.set(c.t * 0.05, c.t * 0.07, 0); cages[1].rotation.set(-c.t * 0.03, 0, c.t * 0.04);
+    } };
+  },
+  // The goo sea (Opal): a rolling iridescent liquid floor, melting castles standing in it on both sides,
+  // dripping plateaus, bubbles drifting up and melting cubes hanging in a bright pastel sky.
+  goo(pal) {
+    const g = new THREE.Group(), L = 400; // from 280 ahead to 120 behind, since Opal's ride looks back
+    g.add(gooSky());
+    const seaMat = gooMaterial(pal, { sea: true, hazeK: 0.004 });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(760, 760, 150, 150).rotateX(-Math.PI / 2), seaMat);
+    sea.position.set(0, -26, -120); sea.frustumCulled = false; g.add(sea);
+    // Two castle shapes, so the skyline doesn't repeat; each stands well outside the targets' lane.
+    const castles = [castleGeo(7), castleGeo(19)].map(geo => new THREE.InstancedMesh(geo, gooMaterial(pal, { wob: 0.012 }), 10));
+    const cs = castles.flatMap((m, k) => Array.from({ length: 10 }, (_, i) => ({ m, i, side: (i + k) % 2 ? 1 : -1, x: rnd(62, 150), z: -280 + (i * 2 + k) * (L / 20) + rnd(-6, 6), s: rnd(45, 90), ry: rnd(0, 6.3) })));
+    const isles = new THREE.InstancedMesh(islandGeo(5, true), gooMaterial(pal, { wob: 0.01 }), 8);
+    const ip = Array.from({ length: 8 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * rnd(42, 70), y: rnd(-20, -8), z: -280 + i * 50 + rnd(-8, 8), s: rnd(12, 20), ph: rnd(0, 6.3) }));
+    const cubes = new THREE.InstancedMesh(meltCubeGeo(4), gooMaterial(pal, { wob: 0.015, hazeK: 0.0025 }), 4);
+    const cp = Array.from({ length: 4 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * rnd(70, 160), y: rnd(45, 95), z: rnd(-320, -120), s: rnd(18, 34), r: rnd(0, 6.3) }));
+    const bubbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), bubbleMaterial(), 80);
+    const bp = Array.from({ length: 80 }, () => { const a = rnd(0, 6.3), r = rnd(34, 120); return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.6, z: rnd(-280, 120), s: rnd(0.8, 4.5), ph: rnd(0, 6.3) }; });
+    [...castles, isles, cubes, bubbles].forEach(m => { m.frustumCulled = false; g.add(m); });
+    let off = 0;
+    return { group: g, fog: 0.004, bend: 0.45, glare: 0.82, dim: [0.74, 1.25], update(dt, c) {
+      tick(c.t, c.pulse); off += dt * c.speed * 22; seaMat.uniforms.off.value = off;
+      for (const p of cs) {
+        const z = wrap(p.z + off, -280, L), [bx] = c.bend(z);
+        dummy.position.set(bx + p.side * p.x, -28, z); dummy.rotation.set(0, p.ry, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix(); p.m.setMatrixAt(p.i, dummy.matrix);
+      }
+      ip.forEach((p, i) => {
+        const z = wrap(p.z + off, -280, L), [bx, by] = c.bend(z);
+        dummy.position.set(bx + p.x, by + p.y + Math.sin(c.t * 0.6 + p.ph) * 1.5, z); dummy.rotation.set(0, p.ph + c.t * 0.04, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix(); isles.setMatrixAt(i, dummy.matrix);
+      });
+      cp.forEach((p, i) => { dummy.position.set(p.x, p.y + Math.sin(c.t * 0.3 + p.r) * 4, p.z); dummy.rotation.set(0.5 + Math.sin(c.t * 0.2 + p.r) * 0.2, p.r + c.t * 0.08, 0.4); dummy.scale.setScalar(p.s); dummy.updateMatrix(); cubes.setMatrixAt(i, dummy.matrix); });
+      bp.forEach((p, i) => {
+        p.y += dt * (1 + p.s * 0.4); if (p.y > 70) p.y = -24; p.z += dt * c.speed * 16; if (p.z > CAM_Z + 112) p.z -= 400;
+        const [bx, by] = c.bend(p.z);
+        dummy.position.set(bx + p.x + Math.sin(c.t + p.ph) * 1.5, by + p.y, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(p.s * (1 + 0.06 * c.pulse)); dummy.updateMatrix(); bubbles.setMatrixAt(i, dummy.matrix);
+      });
+      [...castles, isles, cubes, bubbles].forEach(m => { m.instanceMatrix.needsUpdate = true; });
+    } };
+  },
+
+  // The drip isles (Opal): no ground near you, only goo plateaus floating on every side, some with
+  // little castles on top, dripping as they bob; melting cubes tumble between them and the sea is far below.
+  drift(pal) {
+    const g = new THREE.Group(), L = 400; // from 280 ahead to 120 behind, since Opal's ride looks back
+    g.add(gooSky());
+    const seaMat = gooMaterial(pal, { sea: true, hazeK: 0.006 });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 90, 90).rotateX(-Math.PI / 2), seaMat);
+    sea.position.set(0, -85, -120); sea.frustumCulled = false; g.add(sea);
+    const isles = [islandGeo(11, true), islandGeo(23, false)].map(geo => new THREE.InstancedMesh(geo, gooMaterial(pal, { wob: 0.012 }), 14));
+    const ip = isles.flatMap((m, k) => Array.from({ length: 14 }, (_, i) => { const a = (i / 14 + k / 28) * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(40, 120); return { m, i, x: Math.cos(a) * r, y: Math.sin(a) * r * 0.55, z: rnd(-280, 120), s: rnd(14, 38), ph: rnd(0, 6.3) }; }));
+    const cubes = new THREE.InstancedMesh(meltCubeGeo(9), gooMaterial(pal, { wob: 0.015 }), 8);
+    const cp = Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2, r = rnd(50, 130); return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.6, z: rnd(-280, 120), s: rnd(6, 14), r: rnd(0, 6.3), w: rnd(-0.3, 0.3) }; });
+    const bubbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), bubbleMaterial(), 120);
+    const bp = Array.from({ length: 120 }, () => { const a = rnd(0, 6.3), r = rnd(34, 110); return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.7, z: rnd(-280, 120), s: rnd(0.6, 4), ph: rnd(0, 6.3) }; });
+    [...isles, cubes, bubbles].forEach(m => { m.frustumCulled = false; g.add(m); });
+    let off = 0;
+    return { group: g, fog: 0.004, bend: 0.3, glare: 0.82, dim: [0.74, 1.25], update(dt, c) {
+      tick(c.t, c.pulse); off += dt * c.speed * 22; seaMat.uniforms.off.value = off;
+      for (const p of ip) {
+        const z = wrap(p.z + off, -280, L), [bx, by] = c.bend(z);
+        dummy.position.set(bx + p.x, by + p.y + Math.sin(c.t * 0.5 + p.ph) * 2.5, z); dummy.rotation.set(Math.sin(c.t * 0.3 + p.ph) * 0.05, p.ph + c.t * 0.03, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix(); p.m.setMatrixAt(p.i, dummy.matrix);
+      }
+      cp.forEach((p, i) => {
+        const z = wrap(p.z + off * 0.8, -280, L), [bx, by] = c.bend(z); p.r += dt * p.w;
+        dummy.position.set(bx + p.x, by + p.y, z); dummy.rotation.set(p.r, p.r * 0.7, 0.3); dummy.scale.setScalar(p.s); dummy.updateMatrix(); cubes.setMatrixAt(i, dummy.matrix);
+      });
+      bp.forEach((p, i) => {
+        p.y += dt * (1 + p.s * 0.4); if (p.y > 80) p.y = -80; p.z += dt * c.speed * 16; if (p.z > CAM_Z + 112) p.z -= 400;
+        const [bx, by] = c.bend(p.z);
+        dummy.position.set(bx + p.x + Math.sin(c.t + p.ph) * 1.5, by + p.y, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(p.s * (1 + 0.06 * c.pulse)); dummy.updateMatrix(); bubbles.setMatrixAt(i, dummy.matrix);
+      });
+      [...isles, cubes, bubbles].forEach(m => { m.instanceMatrix.needsUpdate = true; });
     } };
   },
 };

@@ -12,6 +12,7 @@ import { steer, aimFrom } from './steer.js';
 import { buildRealm } from './realms.js';
 import { buildLife } from './life.js';
 import { WORLD_ART } from './art.js';
+import { dropGeo } from './goo.js';
 
 const tint3 = (a, b, k) => a.clone().lerp(b, k);
 
@@ -54,6 +55,7 @@ const GEO = {
   tail: new THREE.ConeGeometry(0.5, 2.4, 8).rotateX(-Math.PI / 2).translate(0, 0, -1.4),
   wireCube: new THREE.EdgesGeometry(new THREE.BoxGeometry(1.6, 1.6, 1.6)),
   tilt: new THREE.TorusGeometry(1.05, 0.07, 6, 40),
+  drop: dropGeo().scale(0.8, 0.8, 0.8),
 };
 
 export class World {
@@ -227,6 +229,7 @@ export class World {
     else if (kind === 'blinker') { add(GEO.cube).scale.setScalar(0.55); wire(GEO.wireCube); }
     else if (kind === 'flare') { add(GEO.star); add(GEO.tail); }
     else if (kind === 'glitch') { wire(GEO.wireCube, this.pal[2]); add(GEO.cube).scale.setScalar(0.4); wire(GEO.cubeEdge); }
+    else if (kind === 'drop') { add(GEO.drop); add(GEO.dot, lit).position.set(-0.28, 0.05, 0.62); }
     else if (kind === 'shard') add(GEO.shard);
     else if (kind === 'core' && WORLD_ART[this.stageId]?.guardian) {
       // The world's own guardian model. Its picture glows in the world's main colour, and this
@@ -376,6 +379,8 @@ export class World {
       // A strobe shows only as a faint outline while it is shut; a frost shell's cage goes once it is cracked.
       if (t.sig === 'blinker') g.scale.multiplyScalar(t.hide ? 0.55 : 1.1);
       if (t.cage) t.cage.visible = t.hp > 1;
+      // A goo drop stays upright (it is a drop, it falls) and squashes flat as it lands on the beat.
+      if (t.sig === 'drop') { const q = t.sq || 1; g.rotation.set(0, Math.sin(t.age * 1.3) * 0.4, 0); g.scale.x /= Math.sqrt(q); g.scale.z /= Math.sqrt(q); g.scale.y *= q; }
       if (t.shieldMesh) { t.shieldMesh.visible = !!t.shield; t.shieldMesh.rotation.y = view.t * 0.6; }
     }
 
@@ -417,6 +422,12 @@ export class World {
 
     // Getting hit no longer brightens the whole screen; the page shows a soft red edge instead.
     this.bloom.strength = 0.45 + pulse * 0.15 + view.flash * 0.1 * this.pulseK;
+    // A bright realm (Opal's daylight goo) raises the bloom threshold, so its sky doesn't haze the whole
+    // screen and only the targets glow. It eases, so a portal between realms never snaps the glow.
+    this.bloom.threshold += ((this.realm.glare || 0.3) - this.bloom.threshold) * Math.min(1, dt * 1.5);
+    // A daylight realm also keeps more of its colour: draining a pastel sky makes it a flat grey.
+    const du = this.envDim.uniforms, ek = Math.min(1, dt * 1.5);
+    du.k.value += ((this.realm.dim?.[0] ?? ENV_DIM) - du.k.value) * ek; du.sat.value += ((this.realm.dim?.[1] ?? ENV_SAT) - du.sat.value) * ek;
     this.renderer.toneMappingExposure = 0.95;
     if (this.portal) {
       const P = this.portal; P.d -= dt * 85 * Math.max(0.8, speed);

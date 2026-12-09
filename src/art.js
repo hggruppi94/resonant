@@ -52,7 +52,7 @@ async function loadSet(base, names, into) {
   return Promise.all(names.filter(n => have.includes(n)).map(n => (loading[base + n] ??= loadArt(base, n, into))));
 }
 export const loadAllArt = names => loadSet('assets/realms', names, ART);
-// A world's art is about 3.5 MB, so only the world being played is fetched, not all seven up front.
+// A world's art is about 3.5 MB, so only the world being played is fetched, not all eight up front.
 export const loadWorldArt = ids => loadSet('assets/worlds', ids, WORLD_ART);
 
 // Copies of a prop, tinted to the stage colour (the props are painted pale, so a tint recolours them).
