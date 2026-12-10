@@ -10,8 +10,11 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 export const SKY = { top: '#14a8e6', mid: '#6fdcf5', horizon: '#fff0b8', low: '#4cc8ec' };
 // The goo's marble colours, in order along the swirl (from Hayden's second reference: a holographic liquid
 // of deep violet and blue running into cyan, hot pink, orange and gold).
-// Violet and blue come round twice so they lead, with cyan, pink and orange as the bright streaks between.
-const RAMP = ['#4a1fe0', '#2f63ff', '#27d2ff', '#6a2cff', '#ff2fae', '#ff8a2a'];
+// The colours of the streaks that run through the goo, in order (from Hayden's holographic reference),
+// lightened so they sit in the dreamscape's pastel goo rather than turning it heavy.
+const RAMP = ['#7a5cff', '#4f8dff', '#3fe0ff', '#ff6fd6', '#ffbf63', '#b48cff'];
+// The goo's own glassy body: pale sky blue to lilac, as in the dreamscape.
+const BODY = ['#36a8ff', '#7a6fff'];
 
 // A cosine rainbow: the thin-film colours of a soap bubble or an oil slick, cycling as t rises.
 const FILM = 'vec3 film(float t){ return .5 + .5 * cos(6.2832 * (vec3(0., .33, .67) + t)); }';
@@ -52,11 +55,12 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }`;
 
-// The look: a marble of rich colours swirling slowly through the goo, raised ridges where the colours meet
-// (bump-mapped from the marble itself), deep shading so it reads as thick liquid, a rainbow film at the edges,
-// sharp white highlights from a sun high behind you, and a light fade into the sky's haze with distance.
+// The look (Hayden's two references together): pale glassy goo, as clear and blue as the dreamscape's,
+// with rainbow streaks flowing through it and raised glossy rims along the streaks, like the holographic
+// disc. The middle of each surface lets the sky colour through, so it reads as translucent; the edges turn
+// to rainbow film; a sharp highlight from a sun high behind you; a light fade into the haze with distance.
 const FRAG = `
-uniform vec3 r0, r1, r2, r3, r4, r5, light, haze;
+uniform vec3 r0, r1, r2, r3, r4, r5, b0, b1, light, haze, see;
 uniform float time, opacity, hazeK, bump;
 varying vec3 vN, vW, vP;
 varying float vD;
@@ -73,25 +77,30 @@ float marble(vec3 P){
 void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
   float m = marble(vP);
-  // Ridges stand up where the marble crosses zero, like the raised rims between colours in thick goo.
-  // Faded out with distance, where the ridges are too fine to draw and would only shimmer.
-  float h = pow(1. - abs(m), 6.) * bump * exp(-vD * .008);
+  // Streaks run along the marble's crests; a raised rim stands up along each one. Both fade with distance,
+  // where they are too fine to draw and would only shimmer.
+  float fade = exp(-vD * .008), streak = smoothstep(.15, .9, m) * fade;
+  float h = pow(max(0., 1. - abs(m - .7)), 5.) * bump * fade;
   vec3 dpx = dFdx(vW), dpy = dFdy(vW), r1 = cross(dpy, n), r2 = cross(n, dpx);
   float det = dot(dpx, r1);
   vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
   n = normalize(abs(det) * n - grad);
   vec3 v = normalize(cameraPosition - vW);
-  float ndv = clamp(dot(n, v), 0., 1.), fr = pow(1. - ndv, 2.5);
-  vec3 c = ramp(m * .5 + .5 + vP.y * .08 + time * .01);
-  c = mix(c, film(ndv * 1.6 + m * .4 + time * .05), .25 + .45 * fr);
+  float ndv = clamp(dot(n, v), 0., 1.), fr = pow(1. - ndv, 2.2);
   vec3 L = normalize(vec3(.35, .85, .4)), hv = normalize(L + v);
   float nh = max(dot(n, hv), 0.), dif = max(dot(n, L), 0.);
-  // Squaring deepens the colours (the env pass lifts them again), and the shading is strong so the
-  // goo looks thick and glossy rather than chalky.
-  c = c * c * 1.35;
-  c *= .32 + .68 * dif;
-  c += light * (pow(nh, 160.) * 3. + pow(nh, 24.) * .3) + film(ndv + time * .05) * fr * .45;
-  c = mix(c, haze, clamp(1. - exp(-vD * hazeK), 0., .3));
+  vec3 c = mix(b0, b1, .5 + .5 * sin(vP.y * 1.1 + vP.x * .7 + time * .15));
+  c = mix(c, ramp(m * .3 + vP.y * .12 + time * .015) * 1.1, streak * .85);
+  // Facing you, the goo shows the sky through it; at the edges it turns to rainbow film.
+  c = mix(c, see, ndv * ndv * .12);
+  c = mix(c, film(ndv * 1.5 + m * .3 + time * .05) * 1.1, .05 + .55 * fr);
+  // The dreamscape's goo glows pink, violet and gold where it turns away from you, so the edges carry
+  // a warm sheen on top of the rainbow film.
+  vec3 warm = mix(vec3(1., .45, .85), mix(vec3(.65, .45, 1.), vec3(1., .85, .45), .5 + .5 * sin(m * 3. + vW.y * .05)), .5 + .5 * sin(vP.x * 2. + time * .2));
+  c = mix(c, warm, smoothstep(.2, .8, 1. - ndv) * .6);
+  c *= .45 + .55 * dif;
+  c += light * (pow(nh, 160.) * 3. + pow(nh, 26.) * .25 + fr * .15);
+  c = mix(c, haze, clamp(1. - exp(-vD * hazeK * .45), 0., .35));
   gl_FragColor = vec4(c, opacity);
 }`;
 
@@ -100,7 +109,7 @@ void main(){
 const shared = { time: { value: 0 }, pulse: { value: 0 } };
 export function tick(t, pulse) { shared.time.value = t; shared.pulse.value = pulse; }
 
-export function gooMaterial(pal, { wob = 0.08, wf = 10, sea = false, hazeK = 0.0045, transparent = false, pscale = 3, bump = 3 } = {}) {
+export function gooMaterial(pal, { wob = 0.08, wf = 10, sea = false, hazeK = 0.0045, transparent = false, pscale = 5, bump = 2 } = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: sea ? { SEA: '' } : {},
     side: THREE.DoubleSide, fog: false, transparent, depthWrite: !transparent,
@@ -108,6 +117,7 @@ export function gooMaterial(pal, { wob = 0.08, wf = 10, sea = false, hazeK = 0.0
       time: shared.time, pulse: shared.pulse, wob: { value: wob }, wf: { value: wf }, off: { value: 0 }, opacity: { value: 1 },
       pscale: { value: pscale }, bump: { value: bump },
       ...Object.fromEntries(RAMP.map((c, i) => ['r' + i, { value: new THREE.Color(c) }])),
+      b0: { value: new THREE.Color(BODY[0]) }, b1: { value: new THREE.Color(BODY[1]) }, see: { value: new THREE.Color(SKY.mid) },
       light: { value: pal[3].clone() }, haze: { value: new THREE.Color(SKY.horizon).lerp(new THREE.Color(SKY.mid), 0.5) }, hazeK: { value: hazeK },
     },
   });
@@ -246,4 +256,42 @@ export function beadMaterial() {
 export function seaHeight(x, z) {
   const t = shared.time.value;
   return Math.sin(x * 0.045 + t * 0.8) * 1.1 + Math.cos(z * 0.05 + t * 1.1) * 1.2 + Math.sin((x + z) * 0.022 + t * 0.5) * 1.8 + Math.sin(x * 0.21 - z * 0.17 + t * 2) * 0.25;
+}
+
+// Rainbow streamers of liquid swirling through the sky, as in the dreamscape: a few long twisting ribbons
+// far out on every side, merged into one mesh. Translucent, coloured by the rainbow film along their length,
+// fading at their edges and ends, and slowly rippling.
+export function gooRibbons(n = 7, seed = 5) {
+  const rand = seeded(seed), geos = [];
+  for (let k = 0; k < n; k++) {
+    const a0 = k / n * Math.PI * 2 + rand(), pts = [];
+    for (let j = 0; j < 6; j++) {
+      const a = a0 + j * 0.35 + rand() * 0.2, r = 170 + rand() * 120;
+      pts.push(new THREE.Vector3(Math.cos(a) * r, 20 + rand() * 140 - j * 6, Math.sin(a) * r));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts), N = 120, w = 10 + rand() * 18, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, p = curve.getPoint(u), t = curve.getTangent(u), out = p.clone().setY(0).normalize();
+      // The ribbon twists as it goes, so it catches the light like a poured streamer of goo.
+      const side = new THREE.Vector3().crossVectors(t, out).normalize().applyAxisAngle(t, Math.sin(u * 6 + k) * 1.2).multiplyScalar(w * Math.sin(u * Math.PI) ** 0.5);
+      pos.push(p.x - side.x, p.y - side.y, p.z - side.z, p.x + side.x, p.y + side.y, p.z + side.z);
+      uv.push(u + k * 0.37, 0, u + k * 0.37, 1);
+      if (i < N) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); geos.push(g);
+  }
+  const m = new THREE.Mesh(mergeGeometries(geos), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    uniforms: { time: shared.time },
+    vertexShader: `uniform float time; varying vec2 vUv;
+      void main(){ vUv = uv; vec3 p = position; p.y += sin(uv.x * 25. + time * .8) * 3.;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+    fragmentShader: `uniform float time; varying vec2 vUv; ${FILM}
+      void main(){ float e = max(0., sin(vUv.y * 3.14159)), ends = smoothstep(0., .08, fract(vUv.x)) * smoothstep(1., .92, fract(vUv.x));
+        vec3 c = mix(vec3(.6, .85, 1.), film(vUv.x * 3. + vUv.y * .6 + time * .04), .8) * 1.2 + pow(e, 12.) * .3;
+        gl_FragColor = vec4(c, min(1., (.45 + .5 * (1. - e)) * e * ends * 1.5)); }`,
+  }));
+  m.frustumCulled = false; m.renderOrder = -1;
+  return m;
 }

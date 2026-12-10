@@ -6,7 +6,7 @@
 // walls, the ceiling or behind.
 import * as THREE from 'three';
 import { ART, propMesh, backdrop } from './art.js';
-import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, castleGeo, islandGeo, meltCubeGeo, tick } from './goo.js';
+import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, gooRibbons, castleGeo, islandGeo, meltCubeGeo, tick } from './goo.js';
 
 const CAM_Z = 8;
 const wrap = (z, lo, len) => ((((z - lo) % len) + len) % len) + lo;
@@ -240,7 +240,7 @@ const BUILDERS = {
   // dripping plateaus, bubbles drifting up and melting cubes hanging in a bright pastel sky.
   goo(pal) {
     const g = new THREE.Group(), L = 400; // from 280 ahead to 120 behind, since Opal's ride looks back
-    g.add(gooSky());
+    g.add(gooSky(), gooRibbons());
     const seaMat = gooMaterial(pal, { sea: true, hazeK: 0.004 });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(760, 760, 150, 150).rotateX(-Math.PI / 2), seaMat);
     sea.position.set(0, -26, -120); sea.frustumCulled = false; g.add(sea);
@@ -255,10 +255,10 @@ const BUILDERS = {
     const bp = Array.from({ length: 80 }, () => { const a = rnd(0, 6.3), r = rnd(34, 120); return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.6, z: rnd(-280, 120), s: rnd(0.8, 4.5), ph: rnd(0, 6.3) }; });
     // Clear droplets resting on the sea, riding its waves (seaHeight matches the sea shader).
     const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), beadMaterial(), 60);
-    const dp = Array.from({ length: 60 }, () => ({ x: (Math.random() < 0.5 ? -1 : 1) * rnd(12, 110), z: rnd(-280, 120), s: rnd(0.7, 3.2) }));
+    const dp = Array.from({ length: 60 }, () => ({ x: (Math.random() < 0.5 ? -1 : 1) * rnd(18, 110), z: rnd(-280, 120), s: rnd(0.6, 2.2) }));
     [...castles, isles, cubes, bubbles, beads].forEach(m => { m.frustumCulled = false; g.add(m); });
     let off = 0;
-    return { group: g, fog: 0.004, bend: 0.45, glare: 0.82, dim: [0.9, 1.35], update(dt, c) {
+    return { group: g, fog: 0.004, bend: 0.45, glare: 0.82, dim: [0.85, 1.65], update(dt, c) {
       tick(c.t, c.pulse); off += dt * c.speed * 22; seaMat.uniforms.off.value = off;
       for (const p of cs) {
         const z = wrap(p.z + off, -280, L), [bx] = c.bend(z);
@@ -286,7 +286,7 @@ const BUILDERS = {
   // little castles on top, dripping as they bob; melting cubes tumble between them and the sea is far below.
   drift(pal) {
     const g = new THREE.Group(), L = 400; // from 280 ahead to 120 behind, since Opal's ride looks back
-    g.add(gooSky());
+    g.add(gooSky(), gooRibbons());
     const seaMat = gooMaterial(pal, { sea: true, hazeK: 0.006 });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 90, 90).rotateX(-Math.PI / 2), seaMat);
     sea.position.set(0, -85, -120); sea.frustumCulled = false; g.add(sea);
@@ -298,7 +298,7 @@ const BUILDERS = {
     const bp = Array.from({ length: 120 }, () => { const a = rnd(0, 6.3), r = rnd(34, 110); return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.7, z: rnd(-280, 120), s: rnd(0.6, 4), ph: rnd(0, 6.3) }; });
     [...isles, cubes, bubbles].forEach(m => { m.frustumCulled = false; g.add(m); });
     let off = 0;
-    return { group: g, fog: 0.004, bend: 0.3, glare: 0.82, dim: [0.9, 1.35], update(dt, c) {
+    return { group: g, fog: 0.004, bend: 0.3, glare: 0.82, dim: [0.85, 1.65], update(dt, c) {
       tick(c.t, c.pulse); off += dt * c.speed * 22; seaMat.uniforms.off.value = off;
       for (const p of ip) {
         const z = wrap(p.z + off, -280, L), [bx, by] = c.bend(z);
