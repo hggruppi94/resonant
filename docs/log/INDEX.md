@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-09: Opal's goo remade as holographic marble with raised ridges and droplets [2026-12_08-14.md; goo.js, realms.js]
 - 2026-12-09: World 8, Opal: iridescent goo world, goo and drift realms, goo drop enemy, bubbles, melting cube [2026-12_08-14.md; goo.js, realms.js, stages.js, rules.js, world.js, life.js]
 - 2026-12-07: Three more AI props for every world and a rounder orrery planet [2026-12_01-07.md; world_art.json, realm_art.json, assets/worlds]
 - 2026-12-07: Adventure secrets: three hidden echo shards and a hidden song per island, secret spirit form [2026-12_01-07.md; adventure.js, rules.js, main.js]

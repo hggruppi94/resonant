@@ -6,7 +6,7 @@
 // walls, the ceiling or behind.
 import * as THREE from 'three';
 import { ART, propMesh, backdrop } from './art.js';
-import { gooMaterial, bubbleMaterial, gooSky, castleGeo, islandGeo, meltCubeGeo, tick } from './goo.js';
+import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, castleGeo, islandGeo, meltCubeGeo, tick } from './goo.js';
 
 const CAM_Z = 8;
 const wrap = (z, lo, len) => ((((z - lo) % len) + len) % len) + lo;
@@ -253,9 +253,12 @@ const BUILDERS = {
     const cp = Array.from({ length: 4 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * rnd(70, 160), y: rnd(45, 95), z: rnd(-320, -120), s: rnd(18, 34), r: rnd(0, 6.3) }));
     const bubbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), bubbleMaterial(), 80);
     const bp = Array.from({ length: 80 }, () => { const a = rnd(0, 6.3), r = rnd(34, 120); return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.6, z: rnd(-280, 120), s: rnd(0.8, 4.5), ph: rnd(0, 6.3) }; });
-    [...castles, isles, cubes, bubbles].forEach(m => { m.frustumCulled = false; g.add(m); });
+    // Clear droplets resting on the sea, riding its waves (seaHeight matches the sea shader).
+    const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), beadMaterial(), 60);
+    const dp = Array.from({ length: 60 }, () => ({ x: (Math.random() < 0.5 ? -1 : 1) * rnd(12, 110), z: rnd(-280, 120), s: rnd(0.7, 3.2) }));
+    [...castles, isles, cubes, bubbles, beads].forEach(m => { m.frustumCulled = false; g.add(m); });
     let off = 0;
-    return { group: g, fog: 0.004, bend: 0.45, glare: 0.82, dim: [0.74, 1.25], update(dt, c) {
+    return { group: g, fog: 0.004, bend: 0.45, glare: 0.82, dim: [0.9, 1.35], update(dt, c) {
       tick(c.t, c.pulse); off += dt * c.speed * 22; seaMat.uniforms.off.value = off;
       for (const p of cs) {
         const z = wrap(p.z + off, -280, L), [bx] = c.bend(z);
@@ -271,7 +274,11 @@ const BUILDERS = {
         const [bx, by] = c.bend(p.z);
         dummy.position.set(bx + p.x + Math.sin(c.t + p.ph) * 1.5, by + p.y, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(p.s * (1 + 0.06 * c.pulse)); dummy.updateMatrix(); bubbles.setMatrixAt(i, dummy.matrix);
       });
-      [...castles, isles, cubes, bubbles].forEach(m => { m.instanceMatrix.needsUpdate = true; });
+      dp.forEach((p, i) => {
+        p.z += dt * c.speed * 22; if (p.z > CAM_Z + 112) p.z -= 400;
+        dummy.position.set(p.x, -26 + seaHeight(p.x, p.z + 120 - off) - p.s * 0.15, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(p.s, p.s * 0.6, p.s); dummy.updateMatrix(); beads.setMatrixAt(i, dummy.matrix);
+      });
+      [...castles, isles, cubes, bubbles, beads].forEach(m => { m.instanceMatrix.needsUpdate = true; });
     } };
   },
 
@@ -291,7 +298,7 @@ const BUILDERS = {
     const bp = Array.from({ length: 120 }, () => { const a = rnd(0, 6.3), r = rnd(34, 110); return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.7, z: rnd(-280, 120), s: rnd(0.6, 4), ph: rnd(0, 6.3) }; });
     [...isles, cubes, bubbles].forEach(m => { m.frustumCulled = false; g.add(m); });
     let off = 0;
-    return { group: g, fog: 0.004, bend: 0.3, glare: 0.82, dim: [0.74, 1.25], update(dt, c) {
+    return { group: g, fog: 0.004, bend: 0.3, glare: 0.82, dim: [0.9, 1.35], update(dt, c) {
       tick(c.t, c.pulse); off += dt * c.speed * 22; seaMat.uniforms.off.value = off;
       for (const p of ip) {
         const z = wrap(p.z + off, -280, L), [bx, by] = c.bend(z);

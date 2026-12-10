@@ -8,8 +8,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // The pastel sky the goo sits in. Bright on purpose: this is the one world that is not set at night.
 export const SKY = { top: '#14a8e6', mid: '#6fdcf5', horizon: '#fff0b8', low: '#4cc8ec' };
-// The goo's own body colours: pale periwinkle and lilac, with the rainbow sheen laid over them.
-const BODY = ['#8fb0ff', '#d39cff'];
+// The goo's marble colours, in order along the swirl (from Hayden's second reference: a holographic liquid
+// of deep violet and blue running into cyan, hot pink, orange and gold).
+// Violet and blue come round twice so they lead, with cyan, pink and orange as the bright streaks between.
+const RAMP = ['#4a1fe0', '#2f63ff', '#27d2ff', '#6a2cff', '#ff2fae', '#ff8a2a'];
 
 // A cosine rainbow: the thin-film colours of a soap bubble or an oil slick, cycling as t rises.
 const FILM = 'vec3 film(float t){ return .5 + .5 * cos(6.2832 * (vec3(0., .33, .67) + t)); }';
@@ -19,7 +21,8 @@ const FILM = 'vec3 film(float t){ return .5 + .5 * cos(6.2832 * (vec3(0., .33, .
 // its normal worked out from the slope of the waves.
 const VERT = `
 uniform float time, wob, wf, pulse, off;
-varying vec3 vN, vW;
+uniform float pscale;
+varying vec3 vN, vW, vP;
 varying float vD;
 float wave(vec2 p){ return sin(p.x * .045 + time * .8) * 1.1 + cos(p.y * .05 + time * 1.1) * 1.2 + sin((p.x + p.y) * .022 + time * .5) * 1.8 + sin(p.x * .21 - p.y * .17 + time * 2.) * .25; }
 void main(){
@@ -27,8 +30,16 @@ void main(){
 #ifdef SEA
   vec2 q = vec2(p.x, p.z - off);
   p.y = wave(q);
+  // The marble rides along with the sea's waves, so the colours flow past rather than sliding over it.
+  vP = vec3(q.x, p.y, q.y) * .05;
   float e = 1.5; n = normalize(vec3(wave(q - vec2(e, 0.)) - wave(q + vec2(e, 0.)), 2. * e, wave(q - vec2(0., e)) - wave(q + vec2(0., e))));
 #else
+  // The marble is painted in the shape's own space, so it stays put on the goo as the shape drifts by;
+  // each copy is offset by its instance number so no two castles share a pattern.
+  vP = p * pscale;
+#ifdef USE_INSTANCING
+  vP += float(gl_InstanceID) * 1.7;
+#endif
   p += n * sin(p.y * wf + time * 2.1) * sin((p.x + p.z) * wf * .8 + time * 1.4) * wob * (1. + pulse);
 #endif
   mat4 m = modelMatrix;
@@ -41,26 +52,46 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }`;
 
-// The look: a pale body that turns to rainbow towards the edges and drifts in slow swirls, a sharp
-// highlight from a sun high behind you, a bright rim, and a fade into the sky's haze with distance.
+// The look: a marble of rich colours swirling slowly through the goo, raised ridges where the colours meet
+// (bump-mapped from the marble itself), deep shading so it reads as thick liquid, a rainbow film at the edges,
+// sharp white highlights from a sun high behind you, and a light fade into the sky's haze with distance.
 const FRAG = `
-uniform vec3 b0, b1, light, haze;
-uniform float time, opacity, hazeK;
-varying vec3 vN, vW;
+uniform vec3 r0, r1, r2, r3, r4, r5, light, haze;
+uniform float time, opacity, hazeK, bump;
+varying vec3 vN, vW, vP;
 varying float vD;
 ${FILM}
+vec3 ramp(float t){
+  t = fract(t) * 5.;
+  return t < 1. ? mix(r0, r1, t) : t < 2. ? mix(r1, r2, t - 1.) : t < 3. ? mix(r2, r3, t - 2.) : t < 4. ? mix(r3, r4, t - 3.) : mix(r4, r5, t - 4.);
+}
+float marble(vec3 P){
+  float a = sin(P.x * 1.7 + sin(P.y * 2.3 + time * .2) * 1.2);
+  float b = sin(P.z * 1.9 + sin(P.x * 1.4 - time * .15) * 1.4 + a);
+  return sin(P.y * 1.3 + a * 1.6 + b * 1.3 + time * .1);
+}
 void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  float m = marble(vP);
+  // Ridges stand up where the marble crosses zero, like the raised rims between colours in thick goo.
+  // Faded out with distance, where the ridges are too fine to draw and would only shimmer.
+  float h = pow(1. - abs(m), 6.) * bump * exp(-vD * .008);
+  vec3 dpx = dFdx(vW), dpy = dFdy(vW), r1 = cross(dpy, n), r2 = cross(n, dpx);
+  float det = dot(dpx, r1);
+  vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  n = normalize(abs(det) * n - grad);
   vec3 v = normalize(cameraPosition - vW);
-  float ndv = clamp(dot(n, v), 0., 1.), fr = pow(1. - ndv, 2.2);
-  vec3 body = mix(b0, b1, .5 + .5 * sin(vW.y * .06 + vW.x * .03 + time * .2));
-  vec3 sheen = film(ndv * 1.4 + vW.y * .015 + sin(vW.x * .04 + vW.z * .03 + time * .3) * .35 + time * .04);
-  vec3 c = mix(body, sheen * 1.1, .42 + .45 * fr);
-  vec3 L = normalize(vec3(.35, .85, .4)), h = normalize(L + v);
-  float nh = max(dot(n, h), 0.);
-  c *= .62 + .38 * max(dot(n, L), 0.);
-  c += light * (pow(nh, 90.) * 1.8 + pow(nh, 14.) * .22 + fr * .55);
-  c = mix(c, haze, clamp(1. - exp(-vD * hazeK), 0., .6));
+  float ndv = clamp(dot(n, v), 0., 1.), fr = pow(1. - ndv, 2.5);
+  vec3 c = ramp(m * .5 + .5 + vP.y * .08 + time * .01);
+  c = mix(c, film(ndv * 1.6 + m * .4 + time * .05), .25 + .45 * fr);
+  vec3 L = normalize(vec3(.35, .85, .4)), hv = normalize(L + v);
+  float nh = max(dot(n, hv), 0.), dif = max(dot(n, L), 0.);
+  // Squaring deepens the colours (the env pass lifts them again), and the shading is strong so the
+  // goo looks thick and glossy rather than chalky.
+  c = c * c * 1.35;
+  c *= .32 + .68 * dif;
+  c += light * (pow(nh, 160.) * 3. + pow(nh, 24.) * .3) + film(ndv + time * .05) * fr * .45;
+  c = mix(c, haze, clamp(1. - exp(-vD * hazeK), 0., .3));
   gl_FragColor = vec4(c, opacity);
 }`;
 
@@ -69,13 +100,14 @@ void main(){
 const shared = { time: { value: 0 }, pulse: { value: 0 } };
 export function tick(t, pulse) { shared.time.value = t; shared.pulse.value = pulse; }
 
-export function gooMaterial(pal, { wob = 0.08, wf = 10, sea = false, hazeK = 0.0045, transparent = false } = {}) {
+export function gooMaterial(pal, { wob = 0.08, wf = 10, sea = false, hazeK = 0.0045, transparent = false, pscale = 3, bump = 3 } = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: sea ? { SEA: '' } : {},
     side: THREE.DoubleSide, fog: false, transparent, depthWrite: !transparent,
     uniforms: {
       time: shared.time, pulse: shared.pulse, wob: { value: wob }, wf: { value: wf }, off: { value: 0 }, opacity: { value: 1 },
-      b0: { value: new THREE.Color(BODY[0]) }, b1: { value: new THREE.Color(BODY[1]).lerp(pal[2], 0.15) },
+      pscale: { value: pscale }, bump: { value: bump },
+      ...Object.fromEntries(RAMP.map((c, i) => ['r' + i, { value: new THREE.Color(c) }])),
       light: { value: pal[3].clone() }, haze: { value: new THREE.Color(SKY.horizon).lerp(new THREE.Color(SKY.mid), 0.5) }, hazeK: { value: hazeK },
     },
   });
@@ -201,4 +233,17 @@ export function dropGeo() {
   const pts = [];
   for (let i = 0; i <= 16; i++) { const t = i / 16, a = t * Math.PI; pts.push(new THREE.Vector2(Math.max(0.0001, Math.sin(a) * (1 - t) ** 0.8 * 1.15), -Math.cos(a) * (1 + t * 0.6))); }
   return new THREE.LatheGeometry(pts, 20);
+}
+
+// Droplets beaded on the goo: clear glossy domes that catch the rainbow at their edges and a sharp
+// window highlight, like the drops resting on the liquid in Hayden's reference.
+export function beadMaterial() {
+  const m = bubbleMaterial();
+  m.fragmentShader = m.fragmentShader.replace('(.06 + fr * .75 + sp)', '(.22 + fr * .7 + sp)').replace('* .9 + vec3(1.) * sp * 2.', '* 1.1 + vec3(1.) * sp * 3.');
+  return m;
+}
+// The sea's height at a point, the same sum of waves the SEA shader uses, so beads can sit on it.
+export function seaHeight(x, z) {
+  const t = shared.time.value;
+  return Math.sin(x * 0.045 + t * 0.8) * 1.1 + Math.cos(z * 0.05 + t * 1.1) * 1.2 + Math.sin((x + z) * 0.022 + t * 0.5) * 1.8 + Math.sin(x * 0.21 - z * 0.17 + t * 2) * 0.25;
 }
