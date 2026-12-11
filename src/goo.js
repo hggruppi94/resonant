@@ -14,7 +14,7 @@ export const SKY = { top: '#14a8e6', mid: '#6fdcf5', horizon: '#fff0b8', low: '#
 // lightened so they sit in the dreamscape's pastel goo rather than turning it heavy.
 const RAMP = ['#7a5cff', '#4f8dff', '#3fe0ff', '#ff6fd6', '#ffbf63', '#b48cff'];
 // The goo's own glassy body: pale sky blue to lilac, as in the dreamscape.
-const BODY = ['#36a8ff', '#7a6fff'];
+const BODY = ['#2fb4ff', '#6f8dff'];
 
 // A cosine rainbow: the thin-film colours of a soap bubble or an oil slick, cycling as t rises.
 const FILM = 'vec3 film(float t){ return .5 + .5 * cos(6.2832 * (vec3(0., .33, .67) + t)); }';
@@ -89,6 +89,18 @@ void main(){
   float ndv = clamp(dot(n, v), 0., 1.), fr = pow(1. - ndv, 2.2);
   vec3 L = normalize(vec3(.35, .85, .4)), hv = normalize(L + v);
   float nh = max(dot(n, hv), 0.), dif = max(dot(n, L), 0.);
+#ifdef SEA
+  // Water (Hayden's third set of references): clear, bright blue, deeper looking down and turning to the
+  // sky's colour at a glancing angle, with thin rainbow slicks swirling on it and sharp sun glints.
+  vec3 w = mix(vec3(0., .3, .85), vec3(.1, .62, 1.), .5 + .5 * sin(vP.x * 1.3 + vP.z * .9 + time * .2));
+  w = mix(w, see * 1.15, .08 + .6 * fr);
+  float slick = smoothstep(.82, .98, m) * fade;
+  w = mix(w, film(m * .8 + vP.x * .3 + time * .04) * 1.15, slick * .7);
+  w += light * (pow(nh, 260.) * 4. + pow(nh, 40.) * .3);
+  w = mix(w, haze, clamp(1. - exp(-vD * hazeK), 0., .5));
+  gl_FragColor = vec4(w, opacity);
+  return;
+#endif
   vec3 c = mix(b0, b1, .5 + .5 * sin(vP.y * 1.1 + vP.x * .7 + time * .15));
   c = mix(c, ramp(m * .3 + vP.y * .12 + time * .015) * 1.1, streak * .85);
   // Facing you, the goo shows the sky through it; at the edges it turns to rainbow film.
@@ -97,7 +109,7 @@ void main(){
   // The dreamscape's goo glows pink, violet and gold where it turns away from you, so the edges carry
   // a warm sheen on top of the rainbow film.
   vec3 warm = mix(vec3(1., .45, .85), mix(vec3(.65, .45, 1.), vec3(1., .85, .45), .5 + .5 * sin(m * 3. + vW.y * .05)), .5 + .5 * sin(vP.x * 2. + time * .2));
-  c = mix(c, warm, smoothstep(.2, .8, 1. - ndv) * .6);
+  c = mix(c, warm, smoothstep(.35, .9, 1. - ndv) * .35);
   c *= .45 + .55 * dif;
   c += light * (pow(nh, 160.) * 3. + pow(nh, 26.) * .25 + fr * .15);
   c = mix(c, haze, clamp(1. - exp(-vD * hazeK * .45), 0., .35));
@@ -294,4 +306,84 @@ export function gooRibbons(n = 7, seed = 5) {
   }));
   m.frustumCulled = false; m.renderOrder = -1;
   return m;
+}
+
+// ---- Shapes from Hayden's third set of references: arches, bridges, mushroom tables, looping spires
+// and waterfalls of goo standing in clear water. ----
+
+// A tube of goo along a curve, its thickness set along the way by rFn(u), closed with a round end.
+function gooTube(pts, rFn, segs = 64, rad = 14) {
+  const curve = new THREE.CatmullRomCurve3(pts), fr = curve.computeFrenetFrames(segs, false);
+  const pos = [], nor = [], uv = [], idx = [];
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs, P = curve.getPointAt(u), r = rFn(u);
+    for (let j = 0; j <= rad; j++) {
+      const a = j / rad * Math.PI * 2, n = fr.normals[i].clone().multiplyScalar(Math.cos(a)).addScaledVector(fr.binormals[i], Math.sin(a));
+      pos.push(P.x + n.x * r, P.y + n.y * r, P.z + n.z * r); nor.push(n.x, n.y, n.z); uv.push(u, j / rad);
+      if (i < segs && j < rad) { const b = i * (rad + 1) + j; idx.push(b, b + 1, b + rad + 1, b + 1, b + rad + 2, b + rad + 1); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const end = curve.getPointAt(1);
+  return { tube: g, curve, cap: new THREE.SphereGeometry(rFn(1), 14, 10).translate(end.x, end.y, end.z) };
+}
+// A flared foot where goo meets the water, so nothing looks stuck into the surface.
+const foot = (x, z, r) => new THREE.LatheGeometry([0, 0.25, 0.5, 0.75, 1].map(t => new THREE.Vector2(Math.max(0.0001, r * (1 - t) ** 2 * 2.2 + r * 0.8 * (1 - t)), t * r * 1.2)), 16).translate(x, 0, z);
+
+// An arch, 2 units wide and 1 high, with thick legs, a thinner span and goo dripping from its underside.
+// Placed across the path, the ride passes under it, as through the cave arches in the references.
+export function archGeo(seed = 41) {
+  const rand = seeded(seed), w = (u) => 0.07 + 0.11 * Math.abs(u * 2 - 1) ** 3 + 0.012 * Math.sin(u * 23 + seed);
+  const { tube, curve } = gooTube([[-1, -0.1, 0], [-0.92, 0.45, 0.05], [-0.6, 0.86, 0], [0, 1, 0], [0.6, 0.86, -0.05], [0.92, 0.45, 0], [1, -0.1, 0]].map(p => new THREE.Vector3(...p)), w, 90);
+  const geos = [tube, foot(-1, 0, 0.2), foot(1, 0, 0.2)];
+  for (let i = 0; i < 9; i++) { const u = 0.2 + rand() * 0.6, P = curve.getPointAt(u); geos.push(...drip(0.04 + rand() * 0.14, 0.007 + rand() * 0.006).map(g => g.translate(P.x, P.y - w(u) * 0.8, P.z))); }
+  return flat(geos);
+}
+
+// A low bridge, 2 units long, resting on three legs, with goo hanging under it, like the first reference.
+export function bridgeGeo(seed = 43) {
+  const rand = seeded(seed), geos = [];
+  const { tube, curve } = gooTube([[-1, 0.28, 0], [-0.5, 0.36, 0.08], [0, 0.31, 0], [0.5, 0.38, -0.08], [1, 0.3, 0]].map(p => new THREE.Vector3(...p)), u => 0.07 + 0.015 * Math.sin(u * 17 + seed), 70);
+  geos.push(tube);
+  for (const x of [-0.85, 0, 0.8]) {
+    const top = curve.getPointAt((x + 1) / 2), leg = gooTube([new THREE.Vector3(x + 0.04, 0, top.z), new THREE.Vector3(x - 0.02, top.y * 0.5, top.z), new THREE.Vector3(x, top.y, top.z)], u => 0.05 + 0.05 * (1 - u) ** 2 + 0.04 * u ** 4, 16, 12);
+    geos.push(leg.tube, foot(x + 0.04, top.z, 0.09));
+  }
+  for (let i = 0; i < 12; i++) { const u = rand(), P = curve.getPointAt(u); geos.push(...drip(0.03 + rand() * 0.12, 0.01 + rand() * 0.007).map(g => g.translate(P.x, P.y - 0.05, P.z))); }
+  return flat(geos);
+}
+
+// A mushroom table, 1 unit tall: a flared stem holding up a wide flat cap of goo that drips at its edge.
+export function mushroomGeo(seed = 47) {
+  const rand = seeded(seed);
+  const prof = [[0.34, 0], [0.18, 0.08], [0.11, 0.25], [0.09, 0.55], [0.11, 0.74], [0.24, 0.83], [0.52, 0.86], [0.64, 0.89], [0.67, 0.93], [0.63, 0.97], [0.4, 0.99], [0.0001, 1]];
+  return flat([new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 28), ...rimDrips(14, 0.64, 0.89, rand, [0.04, 0.2])]);
+}
+
+// A tall goo spire that rises, loops over on itself and climbs on, leaving a hole you can see the sky
+// through, like the twisted towers in the second reference. About 1.4 units tall.
+export function loopSpireGeo(seed = 53) {
+  const { tube, cap } = gooTube([[0, 0, 0], [0.04, 0.35, 0], [0.28, 0.6, 0.04], [0.32, 0.85, 0], [0.08, 0.98, -0.04], [-0.14, 0.8, 0], [-0.04, 0.62, 0.05], [0.12, 0.8, 0.08], [0.06, 1.15, 0], [0.02, 1.4, 0]].map(p => new THREE.Vector3(...p)), u => 0.13 * (1 - u) ** 1.5 + 0.035 + 0.01 * Math.sin(u * 19 + seed), 110);
+  return flat([tube, cap, foot(0, 0, 0.3)]);
+}
+
+// A waterfall: a sheet of clear goo pouring down, streaked and bright, fading out as it reaches the water.
+export function fallMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    uniforms: { time: shared.time },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; mat4 m = modelMatrix;
+      #ifdef USE_INSTANCING
+        m = m * instanceMatrix;
+      #endif
+      gl_Position = projectionMatrix * viewMatrix * m * vec4(position, 1.); }`,
+    fragmentShader: `uniform float time; varying vec2 vUv; ${FILM}
+      void main(){ float x = vUv.x, y = vUv.y;
+        float streak = .5 + .5 * sin(x * 60. + sin(x * 13.) * 3.) * sin(y * 8. + time * 9. + x * 20.);
+        float edge = smoothstep(0., .15, x) * smoothstep(1., .85, x), foam = smoothstep(.15, 0., y);
+        vec3 c = mix(vec3(.75, .93, 1.), film(x * 2. + y + time * .1), .25) + foam * .4;
+        gl_FragColor = vec4(c, (.3 + .5 * streak + foam * .4) * edge * smoothstep(0., .05, 1. - y)); }`,
+  });
 }

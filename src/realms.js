@@ -6,7 +6,7 @@
 // walls, the ceiling or behind.
 import * as THREE from 'three';
 import { ART, propMesh, backdrop } from './art.js';
-import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, gooRibbons, castleGeo, islandGeo, meltCubeGeo, tick } from './goo.js';
+import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, gooRibbons, castleGeo, islandGeo, meltCubeGeo, archGeo, bridgeGeo, mushroomGeo, loopSpireGeo, fallMaterial, tick } from './goo.js';
 
 const CAM_Z = 8;
 const wrap = (z, lo, len) => ((((z - lo) % len) + len) % len) + lo;
@@ -239,46 +239,56 @@ const BUILDERS = {
   // The goo sea (Opal): a rolling iridescent liquid floor, melting castles standing in it on both sides,
   // dripping plateaus, bubbles drifting up and melting cubes hanging in a bright pastel sky.
   goo(pal) {
-    const g = new THREE.Group(), L = 400; // from 280 ahead to 120 behind, since Opal's ride looks back
+    // Laid out after Hayden's third set of references: clear blue water close below you, goo arches the
+    // ride passes under, low bridges pouring waterfalls, mushroom tables, looping spires and castles.
+    const g = new THREE.Group(), L = 400, SEA = -16; // scenery runs from 280 ahead to 120 behind, since Opal's ride looks back
     g.add(gooSky(), gooRibbons());
-    const seaMat = gooMaterial(pal, { sea: true, hazeK: 0.004 });
+    const seaMat = gooMaterial(pal, { sea: true, hazeK: 0.004, bump: 0.6 });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(760, 760, 150, 150).rotateX(-Math.PI / 2), seaMat);
-    sea.position.set(0, -26, -120); sea.frustumCulled = false; g.add(sea);
-    // Two castle shapes, so the skyline doesn't repeat; each stands well outside the targets' lane.
-    const castles = [castleGeo(7), castleGeo(19)].map(geo => new THREE.InstancedMesh(geo, gooMaterial(pal, { wob: 0.012 }), 10));
-    const cs = castles.flatMap((m, k) => Array.from({ length: 10 }, (_, i) => ({ m, i, side: (i + k) % 2 ? 1 : -1, x: rnd(62, 150), z: -280 + (i * 2 + k) * (L / 20) + rnd(-6, 6), s: rnd(45, 90), ry: rnd(0, 6.3) })));
-    const isles = new THREE.InstancedMesh(islandGeo(5, true), gooMaterial(pal, { wob: 0.01 }), 8);
-    const ip = Array.from({ length: 8 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * rnd(42, 70), y: rnd(-20, -8), z: -280 + i * 50 + rnd(-8, 8), s: rnd(12, 20), ph: rnd(0, 6.3) }));
+    sea.position.set(0, SEA, -120); sea.frustumCulled = false; g.add(sea);
+    // Every kind of scenery is one instanced mesh; each copy is spaced evenly along the ride and kept well
+    // outside the targets' lane (only the arches cross it, high overhead, with their legs far out).
+    const kinds = [], add = (geo, n, place, wob = 0.012) => {
+      const m = new THREE.InstancedMesh(geo, gooMaterial(pal, { wob }), n), z0 = rnd(0, L / n);
+      kinds.push({ m, items: Array.from({ length: n }, (_, i) => ({ i, z: -280 + z0 + i * (L / n) + rnd(-8, 8), side: i % 2 ? 1 : -1, ...place(i) })) });
+      return m;
+    };
+    add(archGeo(41), 3, () => ({ x: 0, s: rnd(46, 54), ry: rnd(-0.15, 0.15) }), 0.008);
+    const bridges = add(bridgeGeo(43), 6, () => ({ x: rnd(60, 110), s: rnd(30, 44), ry: Math.PI / 2 + rnd(-0.5, 0.5) }));
+    add(mushroomGeo(47), 10, () => { const sc = rnd(16, 36); return { x: 36 + sc * 0.7 + rnd(0, 70), s: sc, ry: rnd(0, 6.3) }; });
+    add(loopSpireGeo(53), 8, () => ({ x: rnd(60, 140), s: rnd(40, 70), ry: rnd(0, 6.3) }));
+    add(castleGeo(7), 8, () => ({ x: rnd(80, 160), s: rnd(50, 90), ry: rnd(0, 6.3) }));
+    // A waterfall pours off each bridge: a sheet that shares its bridge's placement, hung under the span.
+    const falls = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.3).translate(0.3, 0.15, 0), fallMaterial(), 6);
     const cubes = new THREE.InstancedMesh(meltCubeGeo(4), gooMaterial(pal, { wob: 0.015, hazeK: 0.0025 }), 4);
     const cp = Array.from({ length: 4 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * rnd(70, 160), y: rnd(45, 95), z: rnd(-320, -120), s: rnd(18, 34), r: rnd(0, 6.3) }));
     const bubbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), bubbleMaterial(), 80);
     const bp = Array.from({ length: 80 }, () => { const a = rnd(0, 6.3), r = rnd(34, 120); return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.6, z: rnd(-280, 120), s: rnd(0.8, 4.5), ph: rnd(0, 6.3) }; });
-    // Clear droplets resting on the sea, riding its waves (seaHeight matches the sea shader).
+    // Clear droplets resting on the water, riding its waves (seaHeight matches the sea shader).
     const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), beadMaterial(), 60);
     const dp = Array.from({ length: 60 }, () => ({ x: (Math.random() < 0.5 ? -1 : 1) * rnd(18, 110), z: rnd(-280, 120), s: rnd(0.6, 2.2) }));
-    [...castles, isles, cubes, bubbles, beads].forEach(m => { m.frustumCulled = false; g.add(m); });
+    const all = [...kinds.map(k => k.m), falls, cubes, bubbles, beads];
+    all.forEach(m => { m.frustumCulled = false; g.add(m); });
     let off = 0;
     return { group: g, fog: 0.004, bend: 0.45, glare: 0.82, dim: [0.85, 1.65], update(dt, c) {
       tick(c.t, c.pulse); off += dt * c.speed * 22; seaMat.uniforms.off.value = off;
-      for (const p of cs) {
+      for (const k of kinds) for (const p of k.items) {
+        // The scenery follows the path's sideways bend but stays standing in the water.
         const z = wrap(p.z + off, -280, L), [bx] = c.bend(z);
-        dummy.position.set(bx + p.side * p.x, -28, z); dummy.rotation.set(0, p.ry, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix(); p.m.setMatrixAt(p.i, dummy.matrix);
+        dummy.position.set(bx + p.side * p.x, SEA - 2, z); dummy.rotation.set(0, p.ry, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix(); k.m.setMatrixAt(p.i, dummy.matrix);
+        if (k.m === bridges) falls.setMatrixAt(p.i, dummy.matrix);
       }
-      ip.forEach((p, i) => {
-        const z = wrap(p.z + off, -280, L), [bx, by] = c.bend(z);
-        dummy.position.set(bx + p.x, by + p.y + Math.sin(c.t * 0.6 + p.ph) * 1.5, z); dummy.rotation.set(0, p.ph + c.t * 0.04, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix(); isles.setMatrixAt(i, dummy.matrix);
-      });
       cp.forEach((p, i) => { dummy.position.set(p.x, p.y + Math.sin(c.t * 0.3 + p.r) * 4, p.z); dummy.rotation.set(0.5 + Math.sin(c.t * 0.2 + p.r) * 0.2, p.r + c.t * 0.08, 0.4); dummy.scale.setScalar(p.s); dummy.updateMatrix(); cubes.setMatrixAt(i, dummy.matrix); });
       bp.forEach((p, i) => {
-        p.y += dt * (1 + p.s * 0.4); if (p.y > 70) p.y = -24; p.z += dt * c.speed * 16; if (p.z > CAM_Z + 112) p.z -= 400;
+        p.y += dt * (1 + p.s * 0.4); if (p.y > 70) p.y = SEA; p.z += dt * c.speed * 16; if (p.z > CAM_Z + 112) p.z -= 400;
         const [bx, by] = c.bend(p.z);
-        dummy.position.set(bx + p.x + Math.sin(c.t + p.ph) * 1.5, by + p.y, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(p.s * (1 + 0.06 * c.pulse)); dummy.updateMatrix(); bubbles.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(bx + p.x + Math.sin(c.t + p.ph) * 1.5, Math.max(SEA + p.s, by + p.y), p.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(p.s * (1 + 0.06 * c.pulse)); dummy.updateMatrix(); bubbles.setMatrixAt(i, dummy.matrix);
       });
       dp.forEach((p, i) => {
         p.z += dt * c.speed * 22; if (p.z > CAM_Z + 112) p.z -= 400;
-        dummy.position.set(p.x, -26 + seaHeight(p.x, p.z + 120 - off) - p.s * 0.15, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(p.s, p.s * 0.6, p.s); dummy.updateMatrix(); beads.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(p.x, SEA + seaHeight(p.x, p.z + 120 - off) - p.s * 0.15, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(p.s, p.s * 0.6, p.s); dummy.updateMatrix(); beads.setMatrixAt(i, dummy.matrix);
       });
-      [...castles, isles, cubes, bubbles, beads].forEach(m => { m.instanceMatrix.needsUpdate = true; });
+      all.forEach(m => { m.instanceMatrix.needsUpdate = true; });
     } };
   },
 
@@ -287,9 +297,9 @@ const BUILDERS = {
   drift(pal) {
     const g = new THREE.Group(), L = 400; // from 280 ahead to 120 behind, since Opal's ride looks back
     g.add(gooSky(), gooRibbons());
-    const seaMat = gooMaterial(pal, { sea: true, hazeK: 0.006 });
+    const seaMat = gooMaterial(pal, { sea: true, hazeK: 0.004, bump: 0.6 });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 90, 90).rotateX(-Math.PI / 2), seaMat);
-    sea.position.set(0, -85, -120); sea.frustumCulled = false; g.add(sea);
+    sea.position.set(0, -48, -120); sea.frustumCulled = false; g.add(sea);
     const isles = [islandGeo(11, true), islandGeo(23, false)].map(geo => new THREE.InstancedMesh(geo, gooMaterial(pal, { wob: 0.012 }), 14));
     const ip = isles.flatMap((m, k) => Array.from({ length: 14 }, (_, i) => { const a = (i / 14 + k / 28) * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(40, 120); return { m, i, x: Math.cos(a) * r, y: Math.sin(a) * r * 0.55, z: rnd(-280, 120), s: rnd(14, 38), ph: rnd(0, 6.3) }; }));
     const cubes = new THREE.InstancedMesh(meltCubeGeo(9), gooMaterial(pal, { wob: 0.015 }), 8);
