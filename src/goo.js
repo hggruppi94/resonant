@@ -19,6 +19,18 @@ const BODY = ['#2fb4ff', '#6f8dff'];
 // A cosine rainbow: the thin-film colours of a soap bubble or an oil slick, cycling as t rises.
 const FILM = 'vec3 film(float t){ return .5 + .5 * cos(6.2832 * (vec3(0., .33, .67) + t)); }';
 
+// The sky as a function of direction, shared by the sky itself and by every reflection in the goo and the
+// water, so what they mirror is the sky you actually see. Colours come from SKY; d must be normalized.
+const c3 = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`; };
+const SKYF = `vec3 skyAt(vec3 d, float time){ float h = d.y;
+  vec3 top = ${c3(SKY.top)}, mid = ${c3(SKY.mid)}, hor = ${c3(SKY.horizon)}, low = ${c3(SKY.low)};
+  vec3 c = h > 0. ? mix(hor, mix(mid, top, smoothstep(.25, .9, h)), smoothstep(0., .25, h)) : mix(hor, low, smoothstep(0., .35, -h));
+  // The tiny offset keeps atan defined when d points straight up (a reflection off a flat top), where
+  // atan(0, 0) gives NaN and the bloom would spread it across the whole screen.
+  float a = atan(d.z, d.x + 1e-4), s = sin(a * 3. + h * 7. + sin(a * 2. - time * .07) * 2. + time * .05);
+  float band = smoothstep(.82, 1., s) * smoothstep(-.1, .3, h) * (1. - smoothstep(.75, 1., h));
+  return mix(c, film(a * .5 + h * 2. + time * .03) * 1.1, band * .45) * 1.35; }`;
+
 // Shared vertex code. The goo wobbles along its normals (harder on the beat), so even the
 // castles look soft. With SEA defined, the flat plane becomes a rolling liquid floor instead,
 // its normal worked out from the slope of the waves.
@@ -27,7 +39,8 @@ uniform float time, wob, wf, pulse, off;
 uniform float pscale;
 varying vec3 vN, vW, vP;
 varying float vD;
-float wave(vec2 p){ return sin(p.x * .045 + time * .8) * 1.1 + cos(p.y * .05 + time * 1.1) * 1.2 + sin((p.x + p.y) * .022 + time * .5) * 1.8 + sin(p.x * .21 - p.y * .17 + time * 2.) * .25; }
+// Slow, round swells, so the sea moves like thick goo rather than choppy water.
+float wave(vec2 p){ return sin(p.x * .04 + time * .5) * 1.4 + cos(p.y * .045 + time * .65) * 1.5 + sin((p.x + p.y) * .02 + time * .3) * 2.2 + sin(p.x * .12 - p.y * .1 + time * 1.) * .45; }
 void main(){
   vec3 p = position, n = normal;
 #ifdef SEA
@@ -43,7 +56,13 @@ void main(){
 #ifdef USE_INSTANCING
   vP += float(gl_InstanceID) * 1.7;
 #endif
-  p += n * sin(p.y * wf + time * 2.1) * sin((p.x + p.z) * wf * .8 + time * 1.4) * wob * (1. + pulse);
+  // Gooey: a fine jiggle plus a big, slow swell that rolls up and down each shape like thick liquid.
+  float ph = 0.;
+#ifdef USE_INSTANCING
+  ph = float(gl_InstanceID) * 2.3;
+#endif
+  p += n * (sin(p.y * wf + time * 2.1) * sin((p.x + p.z) * wf * .8 + time * 1.4) * (1. + pulse)
+          + sin(p.y * 3. - time * 1.3 + ph) * 1.6) * wob;
 #endif
   mat4 m = modelMatrix;
 #ifdef USE_INSTANCING
@@ -65,6 +84,7 @@ uniform float time, opacity, hazeK, bump, clear;
 varying vec3 vN, vW, vP;
 varying float vD;
 ${FILM}
+${SKYF}
 vec3 ramp(float t){
   t = fract(t) * 5.;
   return t < 1. ? mix(r0, r1, t) : t < 2. ? mix(r1, r2, t - 1.) : t < 3. ? mix(r2, r3, t - 2.) : t < 4. ? mix(r3, r4, t - 3.) : mix(r4, r5, t - 4.);
@@ -93,7 +113,11 @@ void main(){
   // Water (Hayden's third set of references): clear, bright blue, deeper looking down and turning to the
   // sky's colour at a glancing angle, with thin rainbow slicks swirling on it and sharp sun glints.
   vec3 w = mix(vec3(0., .3, .85), vec3(.1, .62, 1.), .5 + .5 * sin(vP.x * 1.3 + vP.z * .9 + time * .2));
-  w = mix(w, see * 1.15, .08 + .6 * fr);
+  // Reflective: the water mirrors the real sky above it, most strongly at a glancing angle.
+  // The reflection always looks up a little: at a glancing angle the waves would otherwise reflect the
+  // sharp cream band at the horizon in jagged white patches.
+  vec3 R = reflect(-v, n); R.y = max(R.y, .08); R = normalize(R);
+  w = mix(w, skyAt(R, time), .15 + .6 * fr);
   float slick = smoothstep(.82, .98, m) * fade;
   w = mix(w, film(m * .8 + vP.x * .3 + time * .04) * 1.15, slick * .7);
   w += light * (pow(nh, 260.) * 4. + pow(nh, 40.) * .3);
@@ -106,15 +130,21 @@ void main(){
   // the view angle and height), because laying two rainbows of different hues over each other averages
   // them to grey. Streaks of it cover most of the goo; the edges show the same field shifted round.
   float hue = m * .45 + ndv * .6 + vP.y * .12 + time * .015;
-  c = mix(c, ramp(hue) * 1.2, streak * .95);
-  c = mix(c, ramp(hue + .35) * 1.25, smoothstep(.3, .9, 1. - ndv) * .6);
-  c *= .45 + .55 * dif;
+  c = mix(c, ramp(hue) * 1.12, streak * .95);
+  c = mix(c, ramp(hue + .35) * 1.15, smoothstep(.3, .9, 1. - ndv) * .6);
+  // Brighter: shading is soft, so the goo glows rather than going dark on its shaded side.
+  c *= .6 + .4 * dif;
+  // Reflective: every surface mirrors the sky (its gradient and rainbow streamers), faintly where it faces
+  // you and strongly towards its edges, like wet glossy goo.
+  vec3 rf = skyAt(reflect(-v, n), time);
+  c = mix(c, rf, .35 * fr) + rf * fr * .08;
   // Plastic: a hard, bright highlight on a soft glossy sheen, like a clear coat.
   c += light * (pow(nh, 200.) * 3.5 + pow(nh, 30.) * .35 + pow(nh, 6.) * .08 + fr * .15);
   c = mix(c, haze, clamp(1. - exp(-vD * hazeK * .45), 0., .35));
   // Translucent like clear plastic: you see through the middle of a surface facing you, while its edges
   // and highlights stay solid. clear is how see-through the middle gets (0 is opaque).
   float a = 1. - clear * (1. - fr) * (1. - smoothstep(.3, 1., pow(nh, 30.)));
+  a = max(a, .35);
   gl_FragColor = vec4(c, opacity * a);
 }`;
 
@@ -123,7 +153,7 @@ void main(){
 const shared = { time: { value: 0 }, pulse: { value: 0 } };
 export function tick(t, pulse) { shared.time.value = t; shared.pulse.value = pulse; }
 
-export function gooMaterial(pal, { wob = 0.08, wf = 10, sea = false, hazeK = 0.0045, transparent = false, pscale = 5, bump = 1.2, clear = sea ? 0 : 0.28 } = {}) {
+export function gooMaterial(pal, { wob = 0.08, wf = 7, sea = false, hazeK = 0.0045, transparent = false, pscale = 5, bump = 1.2, clear = sea ? 0 : 0.42 } = {}) {
   // See-through goo is drawn after the water and sky, so they show through it. It still writes depth,
   // so a structure hides what is behind its far side instead of flickering as the draw order changes.
   if (clear > 0) transparent = true;
@@ -170,14 +200,8 @@ export function gooSky() {
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { time: shared.time, top: { value: c('top') }, mid: { value: c('mid') }, hor: { value: c('horizon') }, low: { value: c('low') } },
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `uniform vec3 top, mid, hor, low; uniform float time; varying vec3 d; ${FILM}
-      void main(){ float h = d.y;
-        vec3 c = h > 0. ? mix(hor, mix(mid, top, smoothstep(.25, .9, h)), smoothstep(0., .25, h)) : mix(hor, low, smoothstep(0., .35, -h));
-        // Ribbons of sheen: bands of a slow swirling field, coloured by the rainbow film.
-        float a = atan(d.z, d.x), s = sin(a * 3. + h * 7. + sin(a * 2. - time * .07) * 2. + time * .05);
-        float band = smoothstep(.82, 1., s) * smoothstep(-.1, .3, h) * (1. - smoothstep(.75, 1., h));
-        c = mix(c, film(a * .5 + h * 2. + time * .03) * 1.1, band * .45);
-        gl_FragColor = vec4(c * 1.25, 1.); }`,
+    fragmentShader: `uniform float time; varying vec3 d; ${FILM} ${SKYF}
+      void main(){ gl_FragColor = vec4(skyAt(normalize(d), time), 1.); }`,
   }));
   m.renderOrder = -1;
   return m;
@@ -204,7 +228,8 @@ function drip(len, r) {
 
 // Drips hung round a rim of radius R at height y.
 function rimDrips(n, R, y, rand, [lo, hi] = [0.15, 0.6]) {
-  const out = [];
+  // Gooier: half again as many drips as asked for, each a little fatter and longer.
+  const out = []; n = Math.round(n * 1.5); lo *= 1.3; hi *= 1.4;
   for (let i = 0; i < n; i++) {
     const a = i / n * Math.PI * 2 + rand() * 0.4, len = lo + rand() * (hi - lo);
     for (const g of drip(len, 0.035 + rand() * 0.04)) out.push(g.translate(Math.cos(a) * R, y, Math.sin(a) * R));
@@ -274,7 +299,7 @@ export function beadMaterial() {
 // The sea's height at a point, the same sum of waves the SEA shader uses, so beads can sit on it.
 export function seaHeight(x, z) {
   const t = shared.time.value;
-  return Math.sin(x * 0.045 + t * 0.8) * 1.1 + Math.cos(z * 0.05 + t * 1.1) * 1.2 + Math.sin((x + z) * 0.022 + t * 0.5) * 1.8 + Math.sin(x * 0.21 - z * 0.17 + t * 2) * 0.25;
+  return Math.sin(x * 0.04 + t * 0.5) * 1.4 + Math.cos(z * 0.045 + t * 0.65) * 1.5 + Math.sin((x + z) * 0.02 + t * 0.3) * 2.2 + Math.sin(x * 0.12 - z * 0.1 + t * 1) * 0.45;
 }
 
 // Rainbow streamers of liquid swirling through the sky, as in the dreamscape: a few long twisting ribbons
@@ -345,7 +370,7 @@ export function archGeo(seed = 41) {
   const rand = seeded(seed), w = (u) => 0.07 + 0.11 * Math.abs(u * 2 - 1) ** 3 + 0.012 * Math.sin(u * 23 + seed);
   const { tube, curve } = gooTube([[-1, -0.1, 0], [-0.92, 0.45, 0.05], [-0.6, 0.86, 0], [0, 1, 0], [0.6, 0.86, -0.05], [0.92, 0.45, 0], [1, -0.1, 0]].map(p => new THREE.Vector3(...p)), w, 90);
   const geos = [tube, foot(-1, 0, 0.2), foot(1, 0, 0.2)];
-  for (let i = 0; i < 9; i++) { const u = 0.2 + rand() * 0.6, P = curve.getPointAt(u); geos.push(...drip(0.04 + rand() * 0.14, 0.007 + rand() * 0.006).map(g => g.translate(P.x, P.y - w(u) * 0.8, P.z))); }
+  for (let i = 0; i < 16; i++) { const u = 0.15 + rand() * 0.7, P = curve.getPointAt(u); geos.push(...drip(0.03 + rand() * 0.11, 0.013 + rand() * 0.009).map(g => g.translate(P.x, P.y - w(u) * 0.8, P.z))); }
   return flat(geos);
 }
 
@@ -358,7 +383,7 @@ export function bridgeGeo(seed = 43) {
     const top = curve.getPointAt((x + 1) / 2), leg = gooTube([new THREE.Vector3(x + 0.04, 0, top.z), new THREE.Vector3(x - 0.02, top.y * 0.5, top.z), new THREE.Vector3(x, top.y, top.z)], u => 0.05 + 0.05 * (1 - u) ** 2 + 0.04 * u ** 4, 16, 12);
     geos.push(leg.tube, foot(x + 0.04, top.z, 0.09));
   }
-  for (let i = 0; i < 12; i++) { const u = rand(), P = curve.getPointAt(u); geos.push(...drip(0.03 + rand() * 0.12, 0.01 + rand() * 0.007).map(g => g.translate(P.x, P.y - 0.05, P.z))); }
+  for (let i = 0; i < 20; i++) { const u = rand(), P = curve.getPointAt(u); geos.push(...drip(0.04 + rand() * 0.16, 0.012 + rand() * 0.008).map(g => g.translate(P.x, P.y - 0.05, P.z))); }
   return flat(geos);
 }
 

@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-11: Opal brighter, gooier, reflective (skyAt) and more see-through [2026-12_08-14.md; goo.js, realms.js]
 - 2026-12-11: Opal's goo as colourful clear plastic, plus goo clumps in the water [2026-12_08-14.md; goo.js, realms.js]
 - 2026-12-11: Opal's goo sea after new references: clear blue water, arches, bridges with waterfalls, mushroom tables, looping spires [2026-12_08-14.md; goo.js, realms.js]
 - 2026-12-09: Opal blends both references: glassy blue goo, holographic rims, rainbow sky streamers [2026-12_08-14.md; goo.js, realms.js]
