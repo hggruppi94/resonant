@@ -6,7 +6,7 @@
 // walls, the ceiling or behind.
 import * as THREE from 'three';
 import { ART, propMesh, backdrop } from './art.js';
-import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, gooRibbons, castleGeo, islandGeo, meltCubeGeo, archGeo, bridgeGeo, mushroomGeo, loopSpireGeo, fallMaterial, tick } from './goo.js';
+import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, gooRibbons, castleGeo, islandGeo, meltCubeGeo, archGeo, bridgeGeo, mushroomGeo, loopSpireGeo, clumpGeo, fallMaterial, tick } from './goo.js';
 
 const CAM_Z = 8;
 const wrap = (z, lo, len) => ((((z - lo) % len) + len) % len) + lo;
@@ -267,10 +267,13 @@ const BUILDERS = {
     // Clear droplets resting on the water, riding its waves (seaHeight matches the sea shader).
     const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), beadMaterial(), 60);
     const dp = Array.from({ length: 60 }, () => ({ x: (Math.random() < 0.5 ? -1 : 1) * rnd(18, 110), z: rnd(-280, 120), s: rnd(0.6, 2.2) }));
-    const all = [...kinds.map(k => k.m), falls, cubes, bubbles, beads];
+    // Clumps of goo in the water near the path, riding the waves like the droplets do.
+    const clumps = new THREE.InstancedMesh(clumpGeo(61), gooMaterial(pal, { wob: 0.02, clear: 0.25 }), 30);
+    const kp = Array.from({ length: 30 }, () => ({ x: (Math.random() < 0.5 ? -1 : 1) * rnd(16, 90), z: rnd(-280, 120), s: rnd(4, 13), ry: rnd(0, 6.3) }));
+    const all = [...kinds.map(k => k.m), clumps, falls, cubes, bubbles, beads];
     all.forEach(m => { m.frustumCulled = false; g.add(m); });
     let off = 0;
-    return { group: g, fog: 0.004, bend: 0.45, glare: 0.82, dim: [0.85, 1.65], update(dt, c) {
+    return { group: g, fog: 0.004, bend: 0.45, glare: 0.82, dim: [0.85, 1.95], update(dt, c) {
       tick(c.t, c.pulse); off += dt * c.speed * 22; seaMat.uniforms.off.value = off;
       for (const k of kinds) for (const p of k.items) {
         // The scenery follows the path's sideways bend but stays standing in the water.
@@ -287,6 +290,10 @@ const BUILDERS = {
       dp.forEach((p, i) => {
         p.z += dt * c.speed * 22; if (p.z > CAM_Z + 112) p.z -= 400;
         dummy.position.set(p.x, SEA + seaHeight(p.x, p.z + 120 - off) - p.s * 0.15, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(p.s, p.s * 0.6, p.s); dummy.updateMatrix(); beads.setMatrixAt(i, dummy.matrix);
+      });
+      kp.forEach((p, i) => {
+        p.z += dt * c.speed * 22; if (p.z > CAM_Z + 112) p.z -= 400;
+        dummy.position.set(p.x, SEA + seaHeight(p.x, p.z + 120 - off) - p.s * 0.08, p.z); dummy.rotation.set(0, p.ry, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix(); clumps.setMatrixAt(i, dummy.matrix);
       });
       all.forEach(m => { m.instanceMatrix.needsUpdate = true; });
     } };
@@ -308,7 +315,7 @@ const BUILDERS = {
     const bp = Array.from({ length: 120 }, () => { const a = rnd(0, 6.3), r = rnd(34, 110); return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.7, z: rnd(-280, 120), s: rnd(0.6, 4), ph: rnd(0, 6.3) }; });
     [...isles, cubes, bubbles].forEach(m => { m.frustumCulled = false; g.add(m); });
     let off = 0;
-    return { group: g, fog: 0.004, bend: 0.3, glare: 0.82, dim: [0.85, 1.65], update(dt, c) {
+    return { group: g, fog: 0.004, bend: 0.3, glare: 0.82, dim: [0.85, 1.95], update(dt, c) {
       tick(c.t, c.pulse); off += dt * c.speed * 22; seaMat.uniforms.off.value = off;
       for (const p of ip) {
         const z = wrap(p.z + off, -280, L), [bx, by] = c.bend(z);

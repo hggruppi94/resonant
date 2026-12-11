@@ -61,7 +61,7 @@ void main(){
 // to rainbow film; a sharp highlight from a sun high behind you; a light fade into the haze with distance.
 const FRAG = `
 uniform vec3 r0, r1, r2, r3, r4, r5, b0, b1, light, haze, see;
-uniform float time, opacity, hazeK, bump;
+uniform float time, opacity, hazeK, bump, clear;
 varying vec3 vN, vW, vP;
 varying float vD;
 ${FILM}
@@ -79,7 +79,7 @@ void main(){
   float m = marble(vP);
   // Streaks run along the marble's crests; a raised rim stands up along each one. Both fade with distance,
   // where they are too fine to draw and would only shimmer.
-  float fade = exp(-vD * .008), streak = smoothstep(.15, .9, m) * fade;
+  float fade = exp(-vD * .008), streak = smoothstep(-.2, .85, m) * exp(-vD * .0015);
   float h = pow(max(0., 1. - abs(m - .7)), 5.) * bump * fade;
   vec3 dpx = dFdx(vW), dpy = dFdy(vW), r1 = cross(dpy, n), r2 = cross(n, dpx);
   float det = dot(dpx, r1);
@@ -102,18 +102,20 @@ void main(){
   return;
 #endif
   vec3 c = mix(b0, b1, .5 + .5 * sin(vP.y * 1.1 + vP.x * .7 + time * .15));
-  c = mix(c, ramp(m * .3 + vP.y * .12 + time * .015) * 1.1, streak * .85);
-  // Facing you, the goo shows the sky through it; at the edges it turns to rainbow film.
-  c = mix(c, see, ndv * ndv * .12);
-  c = mix(c, film(ndv * 1.5 + m * .3 + time * .05) * 1.1, .05 + .55 * fr);
-  // The dreamscape's goo glows pink, violet and gold where it turns away from you, so the edges carry
-  // a warm sheen on top of the rainbow film.
-  vec3 warm = mix(vec3(1., .45, .85), mix(vec3(.65, .45, 1.), vec3(1., .85, .45), .5 + .5 * sin(m * 3. + vW.y * .05)), .5 + .5 * sin(vP.x * 2. + time * .2));
-  c = mix(c, warm, smoothstep(.35, .9, 1. - ndv) * .35);
+  // Hayden asked for more colour, like holographic plastic. One hue field drives all of it (the marble,
+  // the view angle and height), because laying two rainbows of different hues over each other averages
+  // them to grey. Streaks of it cover most of the goo; the edges show the same field shifted round.
+  float hue = m * .45 + ndv * .6 + vP.y * .12 + time * .015;
+  c = mix(c, ramp(hue) * 1.2, streak * .95);
+  c = mix(c, ramp(hue + .35) * 1.25, smoothstep(.3, .9, 1. - ndv) * .6);
   c *= .45 + .55 * dif;
-  c += light * (pow(nh, 160.) * 3. + pow(nh, 26.) * .25 + fr * .15);
+  // Plastic: a hard, bright highlight on a soft glossy sheen, like a clear coat.
+  c += light * (pow(nh, 200.) * 3.5 + pow(nh, 30.) * .35 + pow(nh, 6.) * .08 + fr * .15);
   c = mix(c, haze, clamp(1. - exp(-vD * hazeK * .45), 0., .35));
-  gl_FragColor = vec4(c, opacity);
+  // Translucent like clear plastic: you see through the middle of a surface facing you, while its edges
+  // and highlights stay solid. clear is how see-through the middle gets (0 is opaque).
+  float a = 1. - clear * (1. - fr) * (1. - smoothstep(.3, 1., pow(nh, 30.)));
+  gl_FragColor = vec4(c, opacity * a);
 }`;
 
 // A goo material. pal is the stage palette as THREE.Colors (light comes from pal[3]).
@@ -121,13 +123,18 @@ void main(){
 const shared = { time: { value: 0 }, pulse: { value: 0 } };
 export function tick(t, pulse) { shared.time.value = t; shared.pulse.value = pulse; }
 
-export function gooMaterial(pal, { wob = 0.08, wf = 10, sea = false, hazeK = 0.0045, transparent = false, pscale = 5, bump = 2 } = {}) {
+export function gooMaterial(pal, { wob = 0.08, wf = 10, sea = false, hazeK = 0.0045, transparent = false, pscale = 5, bump = 1.2, clear = sea ? 0 : 0.28 } = {}) {
+  // See-through goo is drawn after the water and sky, so they show through it. It still writes depth,
+  // so a structure hides what is behind its far side instead of flickering as the draw order changes.
+  if (clear > 0) transparent = true;
   return new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: sea ? { SEA: '' } : {},
-    side: THREE.DoubleSide, fog: false, transparent, depthWrite: !transparent,
+    // See-through goo draws only its outside: with both sides, the inside of a tube shows through in
+    // bands wherever its back faces happen to be drawn before its front ones.
+    side: clear > 0 ? THREE.FrontSide : THREE.DoubleSide, fog: false, transparent, depthWrite: !transparent || clear > 0,
     uniforms: {
       time: shared.time, pulse: shared.pulse, wob: { value: wob }, wf: { value: wf }, off: { value: 0 }, opacity: { value: 1 },
-      pscale: { value: pscale }, bump: { value: bump },
+      pscale: { value: pscale }, bump: { value: bump }, clear: { value: clear },
       ...Object.fromEntries(RAMP.map((c, i) => ['r' + i, { value: new THREE.Color(c) }])),
       b0: { value: new THREE.Color(BODY[0]) }, b1: { value: new THREE.Color(BODY[1]) }, see: { value: new THREE.Color(SKY.mid) },
       light: { value: pal[3].clone() }, haze: { value: new THREE.Color(SKY.horizon).lerp(new THREE.Color(SKY.mid), 0.5) }, hazeK: { value: hazeK },
@@ -386,4 +393,15 @@ export function fallMaterial() {
         vec3 c = mix(vec3(.75, .93, 1.), film(x * 2. + y + time * .1), .25) + foam * .4;
         gl_FragColor = vec4(c, (.3 + .5 * streak + foam * .4) * edge * smoothstep(0., .05, 1. - y)); }`,
   });
+}
+
+// A clump of goo sitting in the water, like the colourful mounds in Hayden's reference: a few soft blobs
+// melted together into a low lump, about 1 unit across, its base just under the surface.
+export function clumpGeo(seed = 61) {
+  const rand = seeded(seed), geos = [];
+  for (let i = 0; i < 4; i++) {
+    const a = rand() * 6.3, d = i ? 0.15 + rand() * 0.25 : 0, r = i ? 0.18 + rand() * 0.15 : 0.38;
+    geos.push(new THREE.SphereGeometry(r, 20, 12).scale(1, 0.45 + rand() * 0.25, 1).translate(Math.cos(a) * d, 0, Math.sin(a) * d));
+  }
+  return flat(geos);
 }
