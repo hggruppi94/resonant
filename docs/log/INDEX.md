@@ -3,6 +3,7 @@
 Newest first. Each line points at the weekly file with the full entry.
 
 - 2026-12-13: Cinematic trailer draft 3: #record film shots, animated titles, cine.mjs; HUD-less mode (H) [2026-12_08-14.md; main.js, world.js, index.html, tools/trailer]
+- 2026-12-13: Props and guardians keep their painted colours, with fake light, rim and glow (propMat) [2026-12_08-14.md; art.js, world.js]
 - 2026-12-13: Art polish: per-world prop styles; new Orbit and Neon props and guardians; 24 new props for Tidal, Verdant, Frost, Ember [2026-12_08-14.md; tools/art/world_art.json, make_art.py, assets/worlds]
 - 2026-12-13: Cipher leans into tech (data rain, circuit, kernel realms; chip band with bit crusher; packet shots; screen glitch on kills) [2026-12_08-14.md; cipher.js, audio.js, stages.js, world.js, main.js, index.html]
 - 2026-12-13: Opal gets its own sound and feel (jelly band, bubbles, goo-drop shots, jelly bounce, squish) and a lagoon lair instead of the tech realms [2026-12_08-14.md; audio.js, stages.js, world.js, realms.js]
