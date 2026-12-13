@@ -15,6 +15,9 @@ const cine = JSON.parse(await readFile(join(here, 'cine.json'), 'utf8'));
 const BAR = 2, LEAD = 0.08; // the game's song starts 0.08 s after a take begins, then a bar every 2 s
 const pieces = [...cine.titles.map(t => ({ ...t, seg: t.name, title: true })), ...cine.clips].sort((a, b) => a.at - b.at);
 
+// cine.json's clipAudio softens the takes' own band (draft 5 rounds off the top and adds a long
+// echo so the game's drums sit back like a memory); without it the takes play as recorded.
+const clipFx = cine.clipAudio || 'volume=0.9';
 const args = ['-y', '-v', 'error'], fv = [], aud = [], vl = [];
 let n = 0;
 for (const p of pieces) {
@@ -33,7 +36,7 @@ for (const p of pieces) {
   fv.push(`[${n}:v]trim=duration=${p.len},setpts=PTS-STARTPTS,fps=30,scale=1920:1080,setsar=1[v${n}]`); vl.push(`[v${n}]`); n++;
   if (a0 != null) {
     args.push('-ss', String(a0), '-t', String(p.len), '-i', join(cap, p.seg, 'song.wav'));
-    aud.push(`[${n}:a]aresample=48000,afade=t=in:d=0.02,afade=t=out:st=${p.len - 0.06}:d=0.06,adelay=${Math.round(p.at * 1000)}:all=1,volume=0.9[a${n}]`); n++;
+    aud.push(`[${n}:a]aresample=48000,afade=t=in:d=0.02,afade=t=out:st=${p.len - 0.06}:d=0.06,adelay=${Math.round(p.at * 1000)}:all=1,${clipFx}[a${n}]`); n++;
   }
 }
 // The voiceover lines sit on top, a little louder than the music.
