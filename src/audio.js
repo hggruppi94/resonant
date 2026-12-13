@@ -167,6 +167,30 @@ export class Music {
     o.start(t); o.stop(t + dur + 0.05);
     this.tone(m + 12, t, dur * 0.4, 'triangle', vol * 0.2, false, 900);
   }
+  // The bit crusher: squares every sound sent through it down to a few steps, like an old game chip.
+  // Built once, the first time a chip sound needs it.
+  get crush() {
+    if (!this._crush) {
+      const w = this.ac.createWaveShaper(), n = 1024, c = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.round(x * 6) / 6; }
+      w.curve = c; w.connect(this.master); this._crush = w;
+    }
+    return this._crush;
+  }
+  // A chip note: a square wave through the crusher, short and buzzy.
+  chip(m, t, dur, vol, type = 'square') {
+    const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
+    o.type = type; o.frequency.value = mf(m); o.connect(v); v.connect(this.crush); v.connect(this.send);
+    v.gain.setValueAtTime(vol, t); v.gain.setValueAtTime(vol, t + dur * 0.7); v.gain.linearRampToValueAtTime(0, t + dur);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  // A heavy sub bass: a deep sine pushed into the crusher so it growls.
+  sub(m, t, dur, vol) {
+    const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
+    o.type = 'sine'; o.frequency.value = mf(m); o.connect(v); v.connect(this.crush);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + 0.01); v.gain.setValueAtTime(vol, t + dur * 0.8); v.gain.linearRampToValueAtTime(0, t + dur);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
   kick(t) {
     const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
     o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
@@ -358,5 +382,22 @@ const BANDS = {
     },
     note(m, t) { this.bell(m + 12, t, 0.9, 0.1); this.bubble(m, t + 0.015, 0.08, 0.08, 12); },
     blip(m, t) { this.bubble(m, t, 0.05, 0.05, 12); },
+  },
+  // Cipher, the machine city, leans into the technology the other worlds dropped: a hard kick, crushed
+  // noise for hats and snare, a growling sub bass, square-wave chip arpeggios and, now and then, a glitch
+  // where a note stutters. Shots are crushed chip notes with a stutter.
+  chip: {
+    step(s, t, L, c, q) {
+      if (s % 4 === 0 && (L >= 1 || s % 8 === 0)) this.kick(t);
+      if (s === 0 || s === 6 || s === 10 || (L >= 2 && s === 14)) this.sub(this.deg(c) - 24, t, q * (s === 0 ? 5 : 3), 0.16);
+      if (L >= 1 && (s === 4 || s === 12)) this.hiss(t, 0.14, 0.09, 'bandpass', 2500);
+      if (L >= 1 && s % 2 === 1) this.hiss(t, 0.035, 0.02, 'highpass', 9000);
+      if (s === 0) (L >= 2 ? [0, 2, 4] : [0, 4]).forEach(k => this.tone(this.deg(c + k), t, q * 16, 'sawtooth', 0.018, true, 1400));
+      if (L >= 2 && s % 2 === 0) this.chip(this.deg(c + [0, 2, 4, 7][(s >> 1) % 4]) + 12, t, q * 0.8, 0.025);
+      // A glitch: once a bar or so at the top layer, a note repeats in a fast stutter.
+      if (L >= 3 && s === 13 && this.bar % 2) for (let k = 0; k < 4; k++) this.chip(this.deg(c + 7) + 24, t + k * q / 4, q / 5, 0.02);
+    },
+    note(m, t) { this.chip(m, t, 0.12, 0.06); this.chip(m + 12, t + 0.05, 0.06, 0.03); this.tone(m, t, 0.3, 'triangle', 0.06, true); },
+    blip(m, t) { this.chip(m, t, 0.04, 0.025); },
   },
 };

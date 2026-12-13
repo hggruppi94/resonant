@@ -34,9 +34,9 @@ Read this first in every session so each one builds on the last instead of start
   `drift` realms, Opal's bubbles and its melting-cube set piece. A realm can set `glare` (bloom threshold) and
   `dim` ([brightness, saturation] of the env pass); Opal's daylight realms use them so the sky stays pastel.
 - `src/sea.js`: Tidal's underwater realms (kelp, trench, moonpool). `src/forest.js`: Verdant's (grove, undergrowth,
-  clearing). `src/frost.js`: Frost's (nave, lake, belltower). `src/night.js`: Orbit's (cloudsea, starfield, moonrise). `src/market.js`: Neon's (market, canal, plaza). `src/volcano.js`: Ember's (lavariver, caldera, heart). All build from the shared pieces in `src/scenery.js`. Each world's `sense` in stages.js picks its
-  band (audio.js `BANDS`), motes, shots, lock rings, camera bob, current and font; worlds move off the shared
-  tech look one at a time (Hayden, Dec 13), and Cipher keeps it.
+  clearing). `src/frost.js`: Frost's (nave, lake, belltower). `src/night.js`: Orbit's (cloudsea, starfield, moonrise). `src/market.js`: Neon's (market, canal, plaza). `src/volcano.js`: Ember's (lavariver, caldera, heart). `src/cipher.js`: Cipher's (datarain, circuit, kernel). Opal's lair `lagoon` is in realms.js. All build from the shared pieces in `src/scenery.js`. Each world's `sense` in stages.js picks its
+  band (audio.js `BANDS`), motes, shots, lock rings, camera bob, current and font; every world has its own now (Hayden, Dec 13);
+  Cipher keeps the tech look and leans into it.
 - `src/life.js`: each world's living creatures and its once-a-ride set piece (`stage.life` in stages.js).
 - `src/steer.js`: edge steering: the aim pushed into the outer 30% of the view turns the camera on top of the
   wave's view, then eases back. Pure, so node tests it. Ride modes only; soft play has its own free movement.

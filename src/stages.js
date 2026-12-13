@@ -14,16 +14,16 @@ export const SCALE_NAMES = {
 };
 // The environments a stage can pass through (built in realms.js). One per wave, plus a lair
 // for the guardian; a portal opens whenever the next one differs.
-export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool', 'grove', 'undergrowth', 'clearing', 'nave', 'lake', 'belltower', 'cloudsea', 'starfield', 'moonrise', 'market', 'canal', 'plaza', 'lavariver', 'caldera', 'heart', 'lagoon'];
+export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool', 'grove', 'undergrowth', 'clearing', 'nave', 'lake', 'belltower', 'cloudsea', 'starfield', 'moonrise', 'market', 'canal', 'plaza', 'lavariver', 'caldera', 'heart', 'lagoon', 'datarain', 'circuit', 'kernel'];
 // Each world's senses (stage.sense): its band (audio.js), what drifts past instead of light streaks,
 // how its shots and lock-on rings look, how the camera moves and the font on screen. Hayden asked for
 // the shared technology theme to go, so every world becomes its own sensory experience; a world without
 // a sense keeps the original electronic look and sound (Cipher keeps it on purpose).
 export const SENSE = {
-  band: ['synth', 'reef', 'grove', 'glass', 'lullaby', 'jazz', 'taiko', 'jelly'],
+  band: ['synth', 'reef', 'grove', 'glass', 'lullaby', 'jazz', 'taiko', 'jelly', 'chip'],
   motes: ['streaks', 'snow', 'petals', 'rain', 'ash', 'bubbles'],
-  shot: ['beam', 'bubble', 'seed', 'shard', 'star', 'lantern', 'ember', 'drop'],
-  reticle: ['diamond', 'bubble', 'leaf', 'flake', 'star', 'lantern', 'flame', 'drop'],
+  shot: ['beam', 'bubble', 'seed', 'shard', 'star', 'lantern', 'ember', 'drop', 'packet'],
+  reticle: ['diamond', 'bubble', 'leaf', 'flake', 'star', 'lantern', 'flame', 'drop', 'glitch'],
 };
 export const SHAPES = ['orb', 'cube', 'star', 'jelly', 'ring', 'petal'];
 export const PATTERNS = ['rain', 'stream', 'spiral', 'bloom'];
@@ -89,8 +89,11 @@ export const STAGES = [
     palette: ['#1c0904', '#ff5a1f', '#ffc23d', '#fff1dc'], scale: 'dorian', bpm: 132, root: 52, shapes: ['star', 'petal'], waves: ['stream', 'bloom', 'spiral', 'rain'], views: ['right', 'behind', 'left', 'up'], realms: ['lavariver', 'lavariver', 'caldera', 'caldera'], lair: 'heart' },
   // Hayden asked for a cyberpunk world built around #570CEE, then "a smidge more purple": #6A0CEE.
   // It is the fastest stage, so it comes last; acid lime keeps it apart from Neon's pink and teal.
-  { id: 'cipher', enemy: 'glitch', life: { creature: 'packet', piece: 'glitch' }, name: 'Cipher', line: 'A city made of circuitry, running hot in violet.', boss: 'The Glitch Regent',
-    palette: ['#0d0420', '#6a0cee', '#c6ff3d', '#f3eaff'], scale: 'minor', bpm: 140, root: 46, shapes: ['cube', 'star'], waves: ['stream', 'rain', 'bloom', 'spiral'], views: ['ahead', 'up', 'right', 'behind'], realms: ['canyon', 'prism', 'conduit', 'hall'], lair: 'prism' },
+  // Cipher is the one world that keeps the technology theme, and leans into it: its own data-rain, circuit
+  // and kernel realms, a crushed chip band, packet shots, glitch lock boxes and a screen that glitches on kills.
+  { id: 'cipher', enemy: 'glitch', life: { creature: 'packet', piece: 'glitch' },
+    sense: { band: 'chip', motes: 'streaks', shot: 'packet', reticle: 'glitch', glitch: true, font: 'VT323' }, name: 'Cipher', line: 'A city made of circuitry, running hot in violet.', boss: 'The Glitch Regent',
+    palette: ['#0d0420', '#6a0cee', '#c6ff3d', '#f3eaff'], scale: 'minor', bpm: 140, root: 46, shapes: ['cube', 'star'], waves: ['stream', 'rain', 'bloom', 'spiral'], views: ['ahead', 'up', 'right', 'behind'], realms: ['datarain', 'datarain', 'circuit', 'circuit'], lair: 'kernel' },
   // Hayden shared a picture of a pastel dreamscape made of iridescent goo and asked for a world like it.
   // The only daylight world: it rides through its own two realms (the goo sea and the drip isles) under
   // a bright sky, so its background colour is only the fallback and the enemies wear hot pink to stand out.
@@ -135,6 +138,7 @@ export function validateStage(s) {
     if (s.sense.erupt !== undefined && typeof s.sense.erupt !== 'boolean') bad.push('sense.erupt');
     if (s.sense.jelly !== undefined && !(s.sense.jelly >= 0 && s.sense.jelly <= 1)) bad.push('sense.jelly');
     if (s.sense.squish !== undefined && typeof s.sense.squish !== 'boolean') bad.push('sense.squish');
+    if (s.sense.glitch !== undefined && typeof s.sense.glitch !== 'boolean') bad.push('sense.glitch');
     if (s.sense.current !== undefined && !(s.sense.current >= 0 && s.sense.current <= 2)) bad.push('sense.current');
   }
   return bad;
