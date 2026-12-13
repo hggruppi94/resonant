@@ -305,6 +305,35 @@ const BUILDERS = {
     } };
   },
 
+  // The pearl lagoon (Opal's lair): a still, round lagoon of goo ringed close by castles and looping spires
+  // like the walls of a bowl, with bubbles streaming up all round and melting cubes turning overhead.
+  lagoon(pal) {
+    const g = new THREE.Group(), L = 400, SEA = -16;
+    g.add(gooSky(), gooRibbons());
+    const seaMat = gooMaterial(pal, { sea: true, hazeK: 0.004, bump: 0 });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(760, 760, 150, 150).rotateX(-Math.PI / 2), seaMat);
+    sea.position.set(0, SEA, -120); sea.frustumCulled = false; g.add(sea);
+    // The ring: castles and spires stand in a half circle ahead round the guardian, far enough out to frame it
+    // (none behind or beside you, since the guardian is always faced head-on).
+    const ring = [[castleGeo(31), 10, [40, 70]], [loopSpireGeo(37), 8, [50, 80]]].map(([geo, n, sc], k) => {
+      const m = new THREE.InstancedMesh(geo, gooMaterial(pal, { wob: 0.02 }), n);
+      Array.from({ length: n }, (_, i) => { const a = Math.PI * (1.05 + 0.9 * (i + k * 0.5) / n), r = rnd(110, 150); dummy.position.set(Math.cos(a) * r, SEA - 2, -60 + Math.sin(a) * r); dummy.rotation.set(0, rnd(0, 6.3), 0); dummy.scale.setScalar(rnd(...sc)); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); });
+      return m;
+    });
+    const cubes = new THREE.InstancedMesh(meltCubeGeo(13), gooMaterial(pal, { wob: 0.015 }), 6);
+    const cp = Array.from({ length: 6 }, (_, i) => ({ a: i / 6 * Math.PI * 2, r: rnd(60, 100), y: rnd(50, 90), s: rnd(10, 18) }));
+    const bubbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), bubbleMaterial(), 140);
+    const bp = Array.from({ length: 140 }, () => { const a = rnd(0, 6.3), r = rnd(30, 120); return { x: Math.cos(a) * r, y: rnd(SEA, 80), z: -110 + Math.sin(a) * r, s: rnd(0.6, 4), ph: rnd(0, 6.3) }; });
+    [...ring, cubes, bubbles].forEach(m => { m.frustumCulled = false; g.add(m); });
+    let off = 0;
+    return { group: g, fog: 0.003, bend: 0.1, glare: 0.82, dim: [0.93, 1.9], update(dt, c) {
+      tick(c.t, c.pulse); off += dt * c.speed * 10; seaMat.uniforms.off.value = off;
+      cp.forEach((p, i) => { const a = p.a + c.t * 0.05; dummy.position.set(Math.cos(a) * p.r, p.y + Math.sin(c.t * 0.4 + p.a) * 4, -110 + Math.sin(a) * p.r * 0.6); dummy.rotation.set(c.t * 0.1 + p.a, c.t * 0.07, 0.3); dummy.scale.setScalar(p.s); dummy.updateMatrix(); cubes.setMatrixAt(i, dummy.matrix); });
+      bp.forEach((p, i) => { p.y += dt * (1 + p.s * 0.4); if (p.y > 80) p.y = SEA; dummy.position.set(p.x + Math.sin(c.t + p.ph) * 1.5, p.y, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(p.s * (1 + 0.06 * c.pulse)); dummy.updateMatrix(); bubbles.setMatrixAt(i, dummy.matrix); });
+      cubes.instanceMatrix.needsUpdate = true; bubbles.instanceMatrix.needsUpdate = true;
+    } };
+  },
+
   // The drip isles (Opal): no ground near you, only goo plateaus floating on every side, some with
   // little castles on top, dripping as they bob; melting cubes tumble between them and the sea is far below.
   drift(pal) {

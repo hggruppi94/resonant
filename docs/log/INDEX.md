@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-13: Opal gets its own sound and feel (jelly band, bubbles, goo-drop shots, jelly bounce, squish) and a lagoon lair instead of the tech realms [2026-12_08-14.md; audio.js, stages.js, world.js, realms.js]
 - 2026-12-13: Ember remade inside the volcano (lava river, caldera, magma heart; taiko band; anvil shots, gong; shake; eruptions) [2026-12_08-14.md; volcano.js, audio.js, rules.js, stages.js, world.js, main.js]
 - 2026-12-13: Neon remade as a rainy night market (market, canal, plaza; swung jazz band; lantern shots; moths, sky lanterns) [2026-12_08-14.md; market.js, audio.js, rules.js, stages.js, world.js, life.js, main.js]
 - 2026-12-13: Orbit remade as a storybook night (cloud sea, paper stars, moonrise; lullaby band; constellation bonus) [2026-12_08-14.md; night.js, audio.js, stages.js, world.js, rules.js, main.js]

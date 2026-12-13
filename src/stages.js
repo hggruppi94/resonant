@@ -14,16 +14,16 @@ export const SCALE_NAMES = {
 };
 // The environments a stage can pass through (built in realms.js). One per wave, plus a lair
 // for the guardian; a portal opens whenever the next one differs.
-export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool', 'grove', 'undergrowth', 'clearing', 'nave', 'lake', 'belltower', 'cloudsea', 'starfield', 'moonrise', 'market', 'canal', 'plaza', 'lavariver', 'caldera', 'heart'];
+export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool', 'grove', 'undergrowth', 'clearing', 'nave', 'lake', 'belltower', 'cloudsea', 'starfield', 'moonrise', 'market', 'canal', 'plaza', 'lavariver', 'caldera', 'heart', 'lagoon'];
 // Each world's senses (stage.sense): its band (audio.js), what drifts past instead of light streaks,
 // how its shots and lock-on rings look, how the camera moves and the font on screen. Hayden asked for
 // the shared technology theme to go, so every world becomes its own sensory experience; a world without
 // a sense keeps the original electronic look and sound (Cipher keeps it on purpose).
 export const SENSE = {
-  band: ['synth', 'reef', 'grove', 'glass', 'lullaby', 'jazz', 'taiko'],
-  motes: ['streaks', 'snow', 'petals', 'rain', 'ash'],
-  shot: ['beam', 'bubble', 'seed', 'shard', 'star', 'lantern', 'ember'],
-  reticle: ['diamond', 'bubble', 'leaf', 'flake', 'star', 'lantern', 'flame'],
+  band: ['synth', 'reef', 'grove', 'glass', 'lullaby', 'jazz', 'taiko', 'jelly'],
+  motes: ['streaks', 'snow', 'petals', 'rain', 'ash', 'bubbles'],
+  shot: ['beam', 'bubble', 'seed', 'shard', 'star', 'lantern', 'ember', 'drop'],
+  reticle: ['diamond', 'bubble', 'leaf', 'flake', 'star', 'lantern', 'flame', 'drop'],
 };
 export const SHAPES = ['orb', 'cube', 'star', 'jelly', 'ring', 'petal'];
 export const PATTERNS = ['rain', 'stream', 'spiral', 'bloom'];
@@ -94,8 +94,12 @@ export const STAGES = [
   // Hayden shared a picture of a pastel dreamscape made of iridescent goo and asked for a world like it.
   // The only daylight world: it rides through its own two realms (the goo sea and the drip isles) under
   // a bright sky, so its background colour is only the fallback and the enemies wear hot pink to stand out.
-  { id: 'opal', enemy: 'drop', life: { creature: 'bubble', piece: 'melt' }, name: 'Opal', line: 'A melting candy sky, where everything drips in rainbows.', boss: 'The Molten Pearl',
-    palette: ['#10264a', '#8f7dff', '#ff5fc8', '#fff4cc'], scale: 'major', bpm: 146, root: 55, shapes: ['orb', 'ring'], waves: ['bloom', 'spiral', 'rain', 'stream'], views: ['ahead', 'up', 'behind', 'right'], realms: ['goo', 'horizon', 'drift', 'prism'], lair: 'goo' },
+  // Its sound and feel (Hayden's one-world-one-sense plan): a bubbly, squishy band, bubbles rising, goo-drop
+  // shots, a camera that bounces like jelly on the beat and targets that squish when hit. It now stays in its
+  // own goo realms the whole ride instead of passing through the shared tech ones.
+  { id: 'opal', enemy: 'drop', life: { creature: 'bubble', piece: 'melt' },
+    sense: { band: 'jelly', motes: 'bubbles', shot: 'drop', reticle: 'drop', jelly: 0.7, squish: true, font: 'Fredoka' }, name: 'Opal', line: 'A melting candy sky, where everything drips in rainbows.', boss: 'The Molten Pearl',
+    palette: ['#10264a', '#8f7dff', '#ff5fc8', '#fff4cc'], scale: 'major', bpm: 146, root: 55, shapes: ['orb', 'ring'], waves: ['bloom', 'spiral', 'rain', 'stream'], views: ['ahead', 'up', 'behind', 'right'], realms: ['goo', 'goo', 'drift', 'drift'], lair: 'lagoon' },
 ];
 
 // Returns a list of problems with a stage, empty when it is playable. The tests run every
@@ -129,6 +133,8 @@ export function validateStage(s) {
     if (s.sense.swing !== undefined && !(s.sense.swing >= 0 && s.sense.swing <= 0.5)) bad.push('sense.swing');
     if (s.sense.shake !== undefined && !(s.sense.shake >= 0 && s.sense.shake <= 1)) bad.push('sense.shake');
     if (s.sense.erupt !== undefined && typeof s.sense.erupt !== 'boolean') bad.push('sense.erupt');
+    if (s.sense.jelly !== undefined && !(s.sense.jelly >= 0 && s.sense.jelly <= 1)) bad.push('sense.jelly');
+    if (s.sense.squish !== undefined && typeof s.sense.squish !== 'boolean') bad.push('sense.squish');
     if (s.sense.current !== undefined && !(s.sense.current >= 0 && s.sense.current <= 2)) bad.push('sense.current');
   }
   return bad;

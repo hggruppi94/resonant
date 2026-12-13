@@ -157,6 +157,16 @@ export class Music {
     [[0, 1, 1], [7.4, 0.4, 0.8], [15.9, 0.25, 0.6]].forEach(([st, v, d]) => this.pad(m + st, t, dur * d, vol * v, m + st - 0.3, 2400));
     this.tone(m, t, dur * 0.3, 'sine', vol * 1.2, true);
   }
+  // A rubbery bass: a round note that starts a little sharp and bounces down onto its pitch, like a boing.
+  boing(m, t, dur, vol) {
+    const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(mf(m + 7), t); o.frequency.exponentialRampToValueAtTime(mf(m), t + 0.07);
+    o.frequency.setValueAtTime(mf(m), t + dur * 0.6); o.frequency.exponentialRampToValueAtTime(mf(m - 1), t + dur);
+    o.connect(v); v.connect(this.master);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + 0.01); v.gain.exponentialRampToValueAtTime(1e-4, t + dur);
+    o.start(t); o.stop(t + dur + 0.05);
+    this.tone(m + 12, t, dur * 0.4, 'triangle', vol * 0.2, false, 900);
+  }
   kick(t) {
     const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
     o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
@@ -332,5 +342,21 @@ const BANDS = {
     blip(m, t) { this.anvil(m + 24, t, 0.08, 0.02); },
     // Called once for a full lock: the gong under the volley.
     full(m, t) { this.gong(m - 12, t, 3, 0.06); },
+  },
+  // Opal, the melting candy sky: bubbly and squishy. A rubbery bass bounces under the chord, bubbles pop
+  // in place of hi-hats, a soft thump keeps the beat, plucky bells skip about, and a pad wobbles out of tune
+  // and back as if it were made of jelly. Shots ring a bell with a bubble popping under it.
+  jelly: {
+    step(s, t, L, c, q) {
+      if (s === 0) (L >= 2 ? [0, 2, 4] : [0, 4]).forEach((k, i) => this.pad(this.deg(c + k), t, q * 16, 0.03, this.deg(c + k) + (i % 2 ? 0.4 : -0.4), 1800));
+      if (s === 0 || s === 6 || s === 10) this.boing(this.deg(c) - 12, t, q * (s === 0 ? 5 : 3), 0.14);
+      if (s % 4 === 0 && (L >= 1 || s % 8 === 0)) this.thump(t, 0.35);
+      if (L >= 1 && s % 2 === 1) this.bubble(this.deg(c + 4) + 24 + (s % 4) * 2, t, 0.035, 0.05, 10);
+      if (L >= 2 && s % 4 === 2) this.bubble(this.deg(c) + 12, t, 0.05, 0.09, 14);
+      if (L >= 2 && s % 2 === 0) this.pluck(this.deg(c + [0, 4, 2, 7, 4, 9, 7, 4][(s >> 1) % 8]) + 12, t, q * 2.5, 0.04);
+      if (L >= 3 && s % 4 === 3) this.bell(this.deg(c + [7, 9, 11, 14][(s >> 2) % 4]) + 24, t, 0.3, 0.018);
+    },
+    note(m, t) { this.bell(m + 12, t, 0.9, 0.1); this.bubble(m, t + 0.015, 0.08, 0.08, 12); },
+    blip(m, t) { this.bubble(m, t, 0.05, 0.05, 12); },
   },
 };
