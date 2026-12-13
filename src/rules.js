@@ -200,3 +200,16 @@ export const currentAt = (t, k) => [
 // Verdant's sprouting: a plain target you let past takes root and grows again further down the path, once
 // (a sprout never sprouts again), so a miss in the forest comes back as a second, smaller chance.
 export const sprouts = (t, sense) => !!sense?.sprout && !t.sprout && (t.type === 'note' || t.type === 'big');
+
+// Frost's shatter: when a full lock of eight lands, each target it breaks cracks the nearest plain target near
+// it (in the same part of the view and not far behind or ahead), which breaks too. The shatter goes one step,
+// never on from a shattered target, and it never touches the guardian, its petals or its shards.
+export function shatterPick(t, others, r = 0.7, dz = 30) {
+  let best = null, bd = r;
+  for (const o of others) {
+    if (o === t || o.dead || o.gone || o.pend || !(o.type === 'note' || o.type === 'big' || o.type === 'sig') || Math.abs(o.z - t.z) > dz) continue;
+    const d = Math.hypot(o.x - t.x, o.y - t.y);
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+}

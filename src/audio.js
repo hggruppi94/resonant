@@ -89,6 +89,10 @@ export class Music {
     v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(1e-3, t + 0.22);
     o.connect(v); v.connect(this.master); o.start(t); o.stop(t + 0.25);
   }
+  // A struck glass bell or celesta: a pure tone with the inharmonic overtones of a bell, each dying faster.
+  bell(m, t, dur, vol) {
+    [[0, 1, 1], [17.6, 0.35, 0.45], [29.2, 0.18, 0.2]].forEach(([st, v, d]) => this.tone(m + st, t, dur * d, 'sine', vol * v, true));
+  }
   kick(t) {
     const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
     o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
@@ -190,5 +194,23 @@ const BANDS = {
     },
     note(m, t) { this.pluck(m, t, 0.8, 0.12); this.chirp(m + 24, t + 0.03, 0.018); },
     blip(m, t) { this.knock(m - 12, t, 0.06); },
+  },
+  // Frost, the ice cathedral: almost no drums. A soft choir holds the chord, bowed crystal sings above it, a
+  // celesta picks out the notes, glass ticks and ice crackles keep the time, and a deep, round bell marks
+  // each bar. Shots ring like struck glass bells.
+  glass: {
+    step(s, t, L, c, q) {
+      if (s === 0) {
+        (L >= 2 ? [0, 2, 4] : [0, 4]).forEach(k => this.pad(this.deg(c + k), t, q * 18, 0.035, this.deg(c + k), 1400));
+        this.pad(this.deg(c + 7) + 12, t + q * 2, q * 14, 0.014, this.deg(c + 7) + 12, 3000);
+        if (L >= 1) this.bell(this.deg(c) - 12, t, 2.4, 0.08);
+      }
+      if (L >= 1 && (s === 4 || s === 12)) this.bell(this.deg(c + 4) + 24, t, 0.25, 0.03);
+      if (L >= 1 && s % 4 === 2) this.hiss(t, 0.03, 0.02, 'highpass', 8500);
+      if (s % 4 === 0 || (L >= 2 && s % 2 === 0)) this.bell(this.deg(c + [0, 4, 2, 7, 4, 9, 7, 4][(s >> 1) % 8]) + 12, t, 0.9, 0.035);
+      if (L >= 3 && s % 2 === 1) this.bell(this.deg(c + [7, 9, 11, 14][(s >> 1) % 4]) + 24, t, 0.3, 0.016);
+    },
+    note(m, t) { this.bell(m, t, 1.6, 0.13); },
+    blip(m, t) { this.bell(m, t, 0.12, 0.03); },
   },
 };

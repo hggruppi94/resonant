@@ -19,7 +19,8 @@ function auroraSky(pal) {
         float h = d.y;
         vec3 c = h > 0. ? mix(mid, top, smoothstep(0., .7, h)) : mix(mid, low, smoothstep(0., .4, -h));
         // Curtains: bright folds along a slowly wandering line, with fine vertical rays inside them.
-        float x = atan(d.x, -d.z);
+        // The offset keeps atan away from (0, 0) straight overhead, which is NaN and blacks out the screen through bloom.
+        float x = atan(d.x, -d.z + 1e-3);
         float fold = sin(x * 3. + sin(x * 5. + t * .15) * .8 + t * .05);
         float band = smoothstep(.5, 1., fold) * smoothstep(.08, .3, h) * (1. - smoothstep(.55, .9, h));
         float rays = .6 + .4 * sin(x * 90. + t * .4);

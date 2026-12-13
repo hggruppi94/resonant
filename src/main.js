@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, sigMove, BLOOM_Z, sprouts } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, sigMove, BLOOM_Z, sprouts, shatterPick } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -134,7 +134,7 @@ function release() {
   const t0 = music.now, q = sixteenth(stage.bpm), bd = 60 / stage.bpm;
   const first = nextSixteenth(t0, music.lastBeat, q), on = isOnBeat(t0, music.lastBeat, bd), n = locks.length, mult = volleyMult(n, on);
   const degs = volleyDegrees(music.chord, n);
-  locks.forEach((target, i) => { const t = first + i * q; shots.push({ target, t, t0, mult, side: (i % 2 ? 1 : -1) * (0.4 + 0.1 * i) }); music.note(degs[i], t); });
+  locks.forEach((target, i) => { const t = first + i * q; shots.push({ target, t, t0, mult, full: n === MAX_LOCKS, side: (i % 2 ? 1 : -1) * (0.4 + 0.1 * i) }); music.note(degs[i], t); });
   tot.bv = Math.max(tot.bv, n); pad.rumble(0, 0.15 + 0.05 * n, 60 + 10 * n);
   if (n === MAX_LOCKS) pop('OCTAVE ×2'); else if (on) pop('On beat ×1.5');
   locks = []; drawLockPips();
@@ -358,7 +358,12 @@ function update(dt) {
       shots.splice(i, 1); const t = s.target;
       if (t.dead || t.gone) continue;
       t.hp--; t.pend = Math.max(0, t.pend - 1); t.hitFlash = 1; world.burst(t, 8, world.pal[3]);
-      if (t.hp <= 0) kill(t, s.mult);
+      if (t.hp <= 0) {
+        kill(t, s.mult);
+        // Frost: a full lock shatters the nearest target beside each one it breaks.
+        const o = s.full && stage.sense?.shatter && shatterPick(t, targets);
+        if (o) { o.hp = 0; world.burst(o, 40, world.pal[3]); kill(o, s.mult); }
+      }
     }
   } else if (state !== 'pause') {
     attractT += dt; if (attractT > 0.5 && targets.length < 18) { attractT = 0; spawn('note', Math.random() * 3.2 - 1.6, Math.random() * 2 - 1, { vz: 16 }); }
