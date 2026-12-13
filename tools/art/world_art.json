@@ -15,7 +15,8 @@
         "kelp": "a tall ribbon of kelp rising in a gentle S curve with round glowing floats along it",
         "reefarch": "a small natural rock arch covered in tube worms and glowing sponges"
       },
-      "guardian": "The Lantern Mother: a vast translucent bell-shaped sea spirit with a ribbed glowing dome, dozens of small paper-like lanterns hanging from long flowing ribbons beneath it, a calm radiant core inside the dome"
+      "guardian": "The Lantern Mother: a vast translucent bell-shaped sea spirit with a ribbed glowing dome, dozens of small paper-like lanterns hanging from long flowing ribbons beneath it, a calm radiant core inside the dome",
+      "prop_style": "a single object centred on a plain flat light grey background, whole object in view, three-quarter view from slightly above, soft even studio light, clean silhouette, polished stylised 3D game asset, made of pearly shell, soft coral and translucent sea glass in deep sea blue and moonlit teal, with a wet sheen, no metal, no machines, no text, no background scenery"
     },
     "verdant": {
       "backdrop": "a forest growing in fast-forward, colossal leaves and unfurling fern fronds reaching up into the dark, drifting pollen lights, vines spiralling up giant trunks, monochrome white and grey light on pure black",
@@ -27,7 +28,8 @@
         "seedhead": "a large round dandelion-like seed head made of fine glowing filaments on a short stem",
         "pitcher": "a tall pitcher plant with a curling lid and dew drops along its rim"
       },
-      "guardian": "The First Seed: a colossal seed splitting open down its middle to reveal a glowing heart, crowned with unfurling young leaves, thick roots coiling beneath it like legs"
+      "guardian": "The First Seed: a colossal seed splitting open down its middle to reveal a glowing heart, crowned with unfurling young leaves, thick roots coiling beneath it like legs",
+      "prop_style": "a single object centred on a plain flat light grey background, whole object in view, three-quarter view from slightly above, soft even studio light, clean silhouette, polished stylised 3D game asset, made of living wood, moss, leaves and petals in fresh greens and soft sunlit gold, no metal, no machines, no text, no background scenery"
     },
     "frost": {
       "backdrop": "a vast ice cathedral, frozen organ pipes rising into darkness, curtains of aurora light overhead, icicles and frost-covered arches, snow drifting, monochrome white and grey light on pure black",
@@ -39,7 +41,8 @@
         "geode": "a split-open ice geode with sharp crystals glowing inside",
         "icelantern": "a lantern hollowed from a block of ice with a soft glow inside"
       },
-      "guardian": "The Glass Bell: an enormous ornate bell of faceted ice and glass, hairline cracks of light running over it, a crystal clapper glowing inside, a fringe of icicles around its rim and frost wings at its crown"
+      "guardian": "The Glass Bell: an enormous ornate bell of faceted ice and glass, hairline cracks of light running over it, a crystal clapper glowing inside, a fringe of icicles around its rim and frost wings at its crown",
+      "prop_style": "a single object centred on a plain flat light grey background, whole object in view, three-quarter view from slightly above, soft even studio light, clean silhouette, polished stylised 3D game asset, carved from clear pale-blue ice and frosted glass, dusted with soft white snow, no metal, no machines, no text, no background scenery"
     },
     "orbit": {
       "backdrop": "a sleeping planet filling the lower sky, wide rings of light circling it, moons and distant stars, the thin bright edge of a sunrise along its curve, monochrome white and grey light on pure black",
