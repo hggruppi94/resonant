@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Resonant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Comfortaa:wght@500;700&family=Fraunces:wght@500;700&family=Cinzel:wght@500;700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Comfortaa:wght@500;700&family=Fraunces:wght@500;700&family=Cinzel:wght@500;700&family=Cormorant+Garamond:wght@500;700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
@@ -64,6 +64,7 @@ body[data-reticle=bubble] #lk i{border-radius:50%;transform:none;background:tran
 /* Verdant's lock count is a row of leaves. */
 body[data-reticle=leaf] #lk i{border-radius:0 100%;transform:none}
 /* Frost's lock count is a row of six-pointed ice stars. */
+body[data-reticle=star] #lk i{border-radius:0;transform:none;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
 body[data-reticle=flake] #lk i{border-radius:0;transform:none;clip-path:polygon(50% 0,61% 31%,93% 25%,72% 50%,93% 75%,61% 69%,50% 100%,39% 69%,7% 75%,28% 50%,7% 25%,39% 31%)}
 #toast{top:16px;left:50%;transform:translate(-50%,-8px);opacity:0;transition:.3s;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:999px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;transform:translate(-50%,0)}

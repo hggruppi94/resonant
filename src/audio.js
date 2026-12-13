@@ -213,4 +213,18 @@ const BANDS = {
     note(m, t) { this.bell(m, t, 1.6, 0.13); },
     blip(m, t) { this.bell(m, t, 0.12, 0.03); },
   },
+  // Orbit, the storybook night: a lullaby. A hushed choir holds the chord, a music box plays the tune, a
+  // harp rolls underneath, a soft drum beats like a slow heart, and tiny bells twinkle at the top layer.
+  // Shots are music-box notes.
+  lullaby: {
+    step(s, t, L, c, q) {
+      if (s === 0) (L >= 2 ? [0, 2, 4] : [0, 4]).forEach(k => this.pad(this.deg(c + k), t, q * 18, 0.035, this.deg(c + k), 1100));
+      if (L >= 1 && (s === 0 || s === 3)) this.thump(t, s ? 0.18 : 0.3);
+      if (L >= 1 && s % 4 === 2) this.pluck(this.deg(c + [0, 2, 4, 2][(s >> 2) % 4]) - 12, t, q * 8, 0.05);
+      if (s % 4 === 0 || (L >= 2 && s % 4 === 2)) this.bell(this.deg(c + [4, 2, 0, 2, 4, 4, 7, 4][(s >> 1) % 8]) + 24, t, 0.7, 0.03);
+      if (L >= 3 && s % 2 === 1 && (s + this.bar) % 3 === 0) this.bell(this.deg(c + 9) + 36, t, 0.2, 0.012);
+    },
+    note(m, t) { this.bell(m + 12, t, 1.2, 0.1); this.pluck(m, t, 0.5, 0.05); },
+    blip(m, t) { this.bell(m + 12, t, 0.1, 0.025); },
+  },
 };

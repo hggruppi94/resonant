@@ -18,8 +18,9 @@ const tint3 = (a, b, k) => a.clone().lerp(b, k);
 
 // Verdant's lock-on ring: the outline of a leaf (two arcs meeting in points), with a thin midrib.
 // Frost's lock-on ring: the outline of a six-pointed ice star.
-function flakeRing() {
-  const star = k => { const s = new THREE.Shape(); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = (i % 2 ? 0.62 : 1.3) * k; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } s.closePath(); return s; };
+// Orbit reuses it with five points as a paper star.
+function flakeRing(points = 6, rIn = 0.62) {
+  const star = k => { const s = new THREE.Shape(); for (let i = 0; i < points * 2; i++) { const a = i / (points * 2) * Math.PI * 2, r = (i % 2 ? rIn : 1.3) * k; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } s.closePath(); return s; };
   const outer = star(1), inner = star(0.86); outer.holes.push(inner);
   return new THREE.ShapeGeometry(outer);
 }
@@ -140,7 +141,7 @@ export class World {
     this.heads = Array.from({ length: SHOTS }, () => { const m = new THREE.Mesh(GEO.dot, new THREE.MeshBasicMaterial()); m.visible = false; this.scene.add(m); return m; });
 
     // Lock-on rings: the original spinning diamond, or Tidal's round bubble that wobbles instead of spinning.
-    this.retGeos = { diamond: new THREE.RingGeometry(1, 1.14, 4), bubble: new THREE.RingGeometry(1, 1.07, 40), leaf: leafRing(), flake: flakeRing() };
+    this.retGeos = { diamond: new THREE.RingGeometry(1, 1.14, 4), bubble: new THREE.RingGeometry(1, 1.07, 40), leaf: leafRing(), flake: flakeRing(), star: flakeRing(5, 0.55) };
     const retGeo = this.retGeos.diamond;
     this.reticles = Array.from({ length: RETICLES }, () => { const m = new THREE.Mesh(retGeo, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, fog: false })); m.visible = false; m.renderOrder = 5; this.scene.add(m); return m; });
 
@@ -160,6 +161,14 @@ export class World {
     this.seedGeo = new THREE.SphereGeometry(0.22, 10, 6).scale(0.7, 0.7, 1.8); this.seedMat = new THREE.MeshBasicMaterial();
     // Ice shard shots (Frost): a long, thin crystal spinning along a pale trail.
     this.shardGeo = new THREE.OctahedronGeometry(0.24).scale(0.6, 0.6, 2.2);
+    // Star shots (Orbit): a small flat five-pointed star, tumbling on a golden trail.
+    const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, r = i % 2 ? 0.15 : 0.34; st[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+    this.starGeo = new THREE.ShapeGeometry(st);
+    // Constellation lines (Orbit): the locked targets joined up in the order you locked them.
+    this.conPos = new Float32Array(RETICLES * 6);
+    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(this.conPos, 3));
+    this.conLines = new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ transparent: true, opacity: 0.8, depthTest: false, fog: false }));
+    this.conLines.frustumCulled = false; this.conLines.renderOrder = 5; this.conLines.visible = false; this.scene.add(this.conLines);
 
     this.emitter = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 3), new THREE.MeshBasicMaterial());
     this.emitter.position.set(0, -2.9, 3.2); this.emitter.rotation.x = -Math.PI / 2; this.scene.add(this.emitter);
@@ -208,12 +217,13 @@ export class World {
     const snow = se.motes === 'snow' || se.motes === 'petals', petals = se.motes === 'petals';
     this.streakMesh.visible = !snow; this.snow.visible = snow; this.petals = petals;
     if (snow) { this.snowMat.color.copy(petals ? this.pal[2] : this.pal[3]); this.snowMat.size = petals ? 0.3 : 0.16; this.snowMat.opacity = petals ? 0.7 : 0.5; this.flakes = Array.from({ length: STREAKS }, () => this.newStreak(true)); }
-    const bubble = se.shot === 'bubble', seed = se.shot === 'seed', shard = se.shot === 'shard';
+    const bubble = se.shot === 'bubble', seed = se.shot === 'seed', shard = se.shot === 'shard', star = se.shot === 'star';
+    this.conLines.material.color.copy(this.pal[3]).lerp(this.pal[2], 0.3);
     this.trails.visible = !bubble; this.bubbleMat.uniforms.c.value.copy(this.pal[3]).lerp(this.pal[1], 0.3);
-    this.seedMat.color.copy(shard ? this.pal[3] : this.pal[1]).lerp(shard ? this.pal[1] : this.pal[3], 0.3); this.trailMat.color.copy(seed ? this.pal[1] : shard ? this.pal[3] : this.pal[2]);
-    this.heads.forEach((h, i) => { h.material = bubble ? this.bubbleMat : seed || shard ? this.seedMat : this.headMats[i]; h.geometry = seed ? this.seedGeo : shard ? this.shardGeo : GEO.dot; h.scale.setScalar(1); h.rotation.set(0, 0, 0); });
+    this.seedMat.color.copy(shard ? this.pal[3] : this.pal[1]).lerp(shard ? this.pal[1] : this.pal[3], 0.3); if (star) this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.5); this.seedMat.side = star ? THREE.DoubleSide : THREE.FrontSide; this.trailMat.color.copy(seed ? this.pal[1] : shard ? this.pal[3] : this.pal[2]); if (star) this.trailMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.4);
+    this.heads.forEach((h, i) => { h.material = bubble ? this.bubbleMat : seed || shard || star ? this.seedMat : this.headMats[i]; h.geometry = seed ? this.seedGeo : shard ? this.shardGeo : star ? this.starGeo : GEO.dot; h.scale.setScalar(1); h.rotation.set(0, 0, 0); });
     // Bubbles rise from below, so there is no glowing emitter under the view.
-    this.emitter.visible = !bubble && !seed && !shard;
+    this.emitter.visible = !bubble && !seed && !shard && !star;
     const rg = this.retGeos[se.reticle] || this.retGeos.diamond; this.reticles.forEach(r => { r.geometry = rg; });
   }
 
@@ -464,10 +474,18 @@ export class World {
       if (rk === 'bubble') r.scale.multiplyScalar(1 + Math.sin(view.t * 6 + used) * 0.06);
       else if (rk === 'leaf') r.rotation.z = 0.6 + Math.sin(view.t * 2 + used) * 0.25;
       else if (rk === 'flake') r.rotation.z = view.t * 0.6;
+      else if (rk === 'star') r.rotation.z = Math.sin(view.t * 1.5 + used) * 0.2;
       else r.rotation.z = view.t * 3;
       r.material.opacity = 0.9;
     }
     for (let i = used; i < RETICLES; i++) this.reticles[i].visible = false;
+    // Orbit draws the constellation you are making: each locked target joined to the one locked before it.
+    if (this.sense?.constellation) {
+      const lit = view.targets.filter(t => t.pend && t.mesh).sort((a, b) => a.ll - b.ll);
+      this.conPos.fill(0);
+      for (let i = 1; i < lit.length && i < RETICLES; i++) { const a = this.pos(lit[i - 1]).clone(), b = this.pos(lit[i]); this.conPos.set([a.x, a.y, a.z, b.x, b.y, b.z], (i - 1) * 6); }
+      this.conLines.visible = lit.length > 1; this.conLines.geometry.attributes.position.needsUpdate = true;
+    } else this.conLines.visible = false;
 
     this.trailPos.fill(0);
     view.shots.forEach((s, k) => {
@@ -484,6 +502,7 @@ export class World {
       // A bubble wobbles on its way instead of flying straight.
       if (this.sense?.shot === 'seed') h.rotation.set(view.t * 7 + k, view.t * 5, 0);
       else if (this.sense?.shot === 'shard') { h.lookAt(end); h.rotateZ(view.t * 9 + k); }
+      else if (this.sense?.shot === 'star') { h.quaternion.copy(this.camera.quaternion); h.rotateZ(view.t * 6 + k); }
       if (!this.trails.visible) { h.scale.setScalar(0.5 + 1.2 * p); h.position.x += Math.sin(p * 14 + k) * 0.35 * (1 - p); h.position.y += Math.cos(p * 11 + k) * 0.25 * (1 - p); }
     });
     for (let k = view.shots.length; k < SHOTS; k++) this.heads[k].visible = false;

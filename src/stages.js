@@ -14,16 +14,16 @@ export const SCALE_NAMES = {
 };
 // The environments a stage can pass through (built in realms.js). One per wave, plus a lair
 // for the guardian; a portal opens whenever the next one differs.
-export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool', 'grove', 'undergrowth', 'clearing', 'nave', 'lake', 'belltower'];
+export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool', 'grove', 'undergrowth', 'clearing', 'nave', 'lake', 'belltower', 'cloudsea', 'starfield', 'moonrise'];
 // Each world's senses (stage.sense): its band (audio.js), what drifts past instead of light streaks,
 // how its shots and lock-on rings look, how the camera moves and the font on screen. Hayden asked for
 // the shared technology theme to go, so every world becomes its own sensory experience; a world without
 // a sense keeps the original electronic look and sound (Cipher keeps it on purpose).
 export const SENSE = {
-  band: ['synth', 'reef', 'grove', 'glass'],
+  band: ['synth', 'reef', 'grove', 'glass', 'lullaby'],
   motes: ['streaks', 'snow', 'petals'],
-  shot: ['beam', 'bubble', 'seed', 'shard'],
-  reticle: ['diamond', 'bubble', 'leaf', 'flake'],
+  shot: ['beam', 'bubble', 'seed', 'shard', 'star'],
+  reticle: ['diamond', 'bubble', 'leaf', 'flake', 'star'],
 };
 export const SHAPES = ['orb', 'cube', 'star', 'jelly', 'ring', 'petal'];
 export const PATTERNS = ['rain', 'stream', 'spiral', 'bloom'];
@@ -72,8 +72,11 @@ export const STAGES = [
     // bell tower where the Glass Bell waits. A full lock of eight shatters the next target along in a chain.
     sense: { band: 'glass', motes: 'snow', shot: 'shard', reticle: 'flake', bob: 0.5, shatter: true, font: 'Cinzel' }, name: 'Frost', line: 'An ice cathedral ringing like struck glass.', boss: 'The Glass Bell',
     palette: ['#0a1620', '#9fe3ff', '#c7b8ff', '#ffffff'], scale: 'lydian', bpm: 110, root: 57, shapes: ['cube', 'star'], waves: ['stream', 'spiral', 'rain', 'bloom'], views: ['ahead', 'right', 'behind', 'left'], realms: ['nave', 'nave', 'lake', 'lake'], lair: 'belltower' },
-  { id: 'orbit', enemy: 'orbiter', life: { creature: 'satellite', piece: 'meteors' }, name: 'Orbit', line: 'Rings of light circling a sleeping planet.', boss: 'The Halo Engine',
-    palette: ['#060a1f', '#5b8cff', '#ffd36e', '#f2f4ff'], scale: 'lydian', bpm: 116, root: 53, shapes: ['ring', 'star'], waves: ['spiral', 'bloom', 'stream', 'rain'], views: ['up', 'left', 'behind', 'right'], realms: ['orrery', 'conduit', 'horizon', 'prism'], lair: 'orrery' },
+  { id: 'orbit', enemy: 'orbiter', life: { creature: 'satellite', piece: 'meteors' },
+    // The storybook night: the cloud sea under paper stars, the star field of drawn constellations, then the
+    // moonrise. Locked targets join up as a constellation, and five or more in one volley score a bonus.
+    sense: { band: 'lullaby', motes: 'snow', shot: 'star', reticle: 'star', bob: 0.6, constellation: true, font: 'Cormorant Garamond' }, name: 'Orbit', line: 'Rings of light circling a sleeping planet.', boss: 'The Halo Engine',
+    palette: ['#060a1f', '#5b8cff', '#ffd36e', '#f2f4ff'], scale: 'lydian', bpm: 116, root: 53, shapes: ['ring', 'star'], waves: ['spiral', 'bloom', 'stream', 'rain'], views: ['up', 'left', 'behind', 'right'], realms: ['cloudsea', 'cloudsea', 'starfield', 'starfield'], lair: 'moonrise' },
   { id: 'neon', enemy: 'blinker', life: { creature: 'drone', piece: 'skytrain' }, name: 'Neon', line: 'Rain over a city that hums in the dark.', boss: 'The Static Saint',
     palette: ['#120818', '#ff3d9a', '#2ee6d6', '#fbefff'], scale: 'minor', bpm: 124, root: 48, shapes: ['cube', 'ring'], waves: ['rain', 'spiral', 'stream', 'bloom'], views: ['ahead', 'behind', 'right', 'left'], realms: ['canyon', 'conduit', 'canyon', 'hall'], lair: 'prism' },
   { id: 'ember', enemy: 'flare', life: { creature: 'cinder', piece: 'eruption' }, name: 'Ember', line: 'A volcano singing its loudest song.', boss: 'The Magma Choir',
@@ -114,6 +117,7 @@ export function validateStage(s) {
   if (s.sense) {
     for (const k of Object.keys(SENSE)) if (s.sense[k] !== undefined && !SENSE[k].includes(s.sense[k])) bad.push('sense.' + k);
     if (s.sense.bob !== undefined && !(s.sense.bob >= 0 && s.sense.bob <= 2)) bad.push('sense.bob');
+    if (s.sense.constellation !== undefined && typeof s.sense.constellation !== 'boolean') bad.push('sense.constellation');
     if (s.sense.shatter !== undefined && typeof s.sense.shatter !== 'boolean') bad.push('sense.shatter');
     if (s.sense.sprout !== undefined && typeof s.sense.sprout !== 'boolean') bad.push('sense.sprout');
     if (s.sense.current !== undefined && !(s.sense.current >= 0 && s.sense.current <= 2)) bad.push('sense.current');
