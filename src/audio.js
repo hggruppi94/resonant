@@ -68,6 +68,27 @@ export class Music {
     v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + dur * 0.5); v.gain.linearRampToValueAtTime(0, t + dur);
     s.start(t); s.stop(t + dur + 0.05);
   }
+  // A wood block or a hollow log: a short, high, quickly damped knock.
+  knock(m, t, vol) {
+    this.tone(m, t, 0.06, 'triangle', vol, false, 2600);
+    this.hiss(t, vol * 0.5, 0.012, 'bandpass', 3200);
+  }
+  // A bird's chirp: a pure tone that swoops up and falls back, twice, quickly.
+  chirp(m, t, vol) {
+    const ac = this.ac, o = ac.createOscillator(), v = ac.createGain(), f = mf(m);
+    o.type = 'sine'; o.frequency.setValueAtTime(f, t);
+    [0, 0.09].forEach(d => { o.frequency.exponentialRampToValueAtTime(f * 1.6, t + d + 0.035); o.frequency.exponentialRampToValueAtTime(f * 1.05, t + d + 0.08); });
+    o.connect(v); v.connect(this.master); v.connect(this.send);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + 0.01); v.gain.setValueAtTime(vol, t + 0.15); v.gain.exponentialRampToValueAtTime(1e-4, t + 0.2);
+    o.start(t); o.stop(t + 0.25);
+  }
+  // A frame drum: a soft, low thump, much rounder than the electronic kick.
+  thump(t, vol) {
+    const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+    v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(1e-3, t + 0.22);
+    o.connect(v); v.connect(this.master); o.start(t); o.stop(t + 0.25);
+  }
   kick(t) {
     const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
     o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
@@ -154,5 +175,20 @@ const BANDS = {
     },
     note(m, t) { this.bubble(m - 5, t, 0.09, 0.08, 5); this.pluck(m, t + 0.02, 0.6, 0.12); },
     blip(m, t) { this.bubble(m - 12, t, 0.04, 0.06, 9); },
+  },
+  // Verdant, the living forest: all acoustic. A frame drum, wood blocks and a shaker keep the time, a
+  // plucked harp (with its bright overtone softened) walks the chord, a low wooden flute holds the root,
+  // and birds call in the canopy. Shots are harp notes with a bird answering each one.
+  grove: {
+    step(s, t, L, c, q) {
+      if (s === 0) this.pad(this.deg(c) - 12, t, q * 16, 0.05, this.deg(c) - 12, 1300);
+      if (s === 0 || s === 8 || (L >= 1 && (s === 4 || s === 12))) this.thump(t, s % 8 === 0 ? 0.5 : 0.3);
+      if (L >= 1 && (s === 3 || s === 6 || s === 11 || s === 14)) this.knock(this.deg(c + (s === 6 || s === 14 ? 4 : 7)) + 12, t, 0.05);
+      if (L >= 1 && s % 2 === 1) this.hiss(t, L >= 2 ? 0.035 : 0.02, 0.03, 'bandpass', 6500);
+      if (s % 4 === 0 || (L >= 2 && s % 2 === 0)) this.pluck(this.deg(c + [0, 2, 4, 2, 7, 4, 2, 4][(s >> 1) % 8]), t, q * 6, 0.05);
+      if (L >= 3 && (s === 5 || s === 13) && (this.bar + s) % 3 === 0) this.chirp(this.deg(c + 7) + 24, t, 0.025);
+    },
+    note(m, t) { this.pluck(m, t, 0.8, 0.12); this.chirp(m + 24, t + 0.03, 0.018); },
+    blip(m, t) { this.knock(m - 12, t, 0.06); },
   },
 };

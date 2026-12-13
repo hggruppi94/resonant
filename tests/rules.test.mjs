@@ -158,3 +158,14 @@ test('a world\'s senses must name real bands and looks', () => {
   assert.deepEqual(validateStage({ ...tidal, sense: { ...tidal.sense, band: 'kazoo' } }), ['sense.band']);
   assert.deepEqual(validateStage({ ...tidal, sense: { ...tidal.sense, bob: 9 } }), ['sense.bob']);
 });
+
+test('in the forest a missed target sprouts once, and only plain targets do', async () => {
+  const { sprouts } = await import('../src/rules.js');
+  const forest = { sprout: true };
+  assert.equal(sprouts({ type: 'note' }, forest), true);
+  assert.equal(sprouts({ type: 'big' }, forest), true);
+  assert.equal(sprouts({ type: 'note', sprout: true }, forest), false);
+  assert.equal(sprouts({ type: 'shard' }, forest), false);
+  assert.equal(sprouts({ type: 'note' }, {}), false);
+  assert.equal(sprouts({ type: 'note' }, undefined), false);
+});
