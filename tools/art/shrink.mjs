@@ -17,8 +17,9 @@ import sharp from 'sharp';
 // Shrinks assets/realms by default, or the folder given (make_art.py passes assets/worlds for --spec worlds).
 const FINE = process.argv.includes('--fine'), ARGS = process.argv.slice(2).filter(a => a !== '--fine');
 const OUT = ARGS[0] || new URL('../../assets/realms/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-// A prop already this small has been shrunk; shrinking again would only lose detail.
-const DONE = 2.5e6;
+// A prop already this small has been shrunk (TRELLIS.2 makes 8-13 MB, a --fine shrink up to about 3 MB);
+// shrinking again would only lose detail.
+const DONE = 4e6;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 await MeshoptSimplifier.ready;
 for (const realm of readdirSync(OUT)) {
