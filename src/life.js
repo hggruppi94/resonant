@@ -18,6 +18,8 @@ const geo = {
   glassbird: () => new THREE.TetrahedronGeometry(1.6).scale(1.6, 0.18, 0.8),
   satellite: () => new THREE.OctahedronGeometry(0.9).scale(1, 1, 2.2),
   drone: () => new THREE.BoxGeometry(1.8, 0.35, 1.8),
+  // Neon's moths: two soft wings, drawn to the market's lanterns.
+  moth: () => new THREE.TetrahedronGeometry(1).scale(1.4, 0.12, 0.7),
   cinder: () => new THREE.TetrahedronGeometry(0.5),
   packet: () => new THREE.BoxGeometry(1, 1, 1),
   bubble: () => new THREE.IcosahedronGeometry(1, 3),
@@ -29,6 +31,7 @@ const KIND = {
   glassbird: { n: 40, motion: 'flap', scale: [1, 1.8] },
   satellite: { n: 36, motion: 'orbit', scale: [1, 2] },
   drone: { n: 40, motion: 'hover', scale: [1, 1.6] },
+  moth: { n: 50, motion: 'flap', scale: [0.5, 0.9] },
   cinder: { n: 120, motion: 'rise', scale: [0.6, 1.6] },
   packet: { n: 90, motion: 'stream', scale: [0.8, 1.6], wire: true },
   // Opal's bubbles are clear with a rainbow film (goo.js), so they get their own material.
@@ -168,6 +171,22 @@ const PIECE = {
         dummy.position.set(x, y, z); dummy.rotation.set(0, -Math.sin(x * 0.015) * 0.3, Math.cos(x * 0.02) * 0.16); dummy.scale.setScalar(1 + (i === 0 ? 0.2 : 0));
         dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
       }
+      mesh.instanceMatrix.needsUpdate = true;
+    } };
+  },
+  // Neon's set piece: a crowd somewhere below lets go of a whole sky of paper lanterns at once, and they
+  // rise past you on every side, swaying, into the rain.
+  lanterns(pal) {
+    const N = 70, mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb46b').multiplyScalar(0.9), transparent: true, depthWrite: false });
+    const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.1, 0.8, 2.2, 8), mat, N); mesh.frustumCulled = false;
+    const ls = Array.from({ length: N }, (_, i) => ({ x: (i % 2 ? 1 : -1) * rnd(34, 140), z: rnd(-230, -40), v: rnd(14, 24), d: rnd(0, 0.4), ph: rnd(0, 6.3), s: rnd(1, 2.2) }));
+    return { group: mesh, mats: [mat], update(k, c) {
+      ls.forEach((l, i) => {
+        const t = Math.max(0, k - l.d) * PIECE_T;
+        if (k < l.d) dummy.scale.setScalar(0.0001); else dummy.scale.setScalar(l.s);
+        dummy.position.set(l.x + Math.sin(c.t * 0.6 + l.ph) * 3, -40 + t * l.v, l.z); dummy.rotation.set(0, 0, Math.sin(c.t + l.ph) * 0.12);
+        dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
+      });
       mesh.instanceMatrix.needsUpdate = true;
     } };
   },

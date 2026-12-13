@@ -188,3 +188,12 @@ test('in Orbit a volley of five or more makes a constellation worth half again',
   assert.equal(constellationMult(8, orbit), 1.5);
   assert.equal(constellationMult(8, {}), 1);
 });
+
+test('swing moves only the off sixteenths, and only by the swing amount', async () => {
+  const { swung } = await import('../src/rules.js');
+  const q = 0.1, lb = 2;
+  assert.equal(swung(2.4, lb, q, 0.3), 2.4);
+  assert.ok(Math.abs(swung(2.5, lb, q, 0.3) - 2.53) < 1e-9);
+  assert.equal(swung(2.5, lb, q, 0), 2.5);
+  assert.equal(swung(2.5, lb, q), 2.5);
+});

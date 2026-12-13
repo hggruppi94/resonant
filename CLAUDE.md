@@ -34,7 +34,7 @@ Read this first in every session so each one builds on the last instead of start
   `drift` realms, Opal's bubbles and its melting-cube set piece. A realm can set `glare` (bloom threshold) and
   `dim` ([brightness, saturation] of the env pass); Opal's daylight realms use them so the sky stays pastel.
 - `src/sea.js`: Tidal's underwater realms (kelp, trench, moonpool). `src/forest.js`: Verdant's (grove, undergrowth,
-  clearing). `src/frost.js`: Frost's (nave, lake, belltower). `src/night.js`: Orbit's (cloudsea, starfield, moonrise). All build from the shared pieces in `src/scenery.js`. Each world's `sense` in stages.js picks its
+  clearing). `src/frost.js`: Frost's (nave, lake, belltower). `src/night.js`: Orbit's (cloudsea, starfield, moonrise). `src/market.js`: Neon's (market, canal, plaza). All build from the shared pieces in `src/scenery.js`. Each world's `sense` in stages.js picks its
   band (audio.js `BANDS`), motes, shots, lock rings, camera bob, current and font; worlds move off the shared
   tech look one at a time (Hayden, Dec 13), and Cipher keeps it.
 - `src/life.js`: each world's living creatures and its once-a-ride set piece (`stage.life` in stages.js).

@@ -1,6 +1,6 @@
 // The song. Everything is synthesised with Web Audio, scheduled a little ahead of the
 // clock so the beat never drifts, and every shot is a note on that same clock.
-import { degToMidi, sixteenth, chordForBar } from './rules.js';
+import { degToMidi, sixteenth, chordForBar, swung } from './rules.js';
 
 const mf = m => 440 * 2 ** ((m - 69) / 12);
 
@@ -93,6 +93,36 @@ export class Music {
   bell(m, t, dur, vol) {
     [[0, 1, 1], [17.6, 0.35, 0.45], [29.2, 0.18, 0.2]].forEach(([st, v, d]) => this.tone(m + st, t, dur * d, 'sine', vol * v, true));
   }
+  // An upright bass: a round, plucked low note, dark and quick to fade, with the thump of the finger first.
+  upright(m, t, dur, vol) {
+    this.tone(m, t, dur, 'triangle', vol, false, 420);
+    this.tone(m + 12, t, dur * 0.25, 'sine', vol * 0.25, false);
+  }
+  // Brushes on a snare: a soft swish of noise, longer on the backbeat and only a tap in between.
+  brush(t, vol, dur = 0.12) { this.hiss(t, vol, dur, 'bandpass', 2200); }
+  // A ride cymbal: a short, bright ping over a hiss that hangs on.
+  ride(t, vol) { this.hiss(t, vol, 0.35, 'highpass', 6500); this.tone(91, t, 0.25, 'sine', vol * 0.12, false); }
+  // An electric piano: a warm sine with a soft bell-like strike an octave and a fifth up, wobbling slowly.
+  epiano(m, t, dur, vol) {
+    const ac = this.ac, o = ac.createOscillator(), v = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'sine'; o.frequency.value = mf(m); lfo.frequency.value = 5; lg.gain.value = vol * 0.25;
+    lfo.connect(lg); lg.connect(v.gain); o.connect(v); v.connect(this.master); v.connect(this.send);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + 0.01); v.gain.exponentialRampToValueAtTime(1e-4, t + dur);
+    o.start(t); o.stop(t + dur + 0.05); lfo.start(t); lfo.stop(t + dur + 0.05);
+    this.tone(m + 19, t, dur * 0.15, 'sine', vol * 0.2, true);
+  }
+  // A vibraphone: a pure bar tone with its fourth-octave overtone dying fast, and the motor's slow shimmer.
+  vibes(m, t, dur, vol) {
+    this.epiano(m, t, dur, vol);
+    this.tone(m + 24, t, dur * 0.08, 'sine', vol * 0.3, true);
+  }
+  // Rain: bright filtered noise that comes and goes over a bar, under everything.
+  rain(t, dur, vol) {
+    const ac = this.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = 3800; f.Q.value = 0.6; s.connect(f); f.connect(v); v.connect(this.master);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + dur * 0.3); v.gain.linearRampToValueAtTime(vol * 0.7, t + dur * 0.8); v.gain.linearRampToValueAtTime(0, t + dur);
+    s.start(t); s.stop(t + dur + 0.05);
+  }
   kick(t) {
     const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
     o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
@@ -107,7 +137,9 @@ export class Music {
   step(s, t) {
     if (s === 0) this.chord = chordForBar(this.bar);
     if (s % 4 === 0) this.beats.push(t);
-    this.band.step.call(this, s, t, this.layer, this.chord, sixteenth(this.stage.bpm));
+    // A swinging band (Neon) plays every second sixteenth late; the beat itself stays put.
+    const q = sixteenth(this.stage.bpm);
+    this.band.step.call(this, s, s % 2 ? t + (this.stage.sense?.swing || 0) * q : t, this.layer, this.chord, q);
     // Soft play's creative stones are scheduled from here, so they loop on the song's own clock.
     this.onStep?.(s, t);
   }
@@ -226,5 +258,21 @@ const BANDS = {
     },
     note(m, t) { this.bell(m + 12, t, 1.2, 0.1); this.pluck(m, t, 0.5, 0.05); },
     blip(m, t) { this.bell(m + 12, t, 0.1, 0.025); },
+  },
+  // Neon, the rainy night market: late-night jazz under the rain. An upright bass walks the chord on every
+  // beat, brushes swish on the backbeat, a ride cymbal keeps the swung time, an electric piano comps, and
+  // the rain never stops. The whole band swings (stage.sense.swing), and so do the shots, which are vibes.
+  jazz: {
+    step(s, t, L, c, q) {
+      if (s === 0) this.rain(t, q * 17, 0.035);
+      if (s % 4 === 0) this.upright(this.deg(c + [0, 2, 4, 5][s >> 2]) - 12, t, q * 4, 0.16);
+      if (L >= 1 && (s === 4 || s === 12)) this.brush(t, 0.07, 0.22);
+      if (L >= 1 && s % 2 === 1) this.brush(t, 0.018, 0.05);
+      if (L >= 1 && (s % 4 === 0 || s % 8 === 7)) this.ride(t, 0.028);
+      if (s === 0 || (L >= 2 && s === 6) || (L >= 2 && s === 11)) (L >= 2 ? [2, 4, 6] : [2, 4]).forEach(k => this.epiano(this.deg(c + k), t, q * (s ? 4 : 7), 0.032));
+      if (L >= 3 && s % 2 === 1 && (s + this.bar) % 4 === 1) this.vibes(this.deg(c + [4, 6, 7, 9][(s >> 2) % 4]) + 12, t, 0.5, 0.025);
+    },
+    note(m, t) { this.vibes(m + 12, t, 1.1, 0.12); },
+    blip(m, t) { this.brush(t, 0.04, 0.05); this.vibes(m + 12, t, 0.12, 0.02); },
   },
 };

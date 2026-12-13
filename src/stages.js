@@ -14,22 +14,22 @@ export const SCALE_NAMES = {
 };
 // The environments a stage can pass through (built in realms.js). One per wave, plus a lair
 // for the guardian; a portal opens whenever the next one differs.
-export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool', 'grove', 'undergrowth', 'clearing', 'nave', 'lake', 'belltower', 'cloudsea', 'starfield', 'moonrise'];
+export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool', 'grove', 'undergrowth', 'clearing', 'nave', 'lake', 'belltower', 'cloudsea', 'starfield', 'moonrise', 'market', 'canal', 'plaza'];
 // Each world's senses (stage.sense): its band (audio.js), what drifts past instead of light streaks,
 // how its shots and lock-on rings look, how the camera moves and the font on screen. Hayden asked for
 // the shared technology theme to go, so every world becomes its own sensory experience; a world without
 // a sense keeps the original electronic look and sound (Cipher keeps it on purpose).
 export const SENSE = {
-  band: ['synth', 'reef', 'grove', 'glass', 'lullaby'],
-  motes: ['streaks', 'snow', 'petals'],
-  shot: ['beam', 'bubble', 'seed', 'shard', 'star'],
-  reticle: ['diamond', 'bubble', 'leaf', 'flake', 'star'],
+  band: ['synth', 'reef', 'grove', 'glass', 'lullaby', 'jazz'],
+  motes: ['streaks', 'snow', 'petals', 'rain'],
+  shot: ['beam', 'bubble', 'seed', 'shard', 'star', 'lantern'],
+  reticle: ['diamond', 'bubble', 'leaf', 'flake', 'star', 'lantern'],
 };
 export const SHAPES = ['orb', 'cube', 'star', 'jelly', 'ring', 'petal'];
 export const PATTERNS = ['rain', 'stream', 'spiral', 'bloom'];
 // Living worlds (built in life.js): each world has its own creatures moving to the beat outside
 // the play area, and one big set piece that happens once a ride, as the third wave starts.
-export const CREATURES = ['fish', 'firefly', 'glassbird', 'satellite', 'drone', 'cinder', 'packet', 'bubble'];
+export const CREATURES = ['fish', 'firefly', 'glassbird', 'satellite', 'drone', 'cinder', 'packet', 'bubble', 'moth'];
 // Each world's own enemy (moves in rules.js sigMove, looks in world.js). One kind per world, so every
 // world plays a little differently, not just looks different.
 export const ENEMIES = {
@@ -42,7 +42,7 @@ export const ENEMIES = {
   glitch: 'Glitch: jumps to a new spot every beat',
   drop: 'Goo drop: bounces on every beat, squashing as it lands',
 };
-export const PIECES = ['leviathan', 'bloom', 'aurora', 'meteors', 'skytrain', 'eruption', 'glitch', 'melt'];
+export const PIECES = ['leviathan', 'bloom', 'aurora', 'meteors', 'skytrain', 'eruption', 'glitch', 'melt', 'lanterns'];
 
 // Which way the camera faces during a wave, as yaw (turning left/right) and pitch (up/down)
 // in radians. Enemies in that wave come from the direction you are facing: from the walls,
@@ -77,8 +77,11 @@ export const STAGES = [
     // moonrise. Locked targets join up as a constellation, and five or more in one volley score a bonus.
     sense: { band: 'lullaby', motes: 'snow', shot: 'star', reticle: 'star', bob: 0.6, constellation: true, font: 'Cormorant Garamond' }, name: 'Orbit', line: 'Rings of light circling a sleeping planet.', boss: 'The Halo Engine',
     palette: ['#060a1f', '#5b8cff', '#ffd36e', '#f2f4ff'], scale: 'lydian', bpm: 116, root: 53, shapes: ['ring', 'star'], waves: ['spiral', 'bloom', 'stream', 'rain'], views: ['up', 'left', 'behind', 'right'], realms: ['cloudsea', 'cloudsea', 'starfield', 'starfield'], lair: 'moonrise' },
-  { id: 'neon', enemy: 'blinker', life: { creature: 'drone', piece: 'skytrain' }, name: 'Neon', line: 'Rain over a city that hums in the dark.', boss: 'The Static Saint',
-    palette: ['#120818', '#ff3d9a', '#2ee6d6', '#fbefff'], scale: 'minor', bpm: 124, root: 48, shapes: ['cube', 'ring'], waves: ['rain', 'spiral', 'stream', 'bloom'], views: ['ahead', 'behind', 'right', 'left'], realms: ['canyon', 'conduit', 'canyon', 'hall'], lair: 'prism' },
+  { id: 'neon', enemy: 'blinker', life: { creature: 'moth', piece: 'lanterns' },
+    // The rainy night market: lantern-hung lanes of food stalls, a canal with lantern boats under little
+    // bridges, then the lantern plaza. Late-night jazz in the rain, and the whole band swings, shots too.
+    sense: { band: 'jazz', motes: 'rain', shot: 'lantern', reticle: 'lantern', bob: 0.3, swing: 0.3, font: 'Playfair Display' }, name: 'Neon', line: 'Rain over a city that hums in the dark.', boss: 'The Static Saint',
+    palette: ['#120818', '#ff3d9a', '#2ee6d6', '#fbefff'], scale: 'dorian', bpm: 124, root: 48, shapes: ['cube', 'ring'], waves: ['rain', 'spiral', 'stream', 'bloom'], views: ['ahead', 'behind', 'right', 'left'], realms: ['market', 'market', 'canal', 'canal'], lair: 'plaza' },
   { id: 'ember', enemy: 'flare', life: { creature: 'cinder', piece: 'eruption' }, name: 'Ember', line: 'A volcano singing its loudest song.', boss: 'The Magma Choir',
     palette: ['#1c0904', '#ff5a1f', '#ffc23d', '#fff1dc'], scale: 'dorian', bpm: 132, root: 52, shapes: ['star', 'petal'], waves: ['stream', 'bloom', 'spiral', 'rain'], views: ['right', 'behind', 'left', 'up'], realms: ['conduit', 'canyon', 'horizon', 'prism'], lair: 'orrery' },
   // Hayden asked for a cyberpunk world built around #570CEE, then "a smidge more purple": #6A0CEE.
@@ -120,6 +123,7 @@ export function validateStage(s) {
     if (s.sense.constellation !== undefined && typeof s.sense.constellation !== 'boolean') bad.push('sense.constellation');
     if (s.sense.shatter !== undefined && typeof s.sense.shatter !== 'boolean') bad.push('sense.shatter');
     if (s.sense.sprout !== undefined && typeof s.sense.sprout !== 'boolean') bad.push('sense.sprout');
+    if (s.sense.swing !== undefined && !(s.sense.swing >= 0 && s.sense.swing <= 0.5)) bad.push('sense.swing');
     if (s.sense.current !== undefined && !(s.sense.current >= 0 && s.sense.current <= 2)) bad.push('sense.current');
   }
   return bad;
