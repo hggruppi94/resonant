@@ -15,8 +15,11 @@ const store = { get(k, d) { try { return +localStorage.getItem(k) || d; } catch 
 // #record=stage,wave,seconds,layer plays one stretch of a stage by itself on a virtual clock, so
 // tools/trailer can draw it frame by frame and render the song offline, in perfect time, on a
 // machine far too slow to play it live. Wave 4 is the guardian.
-const REC = (() => { const m = location.hash.match(/^#record=(\d+),(\d+),([\d.]+),(\d)$/); return m && { si: +m[1], wave: +m[2], secs: +m[3], layer: +m[4], idle: 0, vt: 0 }; })();
+// An optional shot name, warm-up and length after that turn it into a film shot: no HUD, and
+// the camera makes that move (World.shotCamera) over the take.
+const REC = (() => { const m = location.hash.match(/^#record=(\d+),(\d+),([\d.]+),(\d)(?:,(\w+),([\d.]+),([\d.]+))?$/); return m && { si: +m[1], wave: +m[2], secs: +m[3], layer: +m[4], shot: m[5], pre: +m[6], len: +m[7], idle: 0, vt: 0 }; })();
 const cv = $('cv'), world = new World(cv), music = new Music();
+if (REC?.shot) { document.documentElement.classList.add('cine'); world.shot = { name: REC.shot, t0: REC.pre, len: REC.len }; }
 if (REC) { document.documentElement.classList.add('rec'); music.clock = () => REC.vt; music.offline = REC.secs; }
 // Soft play (adventure and creative) draws its own island scene with the same renderer.
 const adv = new Adventure(world.renderer);
@@ -50,6 +53,15 @@ function setPulse(v) {
 }
 document.getElementById('pulse').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setPulse(b.dataset.v); });
 setPulse(pulseMode);
+// HUD-less mode: a cinematic way to play, with only the world and the reticle on screen.
+// Saved per browser, and H flips it mid-ride.
+function setHud(on) {
+  document.documentElement.classList.toggle('hudless', !on);
+  try { localStorage.setItem('resonant-hud', on ? 'on' : 'off'); } catch { /* private mode */ }
+  document.querySelectorAll('#hud button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === 'on') === on));
+}
+document.getElementById('hud').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setHud(b.dataset.v === 'on'); });
+setHud((() => { try { return localStorage.getItem('resonant-hud') !== 'off'; } catch { return true; } })());
 
 world.setStage(stage);
 music.stage = stage;
@@ -273,6 +285,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 // Space and the arrows would scroll the page during play; they aim and lock instead.
 addEventListener('keydown', e => {
   if (state === 'play' && /^(Space|Arrow)/.test(e.code)) e.preventDefault();
+  if (e.code === 'KeyH' && !e.repeat) setHud(document.documentElement.classList.contains('hudless'));
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (state === 'play') pause(); else if (state === 'pause') $('ov').querySelector('[data-act=resume]')?.click(); }
 });
 
@@ -444,7 +457,10 @@ function step(dt, noRender = false) {
 }
 showReady();
 if (REC) {
-  si = REC.si; stage = STAGES[si]; ptr.x = cv.clientWidth / 2; ptr.y = cv.clientHeight / 2;
+  si = REC.si; stage = STAGES[si];
+  // A film shot plays at the trailer's tempo and key (120 BPM, root B flat), so every world's
+  // own band, and every shot's note, joins up into one song when the takes are cut on the bar.
+  if (REC.shot) stage = { ...stage, bpm: 120, root: 46 }; ptr.x = cv.clientWidth / 2; ptr.y = cv.clientHeight / 2;
   // The capture script calls __step once per frame, then __song once at the end for the audio.
   window.__step = (dt, noRender) => { REC.vt += dt; if (music.running) music.tick(); step(dt, noRender); return { bossDead: REC.bossDead ?? null }; };
   // The song comes back as a 16-bit stereo WAV in base64, small enough to pass out of the page.

@@ -452,9 +452,41 @@ export class World {
     this.camera.position.copy(cp); this.camera.lookAt(tgt);
     this.camera.rotateZ(c.roll - (lx - nx) * 0.012 * ahead + Math.sin(this.t * 0.45) * 0.025 * (this.bob || 0));
     this.camera.updateMatrixWorld();
+    if (this.shot) this.shotCamera(view);
     // Shots leave from just below the view, wherever the camera is facing.
     this.origin.set(0, -2.9, -4.8).applyMatrix4(this.camera.matrixWorld);
     this.emitter.position.copy(this.origin); this.emitter.quaternion.copy(this.camera.quaternion); this.emitter.rotateX(-Math.PI / 2);
+  }
+
+  // A trailer shot (#record with a shot name): a slow film-style camera move laid over the ride
+  // camera and eased across the take. Aiming goes through the same camera, so the autopilot
+  // still locks what the shot shows. Lenses are a little longer than the game's 60 degrees,
+  // because a tighter view reads as cinematic and makes the worlds feel bigger.
+  shotCamera(view) {
+    const s = this.shot, cam = this.camera;
+    const k = Math.min(1, Math.max(0, (view.t - s.t0) / s.len)), e = k * k * (3 - 2 * k);
+    const f = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+    cam.getWorldDirection(f); const r = new THREE.Vector3().crossVectors(f, up).normalize();
+    let fov = 48;
+    if (s.name === 'push') { cam.position.addScaledVector(f, -8 + 10 * e); fov = 52 - 10 * e; }
+    else if (s.name === 'drift') { cam.position.addScaledVector(r, -3.5 + 7 * e).addScaledVector(up, -0.8); cam.rotateY(0.1 - 0.2 * e); cam.rotateZ(0.04 - 0.08 * e); }
+    else if (s.name === 'low') { cam.position.addScaledVector(up, -2.6 + 1.2 * e).addScaledVector(f, -3); cam.rotateX(0.16 - 0.06 * e); fov = 44; }
+    else if (s.name === 'rise') { cam.position.addScaledVector(up, -3 + 4.5 * e); cam.rotateX(0.2 - 0.32 * e); fov = 46; }
+    else if (s.name === 'reveal' || s.name === 'orbit') {
+      // Find the guardian and frame it: the reveal tilts up from the floor to its face, the
+      // orbit swings slowly round it.
+      const core = view.targets.find(t => t.type === 'core');
+      if (core) {
+        const b = this.pos(core).clone(), back = cam.position.clone().sub(b);
+        if (s.name === 'orbit') back.applyAxisAngle(up, -0.45 + 0.9 * e).multiplyScalar(0.62);
+        else back.multiplyScalar(0.9 - 0.25 * e);
+        cam.position.copy(b).add(back); cam.lookAt(b);
+        if (s.name === 'reveal') cam.rotateX(-0.55 * (1 - e));
+      }
+      fov = s.name === 'orbit' ? 42 : 40;
+    }
+    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    cam.updateMatrixWorld();
   }
 
   // view: { phase, targets, shots, locks, now, pointer:{x,y,in}, flash }

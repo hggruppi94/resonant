@@ -1,0 +1,34 @@
+{
+  "about": "The cinematic cut (draft 3): 120 BPM, so a bar is 2 s and cuts land on bars or beats. Times are seconds on the trailer's clock. Each clip's capture line is what capture.mjs was given (stage wave seconds layer warm-up), with SHOT and SLOW. 'skip' starts that many seconds later in the take; 'mute' drops a take's own sound (slow-motion takes).",
+  "length": 56,
+  "titles": [
+    { "name": "open", "kind": "open", "at": 0, "len": 6 },
+    { "name": "card1", "kind": "card", "text": "EIGHT WORLDS", "at": 18, "len": 2 },
+    { "name": "card2", "kind": "card", "text": "ONE SONG", "at": 30, "len": 2 },
+    { "name": "card3", "kind": "card", "text": "THE GUARDIANS AWAKEN", "at": 32, "len": 2 },
+    { "name": "end", "kind": "end", "at": 48, "len": 8 }
+  ],
+  "clips": [
+    { "seg": "dream", "at": 6, "len": 4, "capture": "0 0 4.3 0 0.5", "shot": "drift", "slow": 0.5, "mute": true },
+    { "seg": "verdant", "at": 10, "len": 4, "capture": "1 0 4.3 1 2.08", "shot": "drift" },
+    { "seg": "frost", "at": 14, "len": 4, "capture": "2 2 4.3 1 2.08", "shot": "low" },
+    { "seg": "orbit", "at": 20, "len": 2, "capture": "3 1 2.8 2 2.08", "shot": "rise" },
+    { "seg": "ember2", "at": 22, "len": 2, "capture": "5 0 2.8 3 2.08", "shot": "low" },
+    { "seg": "neonslow", "at": 24, "len": 2, "capture": "4 0 6 3 2.08", "shot": "push", "slow": 0.35, "mute": true, "skip": 2 },
+    { "seg": "tidal", "at": 26, "len": 1, "capture": "0 1 4.3 0 2.08", "shot": "push", "skip": 2.5 },
+    { "seg": "neon", "at": 27, "len": 1, "capture": "4 0 2.8 2 2.08", "shot": "push", "skip": 1.5 },
+    { "seg": "frost", "at": 28, "len": 1, "skip": 3 },
+    { "seg": "opal", "at": 29, "len": 1, "capture": "7 0 2.8 3 2.08", "shot": "low", "skip": 1.5 },
+    { "seg": "reveal", "at": 34, "len": 6, "capture": "6 4 6.3 3 0.8", "shot": "reveal", "slow": 0.5, "mute": true },
+    { "seg": "fight", "at": 40, "len": 8, "capture": "6 4 16 3 0.8", "shot": "orbit", "end": "kill+1" }
+  ],
+  "vo": [["vo1", 6.4], ["vo2", 20.1], ["vo3", 24.1], ["vo4", 30.3], ["vo5", 51.1]],
+  "score": [
+    ["pad", 0, 10, 0.05], ["volley", 0.6], ["pad", 10, 8, 0.03],
+    ["soft", 10], ["soft", 14], ["hit", 18], ["soft", 20], ["soft", 22], ["hit", 24], ["pad", 24, 2, 0.05],
+    ["soft", 26], ["soft", 27], ["soft", 28], ["soft", 29],
+    ["hit", 30], ["pad", 30, 3.6, 0.04], ["riser", 32, 1.6], ["hit", 32],
+    ["drone", 34, 6], ["heart", 34, 6], ["riser", 38.4, 1.6],
+    ["drop", 40], ["volley", 48], ["pad", 48, 8, 0.05]
+  ]
+}

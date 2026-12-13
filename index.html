@@ -129,6 +129,9 @@ body.soft #act{display:block}body.soft #ret,body.soft #hb,body.soft #bb{display:
 @media(hover:hover) and (pointer:fine){body.soft #act{opacity:.7}}
 /* #record: the stage fills the window and only the trailer-worthy HUD stays. */
 html.rec header,html.rec .opts,html.rec .chips,html.rec .how,html.rec #toast,html.rec .pop,html.rec #ov,html.rec #hb,html.rec #hy{display:none!important}
+html.cine .hud,html.cine #ret{display:none!important}
+/* HUD-less play: the score, bars and pips go, so the world fills the screen; the reticle stays so you can still aim. */
+html.hudless .hud{display:none!important}
 html.rec body,html.rec main{margin:0;padding:0;max-width:none}html.rec .frame{position:fixed;inset:0;padding:0;border-radius:0;box-shadow:none}
 html.rec #stage{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;border-radius:0}
 </style>
@@ -151,7 +154,7 @@ html.rec #stage{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;borde
 <button type="button" id="act" aria-label="Action">✦ Calm</button>
 <div id="ov" hidden></div>
 </div></div>
-<div class="opts"><span>Light pulse</span><div class="seg" id="pulse" role="group" aria-label="Light pulse"><button type="button" data-v="off">Off</button><button type="button" data-v="gentle">Gentle</button><button type="button" data-v="full">Full</button></div></div>
+<div class="opts"><span>Light pulse</span><div class="seg" id="pulse" role="group" aria-label="Light pulse"><button type="button" data-v="off">Off</button><button type="button" data-v="gentle">Gentle</button><button type="button" data-v="full">Full</button></div><span>HUD</span><div class="seg" id="hud" role="group" aria-label="HUD"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div><span class="small">H toggles it in play</span></div>
 <div class="chips" id="chips" aria-label="Choose a stage"></div>
 <div class="how">
 <div><b>Sweep</b><p>Hold and drag across targets to lock up to eight. Big ones take three locks. On a controller, aim with a stick and hold A or a trigger; on a keyboard, arrows and Space.</p></div>
