@@ -1,9 +1,11 @@
 // Shrinks generated realm art so the live page loads in seconds: TRELLIS.2 props come out at 8-13 MB each with
 // 2048 px PNG textures, about 107 MB for all six realms; this brings them to about 7 MB with no visible change.
-// The game draws props unlit (MeshBasicMaterial), so only the colour texture is kept. three's GLTFLoader reads
+// The game shades props itself (propMat in src/art.js) from the colour texture, so only that texture is kept. three's GLTFLoader reads
 // quantized meshes and WebP textures without any extra decoder.
 //   npm install --no-save @gltf-transform/core@4 @gltf-transform/functions@4 @gltf-transform/extensions@4 sharp meshoptimizer
 //   node tools/art/shrink.mjs            (make_art.py runs this at the end)
+//   node tools/art/shrink.mjs <folder> --fine   keeps half the triangles and 2048 px textures, for props that
+//                                        looked too soft after the normal shrink (about twice the size).
 import { readdirSync, existsSync, statSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
@@ -13,7 +15,8 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 
 // Shrinks assets/realms by default, or the folder given (make_art.py passes assets/worlds for --spec worlds).
-const OUT = process.argv[2] || new URL('../../assets/realms/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const FINE = process.argv.includes('--fine'), ARGS = process.argv.slice(2).filter(a => a !== '--fine');
+const OUT = ARGS[0] || new URL('../../assets/realms/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 // A prop already this small has been shrunk; shrinking again would only lose detail.
 const DONE = 2.5e6;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -26,8 +29,8 @@ for (const realm of readdirSync(OUT)) {
     if (before < DONE) continue;
     const doc = await io.read(p);
     for (const m of doc.getRoot().listMaterials()) { m.setMetallicRoughnessTexture(null); m.setNormalTexture(null); m.setOcclusionTexture(null); m.setEmissiveTexture(null); }
-    await doc.transform(prune(), dedup(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.25, error: 0.002 }),
-      textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 82 }), quantize(), prune());
+    await doc.transform(prune(), dedup(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: FINE ? 0.5 : 0.25, error: FINE ? 0.001 : 0.002 }),
+      textureCompress({ encoder: sharp, targetFormat: 'webp', resize: FINE ? [2048, 2048] : [1024, 1024], quality: FINE ? 88 : 82 }), quantize(), prune());
     await io.write(p, doc);
     console.log(`${realm}/${f}: ${(before / 1e6).toFixed(1)} MB to ${(statSync(p).size / 1e6).toFixed(1)} MB`);
   }
