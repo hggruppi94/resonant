@@ -39,6 +39,7 @@ function normalise(scene, centred = false) {
   const k = 1 / (centred ? Math.max(size.x, size.y, size.z) : size.y);
   geo.translate(-(b.min.x + b.max.x) / 2, centred ? -(b.min.y + b.max.y) / 2 : -b.min.y, -(b.min.z + b.max.z) / 2);
   geo.scale(k, k, k);
+  if (!geo.attributes.normal) geo.computeVertexNormals();
   return { geo, map: mesh.material.map || null, aspect: size.x / size.y };
 }
 
@@ -55,15 +56,41 @@ export const loadAllArt = names => loadSet('assets/realms', names, ART);
 // A world's art is about 3.5 MB, so only the world being played is fetched, not all eight up front.
 export const loadWorldArt = ids => loadSet('assets/worlds', ids, WORLD_ART);
 
-// Copies of a prop, tinted to the stage colour (the props are painted pale, so a tint recolours them).
+// Copies of a prop. The props were drawn in each world's own materials (shell, wood, ice, lava...), so they
+// keep their painted colours and only lean a quarter of the way to the stage colour. The realms have no
+// lights, so the shader fakes them: lit from above, a soft rim in the stage colour so a prop stands out of
+// the fog, and the brightest, most saturated painted parts (lava cracks, glowing polyps) glow on their own.
+// Brightness stays below the targets' so the targets are still the brightest things in view.
+const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); WHITE.needsUpdate = true;
+export function propMat(map, color, k = 0.62) {
+  const c = color.clone(), m = Math.max(c.r, c.g, c.b, 1e-3);
+  return new THREE.ShaderMaterial({
+    fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map || WHITE }, tint: { value: c.clone().multiplyScalar(1 / m) }, rim: { value: c }, k: { value: map ? k : k * 0.6 } },
+    vertexShader: `varying vec2 vUv; varying vec3 vN, vV; varying float vUp;
+      #include <fog_pars_vertex>
+      void main(){ vUv = uv; mat4 im = instanceMatrix; vec4 wp = modelMatrix * im * vec4(position, 1.);
+        vec3 wn = normalize(mat3(modelMatrix * im) * normal); vUp = wn.y;
+        vec4 mvPosition = viewMatrix * wp; vN = normalize(mat3(viewMatrix) * wn); vV = normalize(-mvPosition.xyz);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 tint, rim; uniform float k; varying vec2 vUv; varying vec3 vN, vV; varying float vUp;
+      #include <fog_pars_fragment>
+      void main(){ vec3 a = texture2D(map, vUv).rgb;
+        float hi = max(a.r, max(a.g, a.b)), sat = hi - min(a.r, min(a.g, a.b)), f = clamp(dot(normalize(vN), vV), 0., 1.);
+        vec3 base = a * mix(vec3(1.), tint, .25);
+        float shade = .42 + .38 * clamp(vUp * .5 + .5, 0., 1.) + .2 * f;
+        float glow = smoothstep(.3, .75, hi) * smoothstep(.15, .5, sat);
+        gl_FragColor = vec4(base * shade * k + a * glow * .9 + rim * pow(1. - f, 3.) * .3, 1.);
+        #include <fog_fragment>
+      }`,
+  });
+}
 export function propMesh(art, key, count, color) {
   const p = art?.props?.[key];
   if (!p) return null;
-  // The props are painted pale and the realms are unlit, so a full-strength tint renders them
-  // near white and bloom blows big ones out over the whole screen. Dimming the tint keeps their
-  // painted detail and lets the targets stay the brightest things in view.
-  const mat = new THREE.MeshBasicMaterial({ map: p.map, color: color.clone().multiplyScalar(p.map ? 0.38 : 0.3) });
-  return new THREE.InstancedMesh(p.geo, mat, count);
+  return new THREE.InstancedMesh(p.geo, propMat(p.map, color), count);
 }
 
 // The backdrop wraps all the way round as a tall band far away. It is painted in white light on
