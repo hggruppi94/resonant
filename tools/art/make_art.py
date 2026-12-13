@@ -81,7 +81,8 @@ NO_GUARDIANS = "--no-guardians" in sys.argv
 def items(spec, job):
     """Every 3D model a realm or world needs: its props, plus its guardian when it has one.
     --no-guardians leaves the guardians out, so props can be built while the guardian pictures are still being picked."""
-    out = {n: (d, spec["prop_style"]) for n, d in job.get("props", {}).items()}
+    # A world can set its own prop style, so its props are made in its own materials (paper, ice, lava...).
+    out = {n: (d, job.get("prop_style", spec["prop_style"])) for n, d in job.get("props", {}).items()}
     if job.get("guardian") and not NO_GUARDIANS:
         # A world can override the guardian style: the default asks for a creature, which turns a machine into a giant.
         out["guardian"] = (job["guardian"], job.get("guardian_style", spec["guardian_style"]))

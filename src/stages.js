@@ -75,12 +75,12 @@ export const STAGES = [
   { id: 'orbit', enemy: 'orbiter', life: { creature: 'satellite', piece: 'meteors' },
     // The storybook night: the cloud sea under paper stars, the star field of drawn constellations, then the
     // moonrise. Locked targets join up as a constellation, and five or more in one volley score a bonus.
-    sense: { band: 'lullaby', motes: 'snow', shot: 'star', reticle: 'star', bob: 0.6, constellation: true, font: 'Cormorant Garamond' }, name: 'Orbit', line: 'Rings of light circling a sleeping planet.', boss: 'The Halo Engine',
+    sense: { band: 'lullaby', motes: 'snow', shot: 'star', reticle: 'star', bob: 0.6, constellation: true, font: 'Cormorant Garamond' }, name: 'Orbit', line: 'Rings of light circling a sleeping planet.', boss: 'The Sleeping Moon',
     palette: ['#060a1f', '#5b8cff', '#ffd36e', '#f2f4ff'], scale: 'lydian', bpm: 116, root: 53, shapes: ['ring', 'star'], waves: ['spiral', 'bloom', 'stream', 'rain'], views: ['up', 'left', 'behind', 'right'], realms: ['cloudsea', 'cloudsea', 'starfield', 'starfield'], lair: 'moonrise' },
   { id: 'neon', enemy: 'blinker', life: { creature: 'moth', piece: 'lanterns' },
     // The rainy night market: lantern-hung lanes of food stalls, a canal with lantern boats under little
     // bridges, then the lantern plaza. Late-night jazz in the rain, and the whole band swings, shots too.
-    sense: { band: 'jazz', motes: 'rain', shot: 'lantern', reticle: 'lantern', bob: 0.3, swing: 0.3, font: 'Playfair Display' }, name: 'Neon', line: 'Rain over a city that hums in the dark.', boss: 'The Static Saint',
+    sense: { band: 'jazz', motes: 'rain', shot: 'lantern', reticle: 'lantern', bob: 0.3, swing: 0.3, font: 'Playfair Display' }, name: 'Neon', line: 'Rain over a city that hums in the dark.', boss: 'The Lantern Keeper',
     palette: ['#120818', '#ff3d9a', '#2ee6d6', '#fbefff'], scale: 'dorian', bpm: 124, root: 48, shapes: ['cube', 'ring'], waves: ['rain', 'spiral', 'stream', 'bloom'], views: ['ahead', 'behind', 'right', 'left'], realms: ['market', 'market', 'canal', 'canal'], lair: 'plaza' },
   { id: 'ember', enemy: 'flare', life: { creature: 'cinder', piece: 'eruption' },
     // Inside the volcano: the lava river gorge, the caldera with its lava falls, then the magma heart. Taiko
