@@ -344,7 +344,14 @@ export class World {
       // glow the other targets use washes a whole guardian out to a white blob under bloom.
       // The shrunk models keep only their colour texture, so the scene lights barely reach them: the
       // texture is shown through the emissive channel instead, tinted towards the world colour.
-      const gm = new THREE.MeshStandardMaterial({ color: this.pal[0], emissive: tint3(light, this.pal[1], 0.3), emissiveMap: gd.map, emissiveIntensity: 0.5, roughness: 0.8 });
+      const gm = new THREE.MeshStandardMaterial({ color: this.pal[0], emissive: tint3(light, this.pal[1], 0.3), emissiveMap: gd.map, emissiveIntensity: 0.6, roughness: 0.8 });
+      // A rim of the world's light colour round its edges lifts it out of the dark lair, like the props. The glow
+      // is capped first, because a pale guardian (Tidal's jelly, Orbit's moon) otherwise blooms into a white blob.
+      gm.onBeforeCompile = sh => {
+        sh.uniforms.rimC = { value: tint3(light, this.pal[2], 0.5) };
+        sh.fragmentShader = 'uniform vec3 rimC;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance = min(totalEmissiveRadiance, vec3(.5)) + rimC * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.) * .45;');
+      };
       add(gd.geo, gm).scale.setScalar(24); t.guardianMat = gm;
       // The shield wraps the whole model, which is far bigger than the old core.
       t.shieldMesh = add(GEO.shield, new THREE.MeshBasicMaterial({ color: light, wireframe: true, transparent: true, opacity: 0.16 }));
@@ -510,7 +517,7 @@ export class World {
       g.scale.setScalar(t.scale * grow * (1 + pulse * 0.05));
       // In Opal a hit squishes a target like jelly: flattened, then wobbling back into shape.
       if (this.sense?.squish && t.hitFlash > 0) { const w = Math.sin((1 - t.hitFlash) * 18) * t.hitFlash * 0.35; g.scale.x *= 1 + w; g.scale.y *= 1 - w; }
-      t.mat.emissiveIntensity = (t.guardianMat ? 0.5 + pulse * 0.1 : 0.85 + pulse * 0.3) + (t.hitFlash || 0) * 0.8; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
+      t.mat.emissiveIntensity = (t.guardianMat ? 0.6 + pulse * 0.1 : 0.85 + pulse * 0.3) + (t.hitFlash || 0) * 0.8; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
       if (t.tent) t.tent.forEach((m, i) => { m.rotation.z = Math.sin(view.t * 5 + i) * 0.35; });
       if (t.moons) t.moons.forEach((m, i) => { m.visible = i < t.hp; const a = view.t * 2 + i * 2.1; m.position.set(Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0); });
       // A strobe shows only as a faint outline while it is shut; a frost shell's cage goes once it is cracked.
