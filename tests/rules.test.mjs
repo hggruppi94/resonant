@@ -169,3 +169,13 @@ test('in the forest a missed target sprouts once, and only plain targets do', as
   assert.equal(sprouts({ type: 'note' }, {}), false);
   assert.equal(sprouts({ type: 'note' }, undefined), false);
 });
+
+test('a full lock in Frost shatters the nearest plain target beside the one it breaks', async () => {
+  const { shatterPick } = await import('../src/rules.js');
+  const t = { type: 'note', x: 0, y: 0, z: -40 };
+  const near = { type: 'note', x: 0.2, y: 0.1, z: -45 }, far = { type: 'note', x: 1.5, y: 0, z: -40 };
+  const behind = { type: 'note', x: 0.05, y: 0, z: -90 }, locked = { type: 'note', x: 0.1, y: 0, z: -40, pend: 1 };
+  const boss = { type: 'core', x: 0, y: 0, z: -40 }, shard = { type: 'shard', x: 0.01, y: 0, z: -40 };
+  assert.equal(shatterPick(t, [t, far, behind, locked, boss, shard, near]), near);
+  assert.equal(shatterPick(t, [t, far, behind, locked, boss, shard]), null);
+});
