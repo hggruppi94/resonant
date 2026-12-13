@@ -68,7 +68,13 @@ const GEO = {
 export class World {
   constructor(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    // Phones draw at up to 1.5x instead of 2x: the scene is drawn several times a frame (world, action, bloom),
+    // and at full phone resolution Verdant's layers of sunlight overloaded an Android phone (the screen flashed black).
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    r.setPixelRatio(Math.min(coarse ? 1.5 : 2, devicePixelRatio || 1));
+    // If the phone's graphics chip still drops the page's drawing, let the browser give it back instead of
+    // leaving the game black.
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); console.warn('Resonant: graphics context lost; waiting for the browser to restore it.'); });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
     // Two scenes: env holds the realm (backdrop, props, portal) and scene holds the action
     // (targets, shots, reticles). env is drawn first, then its depth is cleared, so the world's
