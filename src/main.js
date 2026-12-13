@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, sigMove, BLOOM_Z } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, sigMove, BLOOM_Z, sprouts } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -23,6 +23,8 @@ const adv = new Adventure(world.renderer);
 const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); world.resize(r.width, r.height); adv.resize(r.width, r.height); }); ro.observe(cv);
 window.__app = { renderer: world.renderer, world, adv };
 
+// Missed targets waiting to sprout again (Verdant), gathered during the update and spawned after it.
+const sprouted = [];
 let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0;
 // artReady: this world's own art (and so its guardian model) has arrived. artHold: how much longer the
 // guardian will wait for it before rising as the plain core instead.
@@ -383,8 +385,11 @@ function update(dt) {
     if (t.z > PASS_Z || t.fz > 45) {
       t.gone = true;
       if (state === 'play') { if ((t.type === 'shard' || t.sig === 'flare') && t.z > PASS_Z) damage(); else if (t.type === 'note' || t.type === 'big' || t.type === 'sig') { ws.miss++; tot.miss++; combo = 0; } }
+      if (state === 'play' && sprouts(t, stage.sense)) sprouted.push(t);
     }
   }
+  // Sprouts are added after the loop, so the list isn't growing while it is walked.
+  for (const t of sprouted.splice(0)) { const s = spawn('note', t.x * 0.8, t.y * 0.8, { z: SPAWN_Z * 0.6, vz: t.vz }); s.sprout = true; s.basis = t.basis; s.scale *= 0.75; }
   targets = targets.filter(t => { if (t.dead || t.gone) { world.removeTarget(t); return false; } return true; });
   if (state === 'play' && !boss && bossWait <= 0 && !queue.length && !targets.length && !shots.length && waveT > 1) endWave();
   music.layer = REC ? REC.layer : layerFor(combo, wave, !!boss);

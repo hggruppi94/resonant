@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { ART, propMesh, backdrop } from './art.js';
 import { SEA_REALMS } from './sea.js';
+import { FOREST_REALMS } from './forest.js';
 import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, gooRibbons, castleGeo, islandGeo, meltCubeGeo, archGeo, bridgeGeo, mushroomGeo, loopSpireGeo, clumpGeo, fallMaterial, tick } from './goo.js';
 
 const CAM_Z = 8;
@@ -337,6 +338,8 @@ const BUILDERS = {
 
   // Tidal's underwater realms live in sea.js.
   ...SEA_REALMS,
+  // Verdant's forest realms live in forest.js.
+  ...FOREST_REALMS,
 };
 
 // Each world's own props drift past on every side, well outside the play area, in whichever realm

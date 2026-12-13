@@ -196,3 +196,7 @@ export const currentAt = (t, k) => [
   k * (1.0 * Math.sin(t * 0.45) + 0.35 * Math.sin(t * 1.1 + 1)),
   k * 0.5 * Math.sin(t * 0.33 + 2),
 ];
+
+// Verdant's sprouting: a plain target you let past takes root and grows again further down the path, once
+// (a sprout never sprouts again), so a miss in the forest comes back as a second, smaller chance.
+export const sprouts = (t, sense) => !!sense?.sprout && !t.sprout && (t.type === 'note' || t.type === 'big');

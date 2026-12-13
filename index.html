@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Resonant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Comfortaa:wght@500;700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Comfortaa:wght@500;700&family=Fraunces:wght@500;700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
@@ -61,6 +61,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 #lk{left:50%;bottom:16px;transform:translateX(-50%)}#lk i{width:12px;height:12px;border-radius:3px;transform:rotate(45deg)}#lk i.on{background:var(--w2);box-shadow:0 0 10px var(--w2)}
 /* Tidal's lock count is a row of bubbles, to match its round lock rings. */
 body[data-reticle=bubble] #lk i{border-radius:50%;transform:none;background:transparent;border:1.5px solid rgba(255,255,255,.45)}body[data-reticle=bubble] #lk i.on{background:color-mix(in srgb,var(--w3) 30%,transparent);border-color:var(--w3)}
+/* Verdant's lock count is a row of leaves. */
+body[data-reticle=leaf] #lk i{border-radius:0 100%;transform:none}
 #toast{top:16px;left:50%;transform:translate(-50%,-8px);opacity:0;transition:.3s;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:999px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #ret{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border:2px solid var(--w3);border-radius:50%;pointer-events:none;opacity:0;transition:width .12s,height .12s,left .12s,top .12s}
