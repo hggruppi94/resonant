@@ -6,6 +6,10 @@ import { propMesh } from './art.js';
 
 // Scenery runs from 280 ahead to 120 behind, so it is still there when the camera turns round.
 export const LO = -280, L = 400;
+// Phones and tablets (a touch screen as the main pointer) get lighter scenery: half the shafts of light and
+// specks. Hayden's Android phone flashed black in Verdant, whose many overlapping see-through sunbeams are
+// heavy for a phone's graphics chip to fill.
+export const LITE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 export const wrap = z => ((((z - LO) % L) + L) % L) + LO;
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const tint = (a, b, k) => a.clone().lerp(b, k);
@@ -14,6 +18,7 @@ export const dummy = new THREE.Object3D();
 // Shafts of light slanting down from above (moonlight through water, sunlight through leaves). Each is an open cone, brightest at the top and
 // fading out long before the floor, drawn additively so where two cross the water looks brighter.
 export function shafts(pal, n, top = 62, color = tint(pal[1], pal[3], 0.6), k = 1, width = 1) {
+  if (LITE) n = Math.ceil(n / 2);
   const geo = new THREE.CylinderGeometry(2.5, 9, 80, 20, 1, true).translate(0, -40, 0);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
@@ -43,6 +48,7 @@ export function shafts(pal, n, top = 62, color = tint(pal[1], pal[3], 0.6), k = 
 // Specks that glow (plankton in water, pollen in a forest), scattered through the air or water and
 // blinking slowly with the beat.
 export function specks(pal, n, spread, y0 = -14, y1 = 58, color = tint(pal[1], pal[3], 0.3), size = 0.35) {
+  if (LITE) n = Math.ceil(n / 2);
   const pos = new Float32Array(n * 3), base = [];
   for (let i = 0; i < n; i++) base.push({ x: rnd(-spread, spread), y: rnd(y0, y1), z: rnd(LO, LO + L), ph: rnd(0, 6.3) });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));

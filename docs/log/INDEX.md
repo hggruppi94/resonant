@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-13: Phones draw lighter (1.5x, half the light shafts) after Verdant flashed black on Android [2026-12_08-14.md; world.js, scenery.js]
 - 2026-12-13: Verdant lit from above (sunlit canopy, stronger beams); forest and sea floors no longer black [2026-12_08-14.md; forest.js, sea.js, scenery.js]
 - 2026-12-13: Verdant remade as a living forest (grove, undergrowth, clearing; acoustic band; seed shots; sprouting misses) [2026-12_08-14.md; forest.js, scenery.js, audio.js, stages.js, world.js, rules.js, main.js]
 - 2026-12-13: Tidal remade as a deep dive (kelp, trench, moonpool; reef band; bubble shots; current) [2026-12_08-14.md; sea.js, audio.js, stages.js, world.js, rules.js]
