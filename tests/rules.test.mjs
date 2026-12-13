@@ -141,3 +141,20 @@ test('a goo drop lands on the beat and is highest between beats', async () => {
   sigMove(t, 0.01, 0.5); const high = t.y;
   assert.ok(high - low > 0.4); assert.ok(squashed < 0.7); assert.ok(t.sq >= 1);
 });
+
+test('the current sways gently and stops in still water', async () => {
+  const { currentAt } = await import('../src/rules.js');
+  assert.deepEqual(currentAt(12.3, 0).map(Math.abs), [0, 0]);
+  for (let t = 0; t < 60; t += 0.1) {
+    const [x, y] = currentAt(t, 1), [x2, y2] = currentAt(t + 0.1, 1);
+    assert.ok(Math.hypot(x, y) <= 1.5);
+    // Slow enough to follow: under about a unit a second.
+    assert.ok(Math.hypot(x2 - x, y2 - y) < 0.12);
+  }
+});
+
+test('a world\'s senses must name real bands and looks', () => {
+  const tidal = STAGES.find(s => s.id === 'tidal');
+  assert.deepEqual(validateStage({ ...tidal, sense: { ...tidal.sense, band: 'kazoo' } }), ['sense.band']);
+  assert.deepEqual(validateStage({ ...tidal, sense: { ...tidal.sense, bob: 9 } }), ['sense.bob']);
+});

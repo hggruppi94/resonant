@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VIEWS } from './stages.js';
-import { viewDir, turn } from './rules.js';
+import { viewDir, turn, currentAt } from './rules.js';
 import { steer, aimFrom } from './steer.js';
 import { buildRealm } from './realms.js';
 import { buildLife } from './life.js';
@@ -120,8 +120,23 @@ export class World {
     this.trails = new THREE.LineSegments(tg, this.trailMat); this.trails.frustumCulled = false; this.scene.add(this.trails);
     this.heads = Array.from({ length: SHOTS }, () => { const m = new THREE.Mesh(GEO.dot, new THREE.MeshBasicMaterial()); m.visible = false; this.scene.add(m); return m; });
 
-    const retGeo = new THREE.RingGeometry(1, 1.14, 4);
+    // Lock-on rings: the original spinning diamond, or Tidal's round bubble that wobbles instead of spinning.
+    this.retGeos = { diamond: new THREE.RingGeometry(1, 1.14, 4), bubble: new THREE.RingGeometry(1, 1.07, 40) };
+    const retGeo = this.retGeos.diamond;
     this.reticles = Array.from({ length: RETICLES }, () => { const m = new THREE.Mesh(retGeo, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, fog: false })); m.visible = false; m.renderOrder = 5; this.scene.add(m); return m; });
+
+    // Sea snow (Tidal): soft specks drifting slowly past and sinking, in place of the rushing light streaks.
+    this.snowPos = new Float32Array(STREAKS * 3);
+    const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.BufferAttribute(this.snowPos, 3));
+    this.snowMat = new THREE.PointsMaterial({ size: 0.16, transparent: true, opacity: 0.5, depthWrite: false });
+    this.snow = new THREE.Points(ng, this.snowMat); this.snow.frustumCulled = false; this.snow.visible = false; this.scene.add(this.snow);
+    // Bubble shots (Tidal): a clear sphere with a bright rim, instead of a glowing head and trail.
+    this.bubbleMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Color() } },
+      vertexShader: 'varying float f; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); f = 1. - abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 c; varying float f; void main(){ gl_FragColor = vec4(c * (.6 + f), .12 + pow(f, 2.5) * .9); }',
+    });
+    this.headMats = this.heads.map(h => h.material);
 
     this.emitter = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 3), new THREE.MeshBasicMaterial());
     this.emitter.position.set(0, -2.9, 3.2); this.emitter.rotation.x = -Math.PI / 2; this.scene.add(this.emitter);
@@ -157,8 +172,24 @@ export class World {
     // The world's own creatures stay with it through every portal, so they live in env, not in a realm.
     if (this.life) { this.env.remove(this.life.group); this.life.dispose(); }
     this.life = buildLife(stage.life, p); if (this.life) this.env.add(this.life.group);
-    this.trailMat.color.copy(p[2]); this.heads.forEach(h => h.material.color.copy(p[2]));
+    this.trailMat.color.copy(p[2]); this.headMats.forEach(m => m.color.copy(p[2]));
     this.reticles.forEach(r => r.material.color.copy(p[3])); this.emitter.material.color.copy(p[3]);
+    this.setSense(stage.sense || {});
+  }
+
+  // A world's senses (stage.sense in stages.js): what drifts past, how shots and lock rings look, and
+  // how the camera moves. A world without one keeps the original streaks, beams and diamond rings.
+  setSense(se) {
+    this.sense = se; this.current = se.current || 0; this.bob = se.bob || 0;
+    const snow = se.motes === 'snow';
+    this.streakMesh.visible = !snow; this.snow.visible = snow;
+    if (snow) { this.snowMat.color.copy(this.pal[3]); this.flakes = Array.from({ length: STREAKS }, () => this.newStreak(true)); }
+    const bubble = se.shot === 'bubble';
+    this.trails.visible = !bubble; this.bubbleMat.uniforms.c.value.copy(this.pal[3]).lerp(this.pal[1], 0.3);
+    this.heads.forEach((h, i) => { h.material = bubble ? this.bubbleMat : this.headMats[i]; h.scale.setScalar(1); });
+    // Bubbles rise from below, so there is no glowing emitter under the view.
+    this.emitter.visible = !bubble;
+    const rg = this.retGeos[se.reticle] || this.retGeos.diamond; this.reticles.forEach(r => { r.geometry = rg; });
   }
 
   // The world's one big set piece (a whale overhead, an eruption...), once a ride.
@@ -277,9 +308,13 @@ export class World {
   // with the ride (fz), which is what makes them feel like they are beside you.
   pos(t) {
     const b = t.basis || AHEAD, d = (CAM_Z - t.z) * b.k;
-    const x = b.f[0] * d + b.r[0] * t.x * SX + b.u[0] * t.y * SY;
-    const y = b.f[1] * d + b.r[1] * t.x * SX + b.u[1] * t.y * SY;
-    const z = CAM_Z + b.f[2] * d + b.r[2] * t.x * SX + b.u[2] * t.y * SY + (t.fz || 0);
+    // In a world with a current (Tidal) everything in the water sways together across the view; the
+    // guardian holds still. Lock-on reads this same position, so aiming always matches what you see.
+    const [cx, cy] = this.current && t.type !== 'core' ? currentAt(this.t, this.current) : [0, 0];
+    const tx = t.x * SX + cx, ty = t.y * SY + cy;
+    const x = b.f[0] * d + b.r[0] * tx + b.u[0] * ty;
+    const y = b.f[1] * d + b.r[1] * tx + b.u[1] * ty;
+    const z = CAM_Z + b.f[2] * d + b.r[2] * tx + b.u[2] * ty + (t.fz || 0);
     const [bx, by] = this.bend(z);
     return this.v.set(x + bx, y + by, z);
   }
@@ -329,11 +364,13 @@ export class World {
     this.look.x += (px - this.look.x) * Math.min(1, dt * 3); this.look.y += (py - this.look.y) * Math.min(1, dt * 3);
     const f = new THREE.Vector3(...viewDir(d)), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f);
     const ahead = Math.max(0, Math.cos(d.yaw)), [lx, ly] = this.bend(-60), [nx] = this.bend(-20);
-    const cp = new THREE.Vector3(0, pulse * 0.03, CAM_Z).addScaledVector(r, this.look.x * 0.8).addScaledVector(u, -this.look.y * 0.5);
+    // In water (Tidal) the camera bobs and drifts slowly, as if hanging in a current.
+    const bob = this.bob || 0, bt = this.t;
+    const cp = new THREE.Vector3(Math.sin(bt * 0.37) * 0.3 * bob, pulse * 0.03 + Math.sin(bt * 0.6) * 0.35 * bob, CAM_Z).addScaledVector(r, this.look.x * 0.8).addScaledVector(u, -this.look.y * 0.5);
     const tgt = cp.clone().addScaledVector(f, 40).addScaledVector(r, this.look.x * 2).addScaledVector(u, -this.look.y * 1.2);
     tgt.x += lx * 0.12 * ahead; tgt.y += ly * 0.12 * ahead;
     this.camera.position.copy(cp); this.camera.lookAt(tgt);
-    this.camera.rotateZ(c.roll - (lx - nx) * 0.012 * ahead);
+    this.camera.rotateZ(c.roll - (lx - nx) * 0.012 * ahead + Math.sin(this.t * 0.45) * 0.025 * (this.bob || 0));
     this.camera.updateMatrixWorld();
     // Shots leave from just below the view, wherever the camera is facing.
     this.origin.set(0, -2.9, -4.8).applyMatrix4(this.camera.matrixWorld);
@@ -362,6 +399,15 @@ export class World {
     }
     this.streakMat.opacity = 0.35 + 0.15 * pulse;
     this.streakMesh.geometry.attributes.position.needsUpdate = true;
+    if (this.snow.visible) {
+      // Sea snow drifts in slowly, sinks and sways; when it passes you it starts again far off.
+      for (let i = 0; i < STREAKS; i++) {
+        let s = this.flakes[i]; s.z += dt * speed * 7; s.y -= dt * 0.4; if (s.z > CAM_Z + BEHIND || s.y < -20) s = this.flakes[i] = this.newStreak(false);
+        const [ax, ay] = this.bend(s.z);
+        this.snowPos.set([s.x + ax + Math.sin(view.t * 0.4 + i) * 0.6, s.y + ay, s.z], i * 3);
+      }
+      this.snow.geometry.attributes.position.needsUpdate = true;
+    }
 
     this.moveCamera(dt, view, pulse);
 
@@ -388,7 +434,8 @@ export class World {
     for (const t of view.targets) {
       if (!t.pend || !t.mesh || used >= RETICLES) continue;
       const r = this.reticles[used++], s = RADIUS[t.type] * 1.45 * (t.type === 'big' ? 1.2 : 1);
-      r.visible = true; r.position.copy(this.pos(t)); r.quaternion.copy(this.camera.quaternion); r.scale.setScalar(s); r.rotation.z = view.t * 3;
+      r.visible = true; r.position.copy(this.pos(t)); r.quaternion.copy(this.camera.quaternion); r.scale.setScalar(s);
+      if (this.sense?.reticle === 'bubble') r.scale.multiplyScalar(1 + Math.sin(view.t * 6 + used) * 0.06); else r.rotation.z = view.t * 3;
       r.material.opacity = 0.9;
     }
     for (let i = used; i < RETICLES; i++) this.reticles[i].visible = false;
@@ -405,6 +452,8 @@ export class World {
         this.trailPos.set([...at(u0), ...at(u1)], (k * TRAIL + j) * 6);
       }
       const h = this.heads[k]; h.visible = true; h.position.set(...at(p));
+      // A bubble wobbles on its way instead of flying straight.
+      if (!this.trails.visible) { h.scale.setScalar(0.5 + 1.2 * p); h.position.x += Math.sin(p * 14 + k) * 0.35 * (1 - p); h.position.y += Math.cos(p * 11 + k) * 0.25 * (1 - p); }
     });
     for (let k = view.shots.length; k < SHOTS; k++) this.heads[k].visible = false;
     this.trails.geometry.attributes.position.needsUpdate = true;

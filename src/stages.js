@@ -14,7 +14,17 @@ export const SCALE_NAMES = {
 };
 // The environments a stage can pass through (built in realms.js). One per wave, plus a lair
 // for the guardian; a portal opens whenever the next one differs.
-export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift'];
+export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool'];
+// Each world's senses (stage.sense): its band (audio.js), what drifts past instead of light streaks,
+// how its shots and lock-on rings look, how the camera moves and the font on screen. Hayden asked for
+// the shared technology theme to go, so every world becomes its own sensory experience; a world without
+// a sense keeps the original electronic look and sound (Cipher keeps it on purpose).
+export const SENSE = {
+  band: ['synth', 'reef'],
+  motes: ['streaks', 'snow'],
+  shot: ['beam', 'bubble'],
+  reticle: ['diamond', 'bubble'],
+};
 export const SHAPES = ['orb', 'cube', 'star', 'jelly', 'ring', 'petal'];
 export const PATTERNS = ['rain', 'stream', 'spiral', 'bloom'];
 // Living worlds (built in life.js): each world has its own creatures moving to the beat outside
@@ -48,8 +58,10 @@ export const VIEWS = {
 // palette: [background, primary, accent, light]. bpm sets both the song and how fast
 // targets fly in, so the stages climb in tempo from Tidal to Ember.
 export const STAGES = [
-  { id: 'tidal', enemy: 'splitter', life: { creature: 'fish', piece: 'leviathan' }, name: 'Tidal', line: 'A reef that glows at midnight, breathing in slow minor tones.', boss: 'The Lantern Mother',
-    palette: ['#03201f', '#19c3b1', '#ff7a59', '#f4f1e6'], scale: 'minpenta', bpm: 96, root: 50, shapes: ['jelly', 'orb'], waves: ['rain', 'stream', 'bloom', 'spiral'], views: ['ahead', 'right', 'left', 'ahead'], realms: ['conduit', 'horizon', 'hall', 'conduit'], lair: 'horizon' },
+  { id: 'tidal', enemy: 'splitter', life: { creature: 'fish', piece: 'leviathan' },
+    // The deep dive: kelp forest, then a coral trench, then the moonlit pool where the Lantern Mother waits.
+    sense: { band: 'reef', motes: 'snow', shot: 'bubble', reticle: 'bubble', bob: 1, current: 1, font: 'Comfortaa' }, name: 'Tidal', line: 'A reef that glows at midnight, breathing in slow minor tones.', boss: 'The Lantern Mother',
+    palette: ['#03201f', '#19c3b1', '#ff7a59', '#f4f1e6'], scale: 'minpenta', bpm: 96, root: 50, shapes: ['jelly', 'orb'], waves: ['rain', 'stream', 'bloom', 'spiral'], views: ['ahead', 'right', 'left', 'ahead'], realms: ['kelp', 'kelp', 'trench', 'trench'], lair: 'moonpool' },
   { id: 'verdant', enemy: 'bloomer', life: { creature: 'firefly', piece: 'bloom' }, name: 'Verdant', line: 'A forest growing in fast-forward, every petal a bright chord.', boss: 'The First Seed',
     palette: ['#0a1a0c', '#5fd36a', '#ff8fb1', '#f5fbe9'], scale: 'penta', bpm: 104, root: 55, shapes: ['petal', 'orb'], waves: ['bloom', 'rain', 'spiral', 'stream'], views: ['ahead', 'left', 'up', 'right'], realms: ['hall', 'conduit', 'prism', 'canyon'], lair: 'orrery' },
   { id: 'frost', enemy: 'shell', life: { creature: 'glassbird', piece: 'aurora' }, name: 'Frost', line: 'An ice cathedral ringing like struck glass.', boss: 'The Glass Bell',
@@ -93,6 +105,11 @@ export function validateStage(s) {
   // Life is optional (a drafted stage can leave it out), but when given it must name real kinds.
   if (s.enemy && !ENEMIES[s.enemy]) bad.push('enemy');
   if (s.life && (!CREATURES.includes(s.life.creature) || !PIECES.includes(s.life.piece))) bad.push('life');
+  if (s.sense) {
+    for (const k of Object.keys(SENSE)) if (s.sense[k] !== undefined && !SENSE[k].includes(s.sense[k])) bad.push('sense.' + k);
+    if (s.sense.bob !== undefined && !(s.sense.bob >= 0 && s.sense.bob <= 2)) bad.push('sense.bob');
+    if (s.sense.current !== undefined && !(s.sense.current >= 0 && s.sense.current <= 2)) bad.push('sense.current');
+  }
   return bad;
 }
 
