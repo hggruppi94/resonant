@@ -6,7 +6,8 @@
 //
 // Wave 4 is the guardian. Writes out-dir/f00000.jpg ... and out-dir/song.wav (warm-up trimmed off by
 // the edit script, which reads out-dir/meta.json). Set THREE_DIR to a local three@0.169.0 package to
-// avoid fetching it from jsDelivr.
+// avoid fetching it from jsDelivr. SHOT=push|drift|low|rise|reveal|orbit makes it a film shot (no HUD, a
+// camera move over the take); SLOW=0.4 plays the take at 40% speed for slow motion.
 import { createRequire } from 'node:module';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, extname, dirname } from 'node:path';
@@ -19,7 +20,8 @@ const run = promisify(execFile);
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const [out, si, wave, secs, layer, pre = '4', fps = '30', W = '1920', H = '1080'] = process.argv.slice(2);
-const total = +pre + +secs + 1;
+const slow = +(process.env.SLOW || 1), shot = process.env.SHOT;
+const total = +pre + +secs * slow + 1;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.ktx2': 'image/ktx2', '.css': 'text/css' };
 
 await mkdir(out, { recursive: true });
@@ -39,7 +41,7 @@ await page.route(/fonts\.(googleapis|gstatic)\.com/, async r => {
   try { const { stdout } = await run('curl', ['-sfL', '-A', 'Mozilla/5.0 Chrome/130', r.request().url()], { encoding: 'buffer', maxBuffer: 1 << 24 });
     await r.fulfill({ body: stdout, contentType: r.request().url().includes('css2') ? 'text/css' : 'font/woff2' }); } catch { await r.abort(); }
 });
-await page.goto(`http://resonant.local/#record=${si},${wave},${total},${layer}`);
+await page.goto(`http://resonant.local/#record=${si},${wave},${total},${layer}` + (shot ? `,${shot},${pre},${+secs * slow}` : ''));
 await page.waitForFunction(() => window.__step && window.__art, null, { timeout: 60000 });
 await page.evaluate(() => window.__art);
 await page.evaluate(() => window.__go());
@@ -50,13 +52,13 @@ await page.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) window.__step(dt,
 let bossDead = null;
 const n = Math.round(+secs * +fps);
 for (let i = 0; i < n; i++) {
-  const r = await page.evaluate(dt => window.__step(dt), dt);
+  const r = await page.evaluate(dt => window.__step(dt), dt * slow);
   if (r.bossDead != null && bossDead == null) bossDead = r.bossDead;
   await page.screenshot({ path: join(out, `f${String(i).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92 });
   if (i % 60 === 0) console.log(`frame ${i}/${n}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 const wav = await page.evaluate(() => window.__song());
 await writeFile(join(out, 'song.wav'), Buffer.from(wav, 'base64'));
-await writeFile(join(out, 'meta.json'), JSON.stringify({ si: +si, wave: +wave, secs: +secs, layer: +layer, pre: +pre, fps: +fps, bossDead, errors }, null, 2));
+await writeFile(join(out, 'meta.json'), JSON.stringify({ shot, slow, si: +si, wave: +wave, secs: +secs, layer: +layer, pre: +pre, fps: +fps, bossDead, errors }, null, 2));
 console.log(errors.length ? 'errors: ' + errors.join(' | ') : 'no page errors', 'bossDead', bossDead);
 await browser.close();
