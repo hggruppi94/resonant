@@ -13,18 +13,18 @@ export const dummy = new THREE.Object3D();
 
 // Shafts of light slanting down from above (moonlight through water, sunlight through leaves). Each is an open cone, brightest at the top and
 // fading out long before the floor, drawn additively so where two cross the water looks brighter.
-export function shafts(pal, n, top = 62, color = tint(pal[1], pal[3], 0.6)) {
+export function shafts(pal, n, top = 62, color = tint(pal[1], pal[3], 0.6), k = 1, width = 1) {
   const geo = new THREE.CylinderGeometry(2.5, 9, 80, 20, 1, true).translate(0, -40, 0);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    uniforms: { t: { value: 0 }, c: { value: color } },
+    uniforms: { t: { value: 0 }, c: { value: color }, k: { value: k } },
     vertexShader: `varying float v; varying float w; varying vec3 n; varying vec3 e;
       void main(){ v = uv.y; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.); w = wp.x * .05 + wp.z * .03;
         n = normalize(mat3(modelMatrix * instanceMatrix) * normal); e = normalize(cameraPosition - wp.xyz);
         gl_Position = projectionMatrix * viewMatrix * wp; }`,
-    fragmentShader: `uniform float t; uniform vec3 c; varying float v; varying float w; varying vec3 n; varying vec3 e;
+    fragmentShader: `uniform float t, k; uniform vec3 c; varying float v; varying float w; varying vec3 n; varying vec3 e;
       void main(){ float edge = pow(abs(dot(n, e)), 1.5);
-        float a = pow(v, 1.6) * edge * (.07 + .04 * sin(t * .7 + w));
+        float a = pow(v, 1.6) * edge * (.07 + .04 * sin(t * .7 + w)) * k;
         gl_FragColor = vec4(c, a); }`,
   });
   const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false;
@@ -34,7 +34,7 @@ export function shafts(pal, n, top = 62, color = tint(pal[1], pal[3], 0.6)) {
     items.forEach((p, i) => {
       const z = wrap(p.z + off * 0.6), [bx] = c.bend(z);
       dummy.position.set(bx + p.x, top, z); dummy.rotation.set(p.tilt * Math.cos(p.ry), 0, p.tilt * Math.sin(p.ry) + Math.sin(c.t * 0.2 + i) * 0.03);
-      dummy.scale.set(p.s, 1, p.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+      dummy.scale.set(p.s * width, 1, p.s * width); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
     });
     m.instanceMatrix.needsUpdate = true;
   } };

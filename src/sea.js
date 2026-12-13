@@ -42,18 +42,19 @@ function surface(pal, moon = 0) {
 }
 
 // The sea floor: pale sand with the rippling net of light that sunlit (here moonlit) water throws on it.
-// It fades out with distance instead of meeting a hard edge.
+// It fades into the distance colour instead of meeting a hard edge. It is opaque: the world is drawn into a
+// render target, and a see-through floor left holes in its alpha that came out black.
 function sandFloor(pal, y = FLOOR, bright = 1) {
   const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: false,
-    uniforms: { t: { value: 0 }, off: { value: 0 }, sand: { value: tint(pal[0], pal[1], 0.18) }, light: { value: tint(pal[1], pal[3], 0.55).multiplyScalar(bright) } },
+    depthWrite: false, fog: false,
+    uniforms: { far: { value: tint(pal[0], pal[1], 0.08) }, t: { value: 0 }, off: { value: 0 }, sand: { value: tint(pal[0], pal[1], 0.18) }, light: { value: tint(pal[1], pal[3], 0.55).multiplyScalar(bright) } },
     vertexShader: 'varying vec2 p; varying float d; void main(){ p = position.xz; vec4 wp = modelMatrix * vec4(position,1.); d = length(wp.xz - cameraPosition.xz); gl_Position = projectionMatrix * viewMatrix * wp; }',
-    fragmentShader: `uniform float t, off; uniform vec3 sand, light; varying vec2 p; varying float d;
+    fragmentShader: `uniform float t, off; uniform vec3 sand, light, far; varying vec2 p; varying float d;
       float net(vec2 q){ return pow(1. - abs(sin(q.x + sin(q.y * 1.4 + t * .8)) * sin(q.y + sin(q.x * 1.2 - t * .7))), 7.); }
       void main(){ vec2 q = (p - vec2(0., off)) * .16;
         float k = net(q) * .7 + net(q * 1.7 + 3.1) * .4;
         float a = 1. - smoothstep(60., 230., d);
-        gl_FragColor = vec4(sand + light * k * .55, a); }`,
+        gl_FragColor = vec4(mix(far, sand + light * k * .55, a), 1.); }`,
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 1, 1).rotateX(-Math.PI / 2), mat);
   m.position.set(0, y, -80); m.frustumCulled = false;
