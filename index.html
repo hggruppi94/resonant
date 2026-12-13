@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Resonant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Comfortaa:wght@500;700&family=Fraunces:wght@500;700&family=Cinzel:wght@500;700&family=Cormorant+Garamond:wght@500;700&family=Playfair+Display:wght@500;700&family=Alfa+Slab+One&family=Fredoka:wght@500;700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Comfortaa:wght@500;700&family=Fraunces:wght@500;700&family=Cinzel:wght@500;700&family=Cormorant+Garamond:wght@500;700&family=Playfair+Display:wght@500;700&family=Alfa+Slab+One&family=Fredoka:wght@500;700&family=VT323&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
@@ -68,6 +68,9 @@ body[data-reticle=star] #lk i{border-radius:0;transform:none;clip-path:polygon(5
 body[data-reticle=lantern] #lk i{border-radius:45% 45% 45% 45%/50% 50% 50% 50%;transform:none;width:9px;height:12px}
 body[data-reticle=flame] #lk i{border-radius:50% 50% 50% 50%/60% 60% 40% 40%;transform:none;clip-path:polygon(50% 0,80% 35%,100% 65%,85% 95%,50% 100%,15% 95%,0 65%,20% 35%)}
 body[data-reticle=drop] #lk i{border-radius:50% 50% 50% 50%/40% 40% 60% 60%;transform:none;clip-path:polygon(50% 0,75% 30%,95% 60%,85% 90%,50% 100%,15% 90%,5% 60%,25% 30%)}
+body[data-reticle=glitch] #lk i{border-radius:0;transform:none;background:transparent;border:2px dashed rgba(255,255,255,.5)}body[data-reticle=glitch] #lk i.on{background:var(--w2)}
+#stage.glitch canvas{animation:glitch .16s steps(2) 1}
+@keyframes glitch{0%{transform:translate(4px,-2px);filter:hue-rotate(40deg)}50%{transform:translate(-3px,2px);clip-path:inset(3% 0 6% 0)}100%{transform:none;filter:none;clip-path:none}}
 body[data-reticle=flake] #lk i{border-radius:0;transform:none;clip-path:polygon(50% 0,61% 31%,93% 25%,72% 50%,93% 75%,61% 69%,50% 100%,39% 69%,7% 75%,28% 50%,7% 25%,39% 31%)}
 #toast{top:16px;left:50%;transform:translate(-50%,-8px);opacity:0;transition:.3s;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:999px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;transform:translate(-50%,0)}

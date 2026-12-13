@@ -44,6 +44,13 @@ function dropRing() {
   const o = f(1); o.holes.push(f(0.88));
   return new THREE.ShapeGeometry(o, 20);
 }
+// Cipher's lock-on ring: a square box with its corners broken off, like a targeting bracket.
+function glitchRing() {
+  const bar = (x, y, w, h) => { const s = new THREE.Shape(); s.moveTo(x, y); s.lineTo(x + w, y); s.lineTo(x + w, y + h); s.lineTo(x, y + h); s.closePath(); return s; };
+  const t = 0.11, k = 1.1, l = 0.55;
+  return new THREE.ShapeGeometry([bar(-k, k - t, l, t), bar(-k, k - l, t, l), bar(k - l, k - t, l, t), bar(k - t, k - l, t, l),
+    bar(-k, -k, l, t), bar(-k, -k, t, l), bar(k - l, -k, l, t), bar(k - t, -k, t, l)]);
+}
 function leafRing() {
   const leaf = (w, h) => { const s = new THREE.Shape(); s.moveTo(0, -h); s.quadraticCurveTo(w, 0, 0, h); s.quadraticCurveTo(-w, 0, 0, -h); return s; };
   const outer = leaf(1.5, 1.35), inner = leaf(1.32, 1.2); outer.holes.push(inner);
@@ -161,7 +168,7 @@ export class World {
     this.heads = Array.from({ length: SHOTS }, () => { const m = new THREE.Mesh(GEO.dot, new THREE.MeshBasicMaterial()); m.visible = false; this.scene.add(m); return m; });
 
     // Lock-on rings: the original spinning diamond, or Tidal's round bubble that wobbles instead of spinning.
-    this.retGeos = { diamond: new THREE.RingGeometry(1, 1.14, 4), bubble: new THREE.RingGeometry(1, 1.07, 40), leaf: leafRing(), flake: flakeRing(), star: flakeRing(5, 0.55), lantern: lanternRing(), flame: flameRing(), drop: dropRing() };
+    this.retGeos = { diamond: new THREE.RingGeometry(1, 1.14, 4), bubble: new THREE.RingGeometry(1, 1.07, 40), leaf: leafRing(), flake: flakeRing(), star: flakeRing(5, 0.55), lantern: lanternRing(), flame: flameRing(), drop: dropRing(), glitch: glitchRing() };
     const retGeo = this.retGeos.diamond;
     this.reticles = Array.from({ length: RETICLES }, () => { const m = new THREE.Mesh(retGeo, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, fog: false })); m.visible = false; m.renderOrder = 5; this.scene.add(m); return m; });
 
@@ -190,6 +197,8 @@ export class World {
     this.emberGeo = new THREE.DodecahedronGeometry(0.26, 0);
     // Goo drop shots (Opal): a little drop of goo that wobbles as it flies.
     this.dropGeo = dropGeo().scale(0.22, 0.22, 0.22);
+    // Packet shots (Cipher): a small cube of data that jumps along its trail in steps.
+    this.packetGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
     // Constellation lines (Orbit): the locked targets joined up in the order you locked them.
     this.conPos = new Float32Array(RETICLES * 6);
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(this.conPos, 3));
@@ -247,13 +256,13 @@ export class World {
     // Rain (Neon) reuses the streaks, turned to fall straight down instead of rushing past.
     this.rain = se.motes === 'rain';
     if (snow) { this.snowMat.color.copy(petals ? this.pal[2] : this.pal[3]); if (se.motes === 'ash') this.snowMat.color.set('#8a7f78'); if (this.rising) { this.snowMat.color.copy(this.pal[3]); this.snowMat.size = 0.34; this.snowMat.opacity = 0.6; } this.snowMat.size = petals ? 0.3 : 0.16; this.snowMat.opacity = petals ? 0.7 : 0.5; this.flakes = Array.from({ length: STREAKS }, () => this.newStreak(true)); }
-    const bubble = se.shot === 'bubble', seed = se.shot === 'seed', shard = se.shot === 'shard', star = se.shot === 'star', lantern = se.shot === 'lantern', ember = se.shot === 'ember', drop = se.shot === 'drop';
+    const bubble = se.shot === 'bubble', seed = se.shot === 'seed', shard = se.shot === 'shard', star = se.shot === 'star', lantern = se.shot === 'lantern', ember = se.shot === 'ember', drop = se.shot === 'drop', packet = se.shot === 'packet';
     this.conLines.material.color.copy(this.pal[3]).lerp(this.pal[2], 0.3);
     this.trails.visible = !bubble; this.bubbleMat.uniforms.c.value.copy(this.pal[3]).lerp(this.pal[1], 0.3);
-    this.seedMat.color.copy(shard ? this.pal[3] : this.pal[1]).lerp(shard ? this.pal[1] : this.pal[3], 0.3); if (star) this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.5); this.seedMat.side = star ? THREE.DoubleSide : THREE.FrontSide; this.trailMat.color.copy(seed ? this.pal[1] : shard ? this.pal[3] : this.pal[2]); if (star) this.trailMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.4); if (lantern) { this.seedMat.color.set('#ffc27a'); this.trailMat.color.set('#ffb46b'); } if (ember) { this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.3); this.trailMat.color.copy(this.pal[1]); } if (drop) { this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.35); this.trailMat.color.copy(this.pal[1]).lerp(this.pal[3], 0.3); }
-    this.heads.forEach((h, i) => { h.material = bubble ? this.bubbleMat : seed || shard || star || lantern || ember || drop ? this.seedMat : this.headMats[i]; h.geometry = seed ? this.seedGeo : shard ? this.shardGeo : star ? this.starGeo : lantern ? this.lanternGeo : ember ? this.emberGeo : drop ? this.dropGeo : GEO.dot; h.scale.setScalar(1); h.rotation.set(0, 0, 0); });
+    this.seedMat.color.copy(shard ? this.pal[3] : this.pal[1]).lerp(shard ? this.pal[1] : this.pal[3], 0.3); if (star) this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.5); this.seedMat.side = star ? THREE.DoubleSide : THREE.FrontSide; this.trailMat.color.copy(seed ? this.pal[1] : shard ? this.pal[3] : this.pal[2]); if (star) this.trailMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.4); if (lantern) { this.seedMat.color.set('#ffc27a'); this.trailMat.color.set('#ffb46b'); } if (ember) { this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.3); this.trailMat.color.copy(this.pal[1]); } if (drop) { this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.35); this.trailMat.color.copy(this.pal[1]).lerp(this.pal[3], 0.3); } if (packet) { this.seedMat.color.copy(this.pal[2]); this.trailMat.color.copy(this.pal[2]); }
+    this.heads.forEach((h, i) => { h.material = bubble ? this.bubbleMat : seed || shard || star || lantern || ember || drop || packet ? this.seedMat : this.headMats[i]; h.geometry = seed ? this.seedGeo : shard ? this.shardGeo : star ? this.starGeo : lantern ? this.lanternGeo : ember ? this.emberGeo : drop ? this.dropGeo : packet ? this.packetGeo : GEO.dot; h.scale.setScalar(1); h.rotation.set(0, 0, 0); });
     // Bubbles rise from below, so there is no glowing emitter under the view.
-    this.emitter.visible = !bubble && !seed && !shard && !star && !lantern && !ember && !drop;
+    this.emitter.visible = !bubble && !seed && !shard && !star && !lantern && !ember && !drop && !packet;
     const rg = this.retGeos[se.reticle] || this.retGeos.diamond; this.reticles.forEach(r => { r.geometry = rg; });
   }
 
@@ -523,6 +532,7 @@ export class World {
       else if (rk === 'flake') r.rotation.z = view.t * 0.6;
       else if (rk === 'star') r.rotation.z = Math.sin(view.t * 1.5 + used) * 0.2;
       else if (rk === 'lantern') r.rotation.z = Math.sin(view.t * 2.2 + used) * 0.12;
+      else if (rk === 'glitch') { r.rotation.z = 0; if (Math.random() < 0.08) r.position.x += (Math.random() - 0.5) * 0.4; }
       else if (rk === 'drop') { const w = Math.sin(view.t * 9 + used) * 0.07; r.scale.x *= 1 + w; r.scale.y *= 1 - w; r.rotation.z = 0; }
       else if (rk === 'flame') { r.rotation.z = Math.sin(view.t * 7 + used * 2) * 0.08; r.scale.y *= 1 + Math.sin(view.t * 11 + used) * 0.06; }
       else r.rotation.z = view.t * 3;
@@ -555,6 +565,7 @@ export class World {
       else if (this.sense?.shot === 'star') { h.quaternion.copy(this.camera.quaternion); h.rotateZ(view.t * 6 + k); }
       else if (this.sense?.shot === 'lantern') h.rotation.set(0, 0, Math.sin(view.t * 8 + k) * 0.35);
       else if (this.sense?.shot === 'ember') h.rotation.set(view.t * 6 + k, view.t * 4, 0);
+      else if (this.sense?.shot === 'packet') { h.rotation.set(0, 0, 0); h.position.x += Math.round(Math.sin(view.t * 40 + k)) * 0.12; }
       else if (this.sense?.shot === 'drop') { h.quaternion.copy(this.camera.quaternion); h.rotateX(Math.PI); h.scale.set(1 + Math.sin(view.t * 18 + k) * 0.15, 1 - Math.sin(view.t * 18 + k) * 0.15, 1); }
       if (!this.trails.visible) { h.scale.setScalar(0.5 + 1.2 * p); h.position.x += Math.sin(p * 14 + k) * 0.35 * (1 - p); h.position.y += Math.cos(p * 11 + k) * 0.25 * (1 - p); }
     });

@@ -41,6 +41,7 @@ pad.onConnect = (g, on) => toast(on ? 'Controller connected. Stick to aim, hold 
 // Light pulse setting. Gentle is the default; Off is the default when the device asks for
 // reduced motion. Saved per browser.
 const PULSE = { off: 0, gentle: 0.35, full: 1 };
+let glitchT = 0;
 let pulseMode = (() => { try { const v = localStorage.getItem('resonant-pulse'); if (PULSE[v] !== undefined) return v; } catch { /* private mode */ } return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'gentle'; })();
 function setPulse(v) {
   pulseMode = v; world.pulseK = PULSE[v];
@@ -363,6 +364,8 @@ function update(dt) {
       t.hp--; t.pend = Math.max(0, t.pend - 1); t.hitFlash = 1; world.burst(t, 8, world.pal[3]);
       if (t.hp <= 0) {
         kill(t, s.mult);
+        // Cipher: the screen glitches for a moment on each kill (not with the light pulse off, and not too often).
+        if (stage.sense?.glitch && pulseMode !== 'off' && now - glitchT > 0.12) { glitchT = now; const e = $('stage'); e.classList.remove('glitch'); void e.offsetWidth; e.classList.add('glitch'); }
         // Frost: a full lock shatters the nearest target beside each one it breaks.
         const o = s.full && stage.sense?.shatter && shatterPick(t, targets);
         if (o) { o.hp = 0; world.burst(o, 40, world.pal[3]); kill(o, s.mult); }

@@ -12,6 +12,7 @@ import { FROST_REALMS } from './frost.js';
 import { NIGHT_REALMS } from './night.js';
 import { MARKET_REALMS } from './market.js';
 import { VOLCANO_REALMS } from './volcano.js';
+import { CIPHER_REALMS } from './cipher.js';
 import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, gooRibbons, castleGeo, islandGeo, meltCubeGeo, archGeo, bridgeGeo, mushroomGeo, loopSpireGeo, clumpGeo, fallMaterial, tick } from './goo.js';
 
 const CAM_Z = 8;
@@ -381,6 +382,8 @@ const BUILDERS = {
   ...MARKET_REALMS,
   // Ember's volcano realms live in volcano.js.
   ...VOLCANO_REALMS,
+  // Cipher's machine city realms live in cipher.js.
+  ...CIPHER_REALMS,
 };
 
 // Each world's own props drift past on every side, well outside the play area, in whichever realm
