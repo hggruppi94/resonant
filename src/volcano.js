@@ -3,7 +3,7 @@
 // up from the lava, never from glowing lines, because Hayden asked for each world to drop the shared
 // technology look.
 import * as THREE from 'three';
-import { LO, L, rnd, tint, dummy, wrap, specks, side, assemble } from './scenery.js';
+import { LO, L, rnd, tint, dummy, wrap, specks, scenery, side, assemble } from './scenery.js';
 
 const FLOOR = -16;
 
@@ -134,6 +134,17 @@ function walls(pal, n, near, far) {
   } };
 }
 
+// The world's generated volcanic props (or these code shapes until they load): obsidian shards, basalt
+// columns, glowing lava flowers, magma eggs, ash-covered pines and steaming vents.
+const FALLBACK = {
+  obsidian: () => new THREE.OctahedronGeometry(0.5, 0).scale(0.6, 1, 0.6).translate(0, 0.5, 0),
+  basalt: () => new THREE.CylinderGeometry(0.4, 0.45, 1, 6).translate(0, 0.5, 0),
+  lavaflower: () => new THREE.ConeGeometry(0.4, 0.5, 6, 1, true).rotateX(Math.PI).translate(0, 0.5, 0),
+  magmaegg: () => new THREE.SphereGeometry(0.45, 10, 8).scale(0.85, 1.1, 0.85).translate(0, 0.5, 0),
+  ashpine: () => new THREE.ConeGeometry(0.35, 1, 6).translate(0, 0.5, 0),
+  vent: () => new THREE.CylinderGeometry(0.25, 0.5, 0.6, 8, 1, true).translate(0, 0.3, 0),
+};
+const rock = (world, key, n, color, place) => scenery(world, key, n, color, place, FALLBACK, FLOOR);
 // Embers rising from the lava and grey ash drifting, glowing and blinking with the beat.
 const embers = pal => specks(pal, 400, 90, -14, 50, tint(pal[1], pal[2], 0.4), 0.35);
 // The lava blooms and the rock stays black: a low glare threshold would make the whole view glow.
@@ -142,27 +153,33 @@ const HEAT = { glare: 0.6, dim: [0.9, 1.1] };
 export const VOLCANO_REALMS = {
   // The lava river: a black rock gorge with two rivers of lava flowing beside the path, ragged rows of
   // obsidian spires lit from below, boulders of cooled lava and embers in the air.
-  lavariver(pal) {
+  lavariver(pal, world) {
     return assemble([
       smokeSky(pal), lavaFloor(pal, 13), embers(pal),
       spires(pal, 30, 24, 40), boulders(pal, 20, 17, 24),
+      rock(world, 'basalt', 12, tint(pal[0], pal[1], 0.25), i => ({ x: side(i) * rnd(18, 26), s: rnd(5, 9), ry: rnd(0, 6.3) })),
+      rock(world, 'lavaflower', 16, tint(pal[1], pal[2], 0.5), i => ({ x: side(i) * rnd(9, 16), s: rnd(2, 3.5), ry: rnd(0, 6.3) })),
+      rock(world, 'ashpine', 10, tint(pal[0], pal[3], 0.15), i => ({ x: side(i) * rnd(45, 80), s: rnd(16, 26), ry: rnd(0, 6.3) })),
     ], { fog: 0.005, bend: 0.4, ...HEAT });
   },
 
   // The caldera: open lava lake broken by plates of crust, huge crater walls far off on both sides with lava
   // falls pouring down them, and a few lone spires.
-  caldera(pal) {
+  caldera(pal, world) {
     return assemble([
       smokeSky(pal), lavaFloor(pal, 0, 0.7), embers(pal),
+      rock(world, 'magmaegg', 10, tint(pal[1], pal[2], 0.3), i => ({ x: side(i) * rnd(22, 55), s: rnd(5, 9), ry: rnd(0, 6.3) })),
+      rock(world, 'vent', 8, tint(pal[0], pal[1], 0.3), i => ({ x: side(i) * rnd(28, 60), s: rnd(8, 14), ry: rnd(0, 6.3) })),
       walls(pal, 16, 90, 140), lavaFalls(pal, 10, 70, 90), spires(pal, 12, 45, 90, [20, 50]),
     ], { fog: 0.003, bend: 0.3, ...HEAT });
   },
 
   // The magma heart, the guardian's lair: a chamber deep in the mountain with lava all round, a tight ring
   // of giant spires like the pipes of an organ, and lava falls between them.
-  heart(pal) {
+  heart(pal, world) {
     return assemble([
       smokeSky(pal), lavaFloor(pal, 0, 0.85), embers(pal),
+      rock(world, 'obsidian', 12, tint(pal[0], pal[1], 0.2), i => ({ x: side(i) * rnd(24, 36), s: rnd(8, 14), ry: rnd(0, 6.3) })),
       spires(pal, 24, 34, 46, [70, 120]), lavaFalls(pal, 8, 44, 52),
     ], { fog: 0.004, bend: 0.15, ...HEAT });
   },

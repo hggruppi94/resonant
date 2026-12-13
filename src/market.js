@@ -181,43 +181,49 @@ function houses(pal, n, near = 30, far = 44) {
   } };
 }
 
-// Code shapes for the market's smaller things (the world's generated props are still tech-themed, so the
-// market uses these): an open umbrella, a lantern on a post and a little lantern boat.
+// The market's smaller things, from the world's generated props (or these code shapes until they load): a
+// paper parasol, a lantern post, a lantern boat, a food cart, a stack of steamer baskets and a paper lantern.
 const FALLBACK = {
-  umbrella: () => new THREE.ConeGeometry(0.6, 0.25, 10, 1, true).translate(0, 0.9, 0),
+  parasol: () => new THREE.ConeGeometry(0.6, 0.25, 10, 1, true).translate(0, 0.9, 0),
   lanternpost: () => new THREE.CylinderGeometry(0.04, 0.05, 1, 6).translate(0, 0.5, 0),
-  boat: () => new THREE.BoxGeometry(0.4, 0.12, 1).translate(0, 0.06, 0),
+  lanternboat: () => new THREE.BoxGeometry(0.4, 0.12, 1).translate(0, 0.06, 0),
+  foodcart: () => new THREE.BoxGeometry(1, 0.7, 0.6).translate(0, 0.35, 0),
+  steamer: () => new THREE.CylinderGeometry(0.4, 0.4, 0.8, 12).translate(0, 0.4, 0),
+  paperlantern: () => new THREE.SphereGeometry(0.45, 12, 8).scale(1, 1.15, 1).translate(0, 0.5, 0),
 };
-const piece = (key, n, color, place, floor = FLOOR) => scenery(null, key, n, color, place, FALLBACK, floor);
+const piece = (world, key, n, color, place, floor = FLOOR) => scenery(world, key, n, color, place, FALLBACK, floor);
 // Lantern light blooms, the rest of the night stays deep and wet.
 const WET = { glare: 0.55, dim: [0.85, 1.05] };
 
 export const MARKET_REALMS = {
   // The market lanes: a long street of food stalls under striped awnings, strings of lanterns across it,
   // steam rising from the cooking and umbrellas bobbing among the stalls, all on wet cobbles.
-  market(pal) {
+  market(pal, world) {
     return assemble([
       rainSky(pal), wetFloor(pal), stalls(pal, 28), lanternStrings(pal, 9), steam(pal, 60),
-      piece('umbrella', 14, tint(pal[1], pal[2], 0.3), i => ({ x: side(i) * rnd(21, 26), y: FLOOR + 3, s: rnd(5, 7), ry: rnd(0, 6.3), sway: 0.08 })),
+      piece(world, 'foodcart', 8, tint(pal[3], WARM, 0.4), i => ({ x: side(i) * rnd(23, 28), s: rnd(6, 8), ry: side(i) * Math.PI / 2 })),
+      piece(world, 'steamer', 10, tint(pal[3], WARM, 0.5), i => ({ x: side(i) * rnd(12.5, 13.5), y: FLOOR + 3.2, s: rnd(1.6, 2.4), ry: rnd(0, 6.3) })),
+      piece(world, 'parasol', 14, tint(pal[1], pal[2], 0.3), i => ({ x: side(i) * rnd(21, 26), y: FLOOR + 3, s: rnd(5, 7), ry: rnd(0, 6.3), sway: 0.08 })),
       houses(pal, 16, 34, 48),
     ], { fog: 0.011, bend: 0.4, ...WET });
   },
 
   // The lantern canal: dark water between houses with warm windows, little stone bridges overhead,
   // lantern boats moored along the banks and lantern strings from house to house.
-  canal(pal) {
+  canal(pal, world) {
     return assemble([
       rainSky(pal), wetFloor(pal, true), houses(pal, 24, 42, 58), bridges(pal, 5), lanternStrings(pal, 7, 60, 12, 20),
-      piece('boat', 12, tint(pal[0], WARM, 0.4), i => ({ x: side(i) * rnd(16, 24), y: FLOOR + 0.2, s: rnd(8, 11), ry: rnd(-0.2, 0.2), sway: 0.05 })),
-      piece('lanternpost', 16, tint(pal[0], pal[3], 0.4), i => ({ x: side(i) * rnd(30, 34), s: 9, ry: 0 })),
+      piece(world, 'lanternboat', 12, tint(pal[0], WARM, 0.4), i => ({ x: side(i) * rnd(16, 24), y: FLOOR + 0.2, s: rnd(8, 11), ry: rnd(-0.2, 0.2), sway: 0.05 })),
+      piece(world, 'lanternpost', 16, tint(pal[0], pal[3], 0.4), i => ({ x: side(i) * rnd(30, 34), s: 9, ry: 0 })),
     ], { fog: 0.009, bend: 0.3, ...WET });
   },
 
   // The lantern plaza, the guardian's lair: a wide wet square ringed with stalls, lantern strings criss-
   // crossing overhead and sky lanterns rising into the rain all around.
-  plaza(pal) {
+  plaza(pal, world) {
     return assemble([
       rainSky(pal), wetFloor(pal), stalls(pal, 16, 34, 40), lanternStrings(pal, 8, 80, 14, 24), skyLanterns(pal, LITE ? 20 : 40), steam(pal, 30, 36),
+      piece(world, 'paperlantern', 10, tint(WARM, pal[1], 0.3), i => ({ x: side(i) * rnd(30, 60), y: rnd(4, 30), s: rnd(4, 7), ry: rnd(0, 6.3), sway: 0.1 })),
     ], { fog: 0.007, bend: 0.15, ...WET });
   },
 };

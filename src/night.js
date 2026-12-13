@@ -4,7 +4,7 @@
 // technology look.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LO, L, rnd, tint, dummy, wrap, specks, moonlit, side, assemble } from './scenery.js';
+import { LO, L, rnd, tint, dummy, wrap, specks, moonlit, scenery, side, assemble } from './scenery.js';
 
 const CLOUDS = -24;
 
@@ -142,6 +142,18 @@ function moon(pal, x, y, z, r) {
   return { mesh: m, update() {} };
 }
 
+// The storybook things drifting about the night (the world's generated props, or these code shapes until
+// they load): paper kites, a music box, a cottage on a cloud, a moon swing, a patchwork balloon, a jar of stars.
+const FALLBACK = {
+  kite: () => new THREE.OctahedronGeometry(0.5, 0).scale(0.8, 1, 0.08).translate(0, 0.5, 0),
+  musicbox: () => new THREE.BoxGeometry(0.8, 0.5, 0.6).translate(0, 0.25, 0),
+  cloudhouse: () => new THREE.BoxGeometry(0.6, 0.6, 0.6).translate(0, 0.3, 0),
+  moonswing: () => new THREE.TorusGeometry(0.45, 0.12, 6, 20, Math.PI * 1.2).translate(0, 0.5, 0),
+  balloon: () => new THREE.SphereGeometry(0.45, 12, 8).scale(1, 1.2, 1).translate(0, 0.6, 0),
+  starjar: () => new THREE.CylinderGeometry(0.3, 0.3, 0.8, 10).translate(0, 0.4, 0),
+};
+const toy = (world, key, n, color, place) => scenery(world, key, n, color, place, FALLBACK, CLOUDS);
+const gold = pal => tint(pal[2], pal[3], 0.4), cream = pal => tint(pal[3], pal[1], 0.15);
 // The night keeps its deep blue, and only the moon and the brightest stars bloom.
 const NIGHT = { glare: 0.6, dim: [0.88, 1.05] };
 const dust = pal => specks(pal, 500, 80, -20, 60, tint(pal[3], pal[2], 0.3), 0.25);
@@ -149,31 +161,39 @@ const dust = pal => specks(pal, 500, 80, -20, 60, tint(pal[3], pal[2], 0.3), 0.2
 export const NIGHT_REALMS = {
   // The cloud sea: you glide just above rolling moonlit clouds, with great cloud banks to the sides and
   // paper stars hanging on threads all around you.
-  cloudsea(pal) {
+  cloudsea(pal, world) {
     return assemble([
       nightSky(pal), cloudSea(pal), dust(pal), moon(pal, -160, 120, -420, 50),
       clouds(pal, 26, i => ({ x: side(i) * rnd(30, 110), y: rnd(-22, -6), s: rnd(8, 18), ry: rnd(0, 6.3) })),
       paperStars(pal, 22),
+      toy(world, 'balloon', 6, cream(pal), i => ({ x: side(i) * rnd(40, 90), y: rnd(0, 30), s: rnd(10, 16), ry: rnd(0, 6.3), sway: 0.05 })),
+      toy(world, 'cloudhouse', 6, cream(pal), i => ({ x: side(i) * rnd(50, 100), y: CLOUDS + 6, s: rnd(12, 18), ry: rnd(0, 6.3) })),
+      toy(world, 'kite', 8, gold(pal), i => ({ x: side(i) * rnd(24, 60), y: rnd(10, 34), s: rnd(5, 8), ry: rnd(-0.5, 0.5), sway: 0.2 })),
     ], { fog: 0.006, bend: 0.5, ...NIGHT });
   },
 
   // The star field: open sky with the clouds far below, constellation figures drawn in light on every side
   // and a few small clouds drifting past.
-  starfield(pal) {
+  starfield(pal, world) {
     return assemble([
       nightSky(pal), cloudSea(pal, CLOUDS - 30, 0.7), dust(pal), constellations(pal, 12),
       clouds(pal, 10, i => ({ x: side(i) * rnd(25, 90), y: rnd(-40, 30), s: rnd(5, 11), ry: rnd(0, 6.3) })),
       paperStars(pal, 10),
+      toy(world, 'starjar', 8, gold(pal), i => ({ x: side(i) * rnd(26, 60), y: rnd(-6, 28), s: rnd(4, 7), ry: rnd(0, 6.3), sway: 0.08 })),
+      toy(world, 'moonswing', 5, gold(pal), i => ({ x: side(i) * rnd(36, 80), y: rnd(10, 40), s: rnd(10, 16), ry: rnd(-0.4, 0.4), sway: 0.15 })),
+      toy(world, 'kite', 6, cream(pal), i => ({ x: side(i) * rnd(30, 70), y: rnd(0, 30), s: rnd(5, 8), ry: rnd(-0.5, 0.5), sway: 0.2 })),
     ], { fog: 0.004, bend: 0.4, ...NIGHT });
   },
 
   // The moonrise, the guardian's lair: the moon huge on the horizon ahead, rising out of the cloud sea,
   // with cloud banks on both sides like a stage and paper stars overhead.
-  moonrise(pal) {
+  moonrise(pal, world) {
     return assemble([
       nightSky(pal), cloudSea(pal, CLOUDS, 1.2), dust(pal), moon(pal, 0, 30, -480, 120), constellations(pal, 6),
       clouds(pal, 20, i => ({ x: side(i) * rnd(40, 120), y: rnd(-24, 0), s: rnd(10, 22), ry: rnd(0, 6.3) })),
       paperStars(pal, 16),
+      toy(world, 'musicbox', 4, gold(pal), i => ({ x: side(i) * rnd(30, 44), y: CLOUDS + 6, s: rnd(9, 13), ry: side(i) * 0.6 })),
+      toy(world, 'cloudhouse', 6, cream(pal), i => ({ x: side(i) * rnd(55, 100), y: CLOUDS + 6, s: rnd(12, 18), ry: rnd(0, 6.3) })),
     ], { fog: 0.004, bend: 0.2, ...NIGHT });
   },
 };

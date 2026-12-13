@@ -1,5 +1,5 @@
 {
-  "_about": "What tools/art/make_art.py --spec worlds asks Qwen-Image-Edit and TRELLIS.2 for: each world's own backdrop, three props that drift past in every realm of that world, and its guardian. Painted pale (white and grey light) so the game can recolour them to the world's palette. The key is called realms only so make_art.py reads both files the same way. Everything is original: no existing games, films, brands or characters.",
+  "_about": "What tools/art/make_art.py --spec worlds asks Qwen-Image-Edit and TRELLIS.2 for: each world's own backdrop, three props that drift past in every realm of that world, and its guardian. Painted pale (white and grey light) so the game can recolour them to the world's palette. The key is called realms only so make_art.py reads both files the same way. Everything is original: no existing games, films, brands or characters. Each world may set its own prop_style and guardian_style, so its art is made in its own materials (Hayden, Dec 13: polish the art for every world).",
   "out": "assets/worlds",
   "style": "luminous dreamlike digital painting, soft volumetric glow, crisp light edges, rich depth, cinematic, no text, no people, no creatures, no logos",
   "prop_style": "a single object centred on a plain flat light grey background, whole object in view, three-quarter view from slightly above, soft even studio light, clean silhouette, polished stylised 3D game asset, pale silver and white materials with glowing seams, no text, no background scenery",
@@ -44,27 +44,30 @@
     "orbit": {
       "backdrop": "a sleeping planet filling the lower sky, wide rings of light circling it, moons and distant stars, the thin bright edge of a sunrise along its curve, monochrome white and grey light on pure black",
       "props": {
-        "satellite": "a small old-fashioned satellite with a dish, solar panel wings and blinking lights",
-        "asteroid": "a lumpy asteroid with craters and a thin ring of tiny glowing debris around it",
-        "beacon": "a tall space beacon buoy with stacked rings and a glowing light at its tip",
-        "probe": "a spindly space probe with long antenna booms and a foil-wrapped body",
-        "crystalmoon": "a small cratered moon with clusters of crystal shards growing from it",
-        "station": "a small ring-shaped space station module with docking arms"
+        "kite": "a diamond-shaped paper kite painted with a sleepy moon, a long ribbon tail tied with little paper bows",
+        "musicbox": "an open wind-up music box with a tiny paper moon and stars turning on a stem above it, a brass key in its side",
+        "cloudhouse": "a tiny crooked cottage with a round lit window and a chimney, sitting on top of a puffy cloud",
+        "moonswing": "a crescent moon hanging from two long ropes like a swing, with a little cushion on it",
+        "balloon": "a patchwork hot air balloon made of quilted fabric squares with a small woven basket and a lantern",
+        "starjar": "a glass jar with a cork stopper, full of small glowing paper stars, a ribbon tied round its neck"
       },
-      "guardian": "The Halo Engine: a huge hovering mechanical orb at the centre of three tilted concentric rings like a gyroscope or armillary sphere, panels of light across the orb, small thruster vents around the rings, one bright round lens in the middle of the orb",
-      "guardian_style": "a single machine object centred on a plain flat light grey background, whole object in view, seen head-on, symmetrical, no figure, no body, no arms, no legs, no person, no robot, soft even studio light, clean silhouette, polished stylised 3D game boss, pale silver, pearl and white materials with glowing seams, no text, no background scenery"
+      "guardian": "The Sleeping Moon: a huge crescent moon with a calm sleeping face, eyes closed, wearing a long knitted nightcap that ends in a small star, small soft clouds tucked around its lower tip like a blanket",
+      "guardian_style": "a single storybook object centred on a plain flat light grey background, whole thing in view, seen head-on, symmetrical, soft even studio light, clean silhouette, polished stylised 3D game boss, made of painted paper, felt and knitted wool in cream, pale gold and midnight blue, a soft glow, no body, no arms, no legs, no machine, no text, no background scenery",
+      "prop_style": "a single object centred on a plain flat light grey background, whole object in view, three-quarter view from slightly above, soft even studio light, clean silhouette, polished stylised 3D game asset, made like a storybook toy from painted paper, felt, thread and soft wood in midnight blue, cream and warm gold, no metal, no machines, no text, no background scenery"
     },
     "neon": {
       "backdrop": "a city at night in heavy rain seen from a rooftop, wet streets reflecting signs of pure light without any text, steam rising, power lines and water towers, monochrome white and grey light on pure black",
       "props": {
-        "streetlamp": "a tall ornate streetlamp with a glowing lantern and chains of raindrops hanging from it",
-        "drone": "a small hovering delivery drone with four rotors and glowing light strips",
-        "watertank": "a rooftop water tank on tall stilts with glowing pipes and a ladder",
-        "vending": "a boxy street vending machine with glowing blank panels, no text",
-        "umbrella": "an open umbrella with a glowing rim and raindrops running off its edge",
-        "fan": "a large rooftop ventilation fan unit with a glowing grille"
+        "paperlantern": "a round paper lantern with bamboo ribs and a red tassel, glowing warmly from inside",
+        "foodcart": "a small wooden street food cart with a striped cloth awning, stacked bamboo steamer baskets and a hanging lantern",
+        "parasol": "an open oiled-paper umbrella with bamboo spokes, painted with a simple wave pattern",
+        "steamer": "a tall stack of round bamboo steamer baskets with steam curling from the top",
+        "lanternboat": "a small wooden rowing boat with a curved prow and a paper lantern hung on a pole at its stern",
+        "lanternpost": "a tall wooden post with a carved bracket and a paper lantern hanging from it"
       },
-      "guardian": "The Static Saint: a tall serene faceless figure in long flowing robes of chrome and cables, arms held open, a halo of antennae and small floating screens of static behind its head"
+      "guardian": "The Lantern Keeper: a tall serene faceless figure in long rain-wet silk robes, a wide round umbrella hat on its head, its body made of stacked glowing paper lanterns, arms held open with long sleeves, a lantern staff in one hand",
+      "prop_style": "a single object centred on a plain flat light grey background, whole object in view, three-quarter view from slightly above, soft even studio light, clean silhouette, polished stylised 3D game asset, made from oiled paper, lacquered wood, bamboo and silk in hot pink, teal and warm lantern gold, wet with rain, no screens, no machines, no text, no background scenery",
+      "guardian_style": "one colossal original figure centred on a plain flat light grey background, whole thing in view, seen head-on, symmetrical, soft even studio light, clean silhouette, polished stylised 3D game boss, made of oiled paper, lacquered wood and silk in hot pink, teal and warm lantern gold, glowing from inside like a lantern, no metal, no screens, no text, no background scenery"
     },
     "ember": {
       "backdrop": "a volcano erupting into a dark sky, rivers of lava running down its slopes, ash clouds lit from below, glowing embers drifting upward, monochrome white and grey light on pure black",
@@ -76,7 +79,8 @@
         "magmaegg": "a large cracked stone egg glowing from inside",
         "ashpine": "a charred pine tree with needles of glowing embers"
       },
-      "guardian": "The Magma Choir: a towering formation of molten rock shaped like a cathedral organ, many open singing mouths set in its stone pipes, lava glowing inside each mouth, embers rising from its crown"
+      "guardian": "The Magma Choir: a towering formation of molten rock shaped like a cathedral organ, many open singing mouths set in its stone pipes, lava glowing inside each mouth, embers rising from its crown",
+      "prop_style": "a single object centred on a plain flat light grey background, whole object in view, three-quarter view from slightly above, soft even studio light, clean silhouette, polished stylised 3D game asset, made of black volcanic glass and rough basalt with molten orange lava glowing in its cracks, no metal, no machines, no text, no background scenery"
     },
     "cipher": {
       "backdrop": "a cyberpunk megacity built of circuitry seen from inside, towers of glowing circuit traces and holographic panels without any text, a digital grid horizon, streams of data falling like rain, monochrome white and grey light on pure black",
@@ -88,7 +92,8 @@
         "chip": "an oversized microchip standing on its pins like a tiny city block, glowing traces, no text",
         "cableknot": "a thick knot of glowing cables tied around itself"
       },
-      "guardian": "The Glitch Regent: a towering angular masked figure made of floating fragments of armour plates and circuit traces, pieces drifting apart and glitching, a crown of hovering shards, a glowing core in its chest"
+      "guardian": "The Glitch Regent: a towering angular masked figure made of floating fragments of armour plates and circuit traces, pieces drifting apart and glitching, a crown of hovering shards, a glowing core in its chest",
+      "prop_style": "a single object centred on a plain flat light grey background, whole object in view, three-quarter view from slightly above, soft even studio light, clean silhouette, polished stylised 3D game asset, made of dark violet metal and glass with glowing acid-lime circuit traces and light, no text, no background scenery"
     }
   }
 }

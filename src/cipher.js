@@ -2,7 +2,7 @@
 // the one world that keeps the technology theme, and Hayden's plan has it lean in harder now that the other
 // worlds have dropped it: falling code, glowing circuit traces, screens of glyphs and wireframe rings.
 import * as THREE from 'three';
-import { LO, L, rnd, tint, dummy, wrap, specks, side, assemble } from './scenery.js';
+import { LO, L, rnd, tint, dummy, wrap, specks, scenery, side, assemble } from './scenery.js';
 
 const FLOOR = -16;
 
@@ -116,6 +116,17 @@ function rings(pal, n, r = 34, spin = 0.2, fixed = false) {
   } };
 }
 
+// The world's generated machine props (or these code shapes until they load): server racks, holograms, data
+// cubes, antenna masts, giant chips and knots of cable.
+const FALLBACK = {
+  server: () => new THREE.BoxGeometry(0.5, 1, 0.5).translate(0, 0.5, 0),
+  hologram: () => new THREE.ConeGeometry(0.4, 1, 6, 1, true).translate(0, 0.5, 0),
+  datacube: () => new THREE.BoxGeometry(0.6, 0.6, 0.6).translate(0, 0.3, 0),
+  antenna: () => new THREE.CylinderGeometry(0.03, 0.08, 1, 4).translate(0, 0.5, 0),
+  chip: () => new THREE.BoxGeometry(1, 0.1, 1).translate(0, 0.05, 0),
+  cableknot: () => new THREE.TorusKnotGeometry(0.35, 0.08, 48, 6).translate(0, 0.5, 0),
+};
+const part = (world, key, n, color, place) => scenery(world, key, n, color, place, FALLBACK, FLOOR);
 // Lime glitter of stray bits hanging in the air.
 const bits = pal => specks(pal, 400, 80, -14, 50, tint(pal[2], pal[3], 0.2), 0.22);
 // Only the code and pulses bloom, the city stays dark.
@@ -124,24 +135,30 @@ const NEON = { glare: 0.6, dim: [0.9, 1.05] };
 export const CIPHER_REALMS = {
   // The data rain: sheets of falling code standing in rows down both sides over a circuit-board floor, with
   // wireframe rings over the path.
-  datarain(pal) {
+  datarain(pal, world) {
     return assemble([
       voidSky(pal), circuitFloor(pal), bits(pal), codeSheets(pal, 24, 24, 50), rings(pal, 6),
+      part(world, 'datacube', 12, tint(pal[1], pal[2], 0.3), i => ({ x: side(i) * rnd(16, 40), y: rnd(-6, 26), s: rnd(3, 6), ry: rnd(0, 6.3), sway: 0.1 })),
+      part(world, 'hologram', 8, tint(pal[2], pal[3], 0.3), i => ({ x: side(i) * rnd(18, 26), s: rnd(6, 10), ry: rnd(0, 6.3) })),
     ], { fog: 0.008, bend: 0.4, ...NEON });
   },
 
   // The circuit district: server towers with glyph screens, code sheets far behind them, and the board below.
-  circuit(pal) {
+  circuit(pal, world) {
     return assemble([
       voidSky(pal), circuitFloor(pal), bits(pal), towers(pal, 24, 26, 40), codeSheets(pal, 14, 60, 90, [90, 140]),
+      part(world, 'server', 12, tint(pal[1], pal[3], 0.2), i => ({ x: side(i) * rnd(16, 21), s: rnd(8, 12), ry: side(i) * Math.PI / 2 })),
+      part(world, 'chip', 10, tint(pal[2], pal[1], 0.4), i => ({ x: side(i) * rnd(12, 30), s: rnd(4, 7), ry: rnd(0, 6.3) })),
+      part(world, 'antenna', 8, tint(pal[1], pal[3], 0.3), i => ({ x: side(i) * rnd(45, 70), s: rnd(20, 35), ry: rnd(0, 6.3) })),
     ], { fog: 0.007, bend: 0.3, ...NEON });
   },
 
   // The kernel, the guardian's lair: a ring of code sheets all round, nested wireframe rings standing round the
   // guardian and spinning on the beat.
-  kernel(pal) {
+  kernel(pal, world) {
     return assemble([
       voidSky(pal), circuitFloor(pal), bits(pal), codeSheets(pal, 20, 50, 70, [100, 160]), rings(pal, 4, 26, 0.5, true),
+      part(world, 'cableknot', 8, tint(pal[1], pal[2], 0.3), i => ({ x: side(i) * rnd(30, 48), s: rnd(8, 14), ry: rnd(0, 6.3) })),
     ], { fog: 0.005, bend: 0.1, ...NEON });
   },
 };
