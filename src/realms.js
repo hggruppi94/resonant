@@ -11,6 +11,7 @@ import { FOREST_REALMS } from './forest.js';
 import { FROST_REALMS } from './frost.js';
 import { NIGHT_REALMS } from './night.js';
 import { MARKET_REALMS } from './market.js';
+import { VOLCANO_REALMS } from './volcano.js';
 import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, gooRibbons, castleGeo, islandGeo, meltCubeGeo, archGeo, bridgeGeo, mushroomGeo, loopSpireGeo, clumpGeo, fallMaterial, tick } from './goo.js';
 
 const CAM_Z = 8;
@@ -349,6 +350,8 @@ const BUILDERS = {
   ...NIGHT_REALMS,
   // Neon's rainy night market realms live in market.js.
   ...MARKET_REALMS,
+  // Ember's volcano realms live in volcano.js.
+  ...VOLCANO_REALMS,
 };
 
 // Each world's own props drift past on every side, well outside the play area, in whichever realm

@@ -123,6 +123,40 @@ export class Music {
     v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + dur * 0.3); v.gain.linearRampToValueAtTime(vol * 0.7, t + dur * 0.8); v.gain.linearRampToValueAtTime(0, t + dur);
     s.start(t); s.stop(t + dur + 0.05);
   }
+  // A taiko: a big, deep drum. A low tone that drops as it rings, and the slap of the stick on the skin.
+  taiko(t, vol, low = 1) {
+    const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
+    o.frequency.setValueAtTime(110 * low, t); o.frequency.exponentialRampToValueAtTime(48 * low, t + 0.25);
+    v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(1e-3, t + 0.6);
+    o.connect(v); v.connect(this.master); o.start(t); o.stop(t + 0.65);
+    this.hiss(t, vol * 0.35, 0.05, 'lowpass', 1800);
+  }
+  // Low brass: a dark, buzzy note that swells in like a horn section and is filtered warm.
+  brass(m, t, dur, vol) {
+    const ac = this.ac, o = ac.createOscillator(), f = ac.createBiquadFilter(), v = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.value = mf(m); f.type = 'lowpass';
+    f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(1100, t + dur * 0.3); f.frequency.linearRampToValueAtTime(500, t + dur);
+    o.connect(f); f.connect(v); v.connect(this.master); v.connect(this.send);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + dur * 0.2); v.gain.linearRampToValueAtTime(0, t + dur);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  // The mountain's rumble: very low filtered noise that rolls in and out under everything.
+  rumble(t, dur, vol) {
+    const ac = this.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 110; s.connect(f); f.connect(v); v.connect(this.master);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + dur * 0.4); v.gain.linearRampToValueAtTime(0, t + dur);
+    s.start(t); s.stop(t + dur + 0.05);
+  }
+  // An anvil: a hard, bright clang with closely clashing metal overtones that die fast.
+  anvil(m, t, dur, vol) {
+    [[0, 1, 1], [11.3, 0.5, 0.5], [19.7, 0.35, 0.3], [27.1, 0.2, 0.15]].forEach(([st, v, d]) => this.tone(m + st, t, dur * d, 'triangle', vol * v, true));
+    this.hiss(t, vol * 0.6, 0.02, 'highpass', 5000);
+  }
+  // A gong: a low, long, shimmering note whose overtones bloom slowly.
+  gong(m, t, dur, vol) {
+    [[0, 1, 1], [7.4, 0.4, 0.8], [15.9, 0.25, 0.6]].forEach(([st, v, d]) => this.pad(m + st, t, dur * d, vol * v, m + st - 0.3, 2400));
+    this.tone(m, t, dur * 0.3, 'sine', vol * 1.2, true);
+  }
   kick(t) {
     const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
     o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
@@ -169,6 +203,8 @@ export class Music {
 
   blip(n) { if (this.ac) this.band.blip.call(this, this.deg(this.chord + n * 2) + 24, this.now); }
   note(d, t) { this.band.note.call(this, this.deg(d) + 12, t); }
+  // A full lock of eight: a band can mark it with one extra sound (Ember's gong).
+  full(t) { this.band.full?.call(this, this.deg(this.chord) + 12, t); }
   hurt() { if (this.ac) this.hiss(this.now, 0.35, 0.4, 'lowpass', 1400); }
   boom() { if (this.ac) this.hiss(this.now, 0.4, 1.4, 'lowpass', 3000); }
 }
@@ -274,5 +310,27 @@ const BANDS = {
     },
     note(m, t) { this.vibes(m + 12, t, 1.1, 0.12); },
     blip(m, t) { this.brush(t, 0.04, 0.05); this.vibes(m + 12, t, 0.12, 0.02); },
+  },
+  // Ember, inside the volcano: huge and heavy. Taiko drums pound out the beat, low brass swells on the chord,
+  // a choir holds above it and the mountain rumbles underneath. Shots clang like anvils on the forge, and a
+  // full lock of eight rings out a gong.
+  taiko: {
+    step(s, t, L, c, q) {
+      if (s === 0) {
+        this.rumble(t, q * 16, 0.12);
+        (L >= 2 ? [0, 2, 4] : [0, 4]).forEach(k => this.pad(this.deg(c + k), t, q * 17, 0.03, this.deg(c + k), 1600));
+        this.brass(this.deg(c) - 12, t, q * 7, 0.07);
+      }
+      if (s === 8) this.brass(this.deg(c + 4) - 12, t, q * 7, L >= 1 ? 0.06 : 0.04);
+      if (s === 0 || s === 8 || (L >= 1 && (s === 6 || s === 14))) this.taiko(t, s % 8 === 0 ? 0.7 : 0.45);
+      if (L >= 1 && (s === 4 || s === 12)) this.taiko(t, 0.35, 1.8);
+      if (L >= 2 && s % 2 === 0) this.hiss(t, 0.03, 0.03, 'bandpass', 3400);
+      if (L >= 2 && (s === 3 || s === 11)) this.taiko(t, 0.25, 2.4);
+      if (L >= 3 && s % 4 === 2) this.anvil(this.deg(c + [0, 4, 2, 7][(s >> 2) % 4]) + 12, t, 0.3, 0.03);
+    },
+    note(m, t) { this.anvil(m + 12, t, 0.7, 0.07); this.taiko(t, 0.18, 2); },
+    blip(m, t) { this.anvil(m + 24, t, 0.08, 0.02); },
+    // Called once for a full lock: the gong under the volley.
+    full(m, t) { this.gong(m - 12, t, 3, 0.06); },
   },
 };

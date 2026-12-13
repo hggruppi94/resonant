@@ -197,3 +197,15 @@ test('swing moves only the off sixteenths, and only by the swing amount', async 
   assert.equal(swung(2.5, lb, q, 0), 2.5);
   assert.equal(swung(2.5, lb, q), 2.5);
 });
+
+test('eruptions: only plain targets in a volcano, rising from deep to their place', async () => {
+  const { erupts, eruptDrop, ERUPT_DEPTH } = await import('../src/rules.js');
+  const lava = { erupt: true };
+  assert.equal(erupts({ type: 'note' }, lava, 0.1), true);
+  assert.equal(erupts({ type: 'note' }, lava, 0.9), false);
+  assert.equal(erupts({ type: 'core' }, lava, 0), false);
+  assert.equal(erupts({ type: 'note' }, {}, 0), false);
+  assert.equal(eruptDrop(1), ERUPT_DEPTH);
+  assert.equal(eruptDrop(0), 0);
+  assert.ok(eruptDrop(0.5) < ERUPT_DEPTH / 2);
+});

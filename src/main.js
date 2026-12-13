@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, sigMove, BLOOM_Z, sprouts, shatterPick, constellationMult, swung } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, sigMove, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -62,6 +62,8 @@ function spawn(type, x, y, o = {}) {
   t.basis = world.basis(o.view || view); t.fz = 0;
   // The first time a world's own enemy shows up in a ride, say what it does.
   if (t.sig && !sigSeen && state === 'play') { sigSeen = true; toast('New: ' + ENEMIES[t.sig]); }
+  // In the volcano some plain targets burst up out of the lava (world.pos draws them below their path).
+  if (state === 'play' && erupts(t, stage.sense)) t.erupt = 1;
   t.max = t.hp; targets.push(t); world.addTarget(t); return t;
 }
 function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2800); }
@@ -136,6 +138,7 @@ function release() {
   const degs = volleyDegrees(music.chord, n);
   locks.forEach((target, i) => { const t = swung(first + i * q, music.lastBeat, q, stage.sense?.swing); shots.push({ target, t, t0, mult, full: n === MAX_LOCKS, side: (i % 2 ? 1 : -1) * (0.4 + 0.1 * i) }); music.note(degs[i], t); });
   tot.bv = Math.max(tot.bv, n); pad.rumble(0, 0.15 + 0.05 * n, 60 + 10 * n);
+  if (n === MAX_LOCKS) music.full(first);
   if (n === MAX_LOCKS) pop('OCTAVE ×2'); else if (star > 1) pop('Constellation ×1.5'); else if (on) pop('On beat ×1.5');
   locks = []; drawLockPips();
 }
@@ -385,6 +388,7 @@ function update(dt) {
     if (t.va) { const a = Math.atan2(t.y, t.x) + t.va * dt, r = Math.hypot(t.x, t.y); t.x = Math.cos(a) * r; t.y = Math.sin(a) * r; }
     if (t.type === 'shard') { t.x *= 1 - dt * 0.6; t.y *= 1 - dt * 0.6; }
     t.x += t.vx * dt; t.y += t.vy * dt; t.z += t.vz * dt;
+    if (t.erupt) t.erupt = Math.max(0, t.erupt - dt * 1.4);
     // Enemies from the walls also drift back with the ride, sliding past beside you.
     t.fz += t.basis.side * stage.bpm / 110 * 9 * dt;
     if (t.z > PASS_Z || t.fz > 45) {

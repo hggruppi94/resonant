@@ -228,3 +228,12 @@ export function swung(t, lastBeat, q, sw = 0) {
   const k = Math.round((t - lastBeat) / q);
   return k % 2 ? t + sw * q : t;
 }
+
+// Eruptions (Ember): some targets burst up out of the lava instead of flying in, so you have to catch
+// them on the rise. ERUPT_CHANCE of the plain targets do it, never the guardian or its petals.
+export const ERUPT_CHANCE = 0.3;
+export const erupts = (t, sense, r = Math.random()) => !!sense?.erupt && (t.type === 'note' || t.type === 'big') && r < ERUPT_CHANCE;
+// How far below its path an erupting target still is: it starts deep (k = 1) and rises quickly, slowing as
+// it reaches its place (k = 0), like something thrown up that comes to a stop.
+export const ERUPT_DEPTH = 9;
+export const eruptDrop = k => ERUPT_DEPTH * Math.max(0, Math.min(1, k)) ** 2;
