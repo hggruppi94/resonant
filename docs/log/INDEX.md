@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-13: Art polish: per-world prop styles; new Orbit and Neon props and guardians; 24 new props for Tidal, Verdant, Frost, Ember [2026-12_08-14.md; tools/art/world_art.json, make_art.py, assets/worlds]
 - 2026-12-13: Cipher leans into tech (data rain, circuit, kernel realms; chip band with bit crusher; packet shots; screen glitch on kills) [2026-12_08-14.md; cipher.js, audio.js, stages.js, world.js, main.js, index.html]
 - 2026-12-13: Opal gets its own sound and feel (jelly band, bubbles, goo-drop shots, jelly bounce, squish) and a lagoon lair instead of the tech realms [2026-12_08-14.md; audio.js, stages.js, world.js, realms.js]
 - 2026-12-13: Ember remade inside the volcano (lava river, caldera, magma heart; taiko band; anvil shots, gong; shake; eruptions) [2026-12_08-14.md; volcano.js, audio.js, rules.js, stages.js, world.js, main.js]
