@@ -14,16 +14,16 @@ export const SCALE_NAMES = {
 };
 // The environments a stage can pass through (built in realms.js). One per wave, plus a lair
 // for the guardian; a portal opens whenever the next one differs.
-export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool', 'grove', 'undergrowth', 'clearing', 'nave', 'lake', 'belltower', 'cloudsea', 'starfield', 'moonrise', 'market', 'canal', 'plaza'];
+export const REALMS = ['conduit', 'hall', 'horizon', 'canyon', 'orrery', 'prism', 'goo', 'drift', 'kelp', 'trench', 'moonpool', 'grove', 'undergrowth', 'clearing', 'nave', 'lake', 'belltower', 'cloudsea', 'starfield', 'moonrise', 'market', 'canal', 'plaza', 'lavariver', 'caldera', 'heart'];
 // Each world's senses (stage.sense): its band (audio.js), what drifts past instead of light streaks,
 // how its shots and lock-on rings look, how the camera moves and the font on screen. Hayden asked for
 // the shared technology theme to go, so every world becomes its own sensory experience; a world without
 // a sense keeps the original electronic look and sound (Cipher keeps it on purpose).
 export const SENSE = {
-  band: ['synth', 'reef', 'grove', 'glass', 'lullaby', 'jazz'],
-  motes: ['streaks', 'snow', 'petals', 'rain'],
-  shot: ['beam', 'bubble', 'seed', 'shard', 'star', 'lantern'],
-  reticle: ['diamond', 'bubble', 'leaf', 'flake', 'star', 'lantern'],
+  band: ['synth', 'reef', 'grove', 'glass', 'lullaby', 'jazz', 'taiko'],
+  motes: ['streaks', 'snow', 'petals', 'rain', 'ash'],
+  shot: ['beam', 'bubble', 'seed', 'shard', 'star', 'lantern', 'ember'],
+  reticle: ['diamond', 'bubble', 'leaf', 'flake', 'star', 'lantern', 'flame'],
 };
 export const SHAPES = ['orb', 'cube', 'star', 'jelly', 'ring', 'petal'];
 export const PATTERNS = ['rain', 'stream', 'spiral', 'bloom'];
@@ -82,8 +82,11 @@ export const STAGES = [
     // bridges, then the lantern plaza. Late-night jazz in the rain, and the whole band swings, shots too.
     sense: { band: 'jazz', motes: 'rain', shot: 'lantern', reticle: 'lantern', bob: 0.3, swing: 0.3, font: 'Playfair Display' }, name: 'Neon', line: 'Rain over a city that hums in the dark.', boss: 'The Static Saint',
     palette: ['#120818', '#ff3d9a', '#2ee6d6', '#fbefff'], scale: 'dorian', bpm: 124, root: 48, shapes: ['cube', 'ring'], waves: ['rain', 'spiral', 'stream', 'bloom'], views: ['ahead', 'behind', 'right', 'left'], realms: ['market', 'market', 'canal', 'canal'], lair: 'plaza' },
-  { id: 'ember', enemy: 'flare', life: { creature: 'cinder', piece: 'eruption' }, name: 'Ember', line: 'A volcano singing its loudest song.', boss: 'The Magma Choir',
-    palette: ['#1c0904', '#ff5a1f', '#ffc23d', '#fff1dc'], scale: 'dorian', bpm: 132, root: 52, shapes: ['star', 'petal'], waves: ['stream', 'bloom', 'spiral', 'rain'], views: ['right', 'behind', 'left', 'up'], realms: ['conduit', 'canyon', 'horizon', 'prism'], lair: 'orrery' },
+  { id: 'ember', enemy: 'flare', life: { creature: 'cinder', piece: 'eruption' },
+    // Inside the volcano: the lava river gorge, the caldera with its lava falls, then the magma heart. Taiko
+    // and brass, anvil shots, the camera shaking on the beat, and some targets burst up out of the lava.
+    sense: { band: 'taiko', motes: 'ash', shot: 'ember', reticle: 'flame', shake: 0.6, erupt: true, font: 'Alfa Slab One' }, name: 'Ember', line: 'A volcano singing its loudest song.', boss: 'The Magma Choir',
+    palette: ['#1c0904', '#ff5a1f', '#ffc23d', '#fff1dc'], scale: 'dorian', bpm: 132, root: 52, shapes: ['star', 'petal'], waves: ['stream', 'bloom', 'spiral', 'rain'], views: ['right', 'behind', 'left', 'up'], realms: ['lavariver', 'lavariver', 'caldera', 'caldera'], lair: 'heart' },
   // Hayden asked for a cyberpunk world built around #570CEE, then "a smidge more purple": #6A0CEE.
   // It is the fastest stage, so it comes last; acid lime keeps it apart from Neon's pink and teal.
   { id: 'cipher', enemy: 'glitch', life: { creature: 'packet', piece: 'glitch' }, name: 'Cipher', line: 'A city made of circuitry, running hot in violet.', boss: 'The Glitch Regent',
@@ -124,6 +127,8 @@ export function validateStage(s) {
     if (s.sense.shatter !== undefined && typeof s.sense.shatter !== 'boolean') bad.push('sense.shatter');
     if (s.sense.sprout !== undefined && typeof s.sense.sprout !== 'boolean') bad.push('sense.sprout');
     if (s.sense.swing !== undefined && !(s.sense.swing >= 0 && s.sense.swing <= 0.5)) bad.push('sense.swing');
+    if (s.sense.shake !== undefined && !(s.sense.shake >= 0 && s.sense.shake <= 1)) bad.push('sense.shake');
+    if (s.sense.erupt !== undefined && typeof s.sense.erupt !== 'boolean') bad.push('sense.erupt');
     if (s.sense.current !== undefined && !(s.sense.current >= 0 && s.sense.current <= 2)) bad.push('sense.current');
   }
   return bad;

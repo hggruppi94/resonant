@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VIEWS } from './stages.js';
-import { viewDir, turn, currentAt } from './rules.js';
+import { viewDir, turn, currentAt, eruptDrop } from './rules.js';
 import { steer, aimFrom } from './steer.js';
 import { buildRealm } from './realms.js';
 import { buildLife } from './life.js';
@@ -30,6 +30,13 @@ function lanternRing() {
   const h = new THREE.Path(); h.absellipse(0, 0, 0.92, 1.12, 0, Math.PI * 2, true); o.holes.push(h);
   const cap = y => { const s = new THREE.Shape(); s.moveTo(-0.45, y - 0.09); s.lineTo(0.45, y - 0.09); s.lineTo(0.45, y + 0.09); s.lineTo(-0.45, y + 0.09); s.closePath(); return s; };
   return new THREE.ShapeGeometry([o, cap(1.3), cap(-1.3)], 24);
+}
+// Ember's lock-on ring: the outline of a flame, round at the bottom and licking up to a point.
+function flameRing() {
+  const f = k => { const s = new THREE.Shape(); s.moveTo(0, 1.45 * k); s.bezierCurveTo(0.35 * k, 0.9 * k, 1.05 * k, 0.45 * k, 0.95 * k, -0.35 * k); s.bezierCurveTo(0.9 * k, -0.95 * k, 0.45 * k, -1.15 * k, 0, -1.15 * k);
+    s.bezierCurveTo(-0.45 * k, -1.15 * k, -0.9 * k, -0.95 * k, -0.95 * k, -0.35 * k); s.bezierCurveTo(-1.05 * k, 0.45 * k, -0.35 * k, 0.9 * k, 0, 1.45 * k); return s; };
+  const o = f(1), h = f(0.88); o.holes.push(h);
+  return new THREE.ShapeGeometry(o, 16);
 }
 function leafRing() {
   const leaf = (w, h) => { const s = new THREE.Shape(); s.moveTo(0, -h); s.quadraticCurveTo(w, 0, 0, h); s.quadraticCurveTo(-w, 0, 0, -h); return s; };
@@ -148,7 +155,7 @@ export class World {
     this.heads = Array.from({ length: SHOTS }, () => { const m = new THREE.Mesh(GEO.dot, new THREE.MeshBasicMaterial()); m.visible = false; this.scene.add(m); return m; });
 
     // Lock-on rings: the original spinning diamond, or Tidal's round bubble that wobbles instead of spinning.
-    this.retGeos = { diamond: new THREE.RingGeometry(1, 1.14, 4), bubble: new THREE.RingGeometry(1, 1.07, 40), leaf: leafRing(), flake: flakeRing(), star: flakeRing(5, 0.55), lantern: lanternRing() };
+    this.retGeos = { diamond: new THREE.RingGeometry(1, 1.14, 4), bubble: new THREE.RingGeometry(1, 1.07, 40), leaf: leafRing(), flake: flakeRing(), star: flakeRing(5, 0.55), lantern: lanternRing(), flame: flameRing() };
     const retGeo = this.retGeos.diamond;
     this.reticles = Array.from({ length: RETICLES }, () => { const m = new THREE.Mesh(retGeo, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, fog: false })); m.visible = false; m.renderOrder = 5; this.scene.add(m); return m; });
 
@@ -173,6 +180,8 @@ export class World {
     this.starGeo = new THREE.ShapeGeometry(st);
     // Lantern shots (Neon): a little glowing paper lantern swinging along a warm trail.
     this.lanternGeo = new THREE.SphereGeometry(0.26, 12, 8).scale(1, 1.2, 1);
+    // Ember shots (Ember): a glowing lump of molten rock tumbling along a fiery trail.
+    this.emberGeo = new THREE.DodecahedronGeometry(0.26, 0);
     // Constellation lines (Orbit): the locked targets joined up in the order you locked them.
     this.conPos = new Float32Array(RETICLES * 6);
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(this.conPos, 3));
@@ -223,18 +232,18 @@ export class World {
   setSense(se) {
     this.sense = se; this.current = se.current || 0; this.bob = se.bob || 0;
     // Sea snow and forest petals share one drifting field; petals are bigger, pinker and blow sideways.
-    const snow = se.motes === 'snow' || se.motes === 'petals', petals = se.motes === 'petals';
+    const snow = se.motes === 'snow' || se.motes === 'petals' || se.motes === 'ash', petals = se.motes === 'petals';
     this.streakMesh.visible = !snow; this.snow.visible = snow; this.petals = petals;
     // Rain (Neon) reuses the streaks, turned to fall straight down instead of rushing past.
     this.rain = se.motes === 'rain';
-    if (snow) { this.snowMat.color.copy(petals ? this.pal[2] : this.pal[3]); this.snowMat.size = petals ? 0.3 : 0.16; this.snowMat.opacity = petals ? 0.7 : 0.5; this.flakes = Array.from({ length: STREAKS }, () => this.newStreak(true)); }
-    const bubble = se.shot === 'bubble', seed = se.shot === 'seed', shard = se.shot === 'shard', star = se.shot === 'star', lantern = se.shot === 'lantern';
+    if (snow) { this.snowMat.color.copy(petals ? this.pal[2] : this.pal[3]); if (se.motes === 'ash') this.snowMat.color.set('#8a7f78'); this.snowMat.size = petals ? 0.3 : 0.16; this.snowMat.opacity = petals ? 0.7 : 0.5; this.flakes = Array.from({ length: STREAKS }, () => this.newStreak(true)); }
+    const bubble = se.shot === 'bubble', seed = se.shot === 'seed', shard = se.shot === 'shard', star = se.shot === 'star', lantern = se.shot === 'lantern', ember = se.shot === 'ember';
     this.conLines.material.color.copy(this.pal[3]).lerp(this.pal[2], 0.3);
     this.trails.visible = !bubble; this.bubbleMat.uniforms.c.value.copy(this.pal[3]).lerp(this.pal[1], 0.3);
-    this.seedMat.color.copy(shard ? this.pal[3] : this.pal[1]).lerp(shard ? this.pal[1] : this.pal[3], 0.3); if (star) this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.5); this.seedMat.side = star ? THREE.DoubleSide : THREE.FrontSide; this.trailMat.color.copy(seed ? this.pal[1] : shard ? this.pal[3] : this.pal[2]); if (star) this.trailMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.4); if (lantern) { this.seedMat.color.set('#ffc27a'); this.trailMat.color.set('#ffb46b'); }
-    this.heads.forEach((h, i) => { h.material = bubble ? this.bubbleMat : seed || shard || star || lantern ? this.seedMat : this.headMats[i]; h.geometry = seed ? this.seedGeo : shard ? this.shardGeo : star ? this.starGeo : lantern ? this.lanternGeo : GEO.dot; h.scale.setScalar(1); h.rotation.set(0, 0, 0); });
+    this.seedMat.color.copy(shard ? this.pal[3] : this.pal[1]).lerp(shard ? this.pal[1] : this.pal[3], 0.3); if (star) this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.5); this.seedMat.side = star ? THREE.DoubleSide : THREE.FrontSide; this.trailMat.color.copy(seed ? this.pal[1] : shard ? this.pal[3] : this.pal[2]); if (star) this.trailMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.4); if (lantern) { this.seedMat.color.set('#ffc27a'); this.trailMat.color.set('#ffb46b'); } if (ember) { this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.3); this.trailMat.color.copy(this.pal[1]); }
+    this.heads.forEach((h, i) => { h.material = bubble ? this.bubbleMat : seed || shard || star || lantern || ember ? this.seedMat : this.headMats[i]; h.geometry = seed ? this.seedGeo : shard ? this.shardGeo : star ? this.starGeo : lantern ? this.lanternGeo : ember ? this.emberGeo : GEO.dot; h.scale.setScalar(1); h.rotation.set(0, 0, 0); });
     // Bubbles rise from below, so there is no glowing emitter under the view.
-    this.emitter.visible = !bubble && !seed && !shard && !star && !lantern;
+    this.emitter.visible = !bubble && !seed && !shard && !star && !lantern && !ember;
     const rg = this.retGeos[se.reticle] || this.retGeos.diamond; this.reticles.forEach(r => { r.geometry = rg; });
   }
 
@@ -357,7 +366,8 @@ export class World {
     // In a world with a current (Tidal) everything in the water sways together across the view; the
     // guardian holds still. Lock-on reads this same position, so aiming always matches what you see.
     const [cx, cy] = this.current && t.type !== 'core' ? currentAt(this.t, this.current) : [0, 0];
-    const tx = t.x * SX + cx, ty = t.y * SY + cy;
+    // A target bursting out of the lava (Ember) is drawn below its path until it has risen into place.
+    const tx = t.x * SX + cx, ty = t.y * SY + cy - (t.erupt ? eruptDrop(t.erupt) : 0);
     const x = b.f[0] * d + b.r[0] * tx + b.u[0] * ty;
     const y = b.f[1] * d + b.r[1] * tx + b.u[1] * ty;
     const z = CAM_Z + b.f[2] * d + b.r[2] * tx + b.u[2] * ty + (t.fz || 0);
@@ -412,7 +422,10 @@ export class World {
     const ahead = Math.max(0, Math.cos(d.yaw)), [lx, ly] = this.bend(-60), [nx] = this.bend(-20);
     // In water (Tidal) the camera bobs and drifts slowly, as if hanging in a current.
     const bob = this.bob || 0, bt = this.t;
-    const cp = new THREE.Vector3(Math.sin(bt * 0.37) * 0.3 * bob, pulse * 0.03 + Math.sin(bt * 0.6) * 0.35 * bob, CAM_Z).addScaledVector(r, this.look.x * 0.8).addScaledVector(u, -this.look.y * 0.5);
+    // In the volcano (Ember) the ground shakes on every beat, hardest right on it. It follows the light-pulse
+    // setting, so a player who turns the pulse off also gets a still camera.
+    const sk = (this.sense?.shake || 0) * (this.pulseK / 0.35) * Math.exp(-(view.phase || 0) * 9) * 0.35;
+    const cp = new THREE.Vector3(Math.sin(bt * 0.37) * 0.3 * bob + Math.sin(bt * 71) * sk, pulse * 0.03 + Math.sin(bt * 0.6) * 0.35 * bob + Math.sin(bt * 57 + 1) * sk, CAM_Z).addScaledVector(r, this.look.x * 0.8).addScaledVector(u, -this.look.y * 0.5);
     const tgt = cp.clone().addScaledVector(f, 40).addScaledVector(r, this.look.x * 2).addScaledVector(u, -this.look.y * 1.2);
     tgt.x += lx * 0.12 * ahead; tgt.y += ly * 0.12 * ahead;
     this.camera.position.copy(cp); this.camera.lookAt(tgt);
@@ -496,6 +509,7 @@ export class World {
       else if (rk === 'flake') r.rotation.z = view.t * 0.6;
       else if (rk === 'star') r.rotation.z = Math.sin(view.t * 1.5 + used) * 0.2;
       else if (rk === 'lantern') r.rotation.z = Math.sin(view.t * 2.2 + used) * 0.12;
+      else if (rk === 'flame') { r.rotation.z = Math.sin(view.t * 7 + used * 2) * 0.08; r.scale.y *= 1 + Math.sin(view.t * 11 + used) * 0.06; }
       else r.rotation.z = view.t * 3;
       r.material.opacity = 0.9;
     }
@@ -525,6 +539,7 @@ export class World {
       else if (this.sense?.shot === 'shard') { h.lookAt(end); h.rotateZ(view.t * 9 + k); }
       else if (this.sense?.shot === 'star') { h.quaternion.copy(this.camera.quaternion); h.rotateZ(view.t * 6 + k); }
       else if (this.sense?.shot === 'lantern') h.rotation.set(0, 0, Math.sin(view.t * 8 + k) * 0.35);
+      else if (this.sense?.shot === 'ember') h.rotation.set(view.t * 6 + k, view.t * 4, 0);
       if (!this.trails.visible) { h.scale.setScalar(0.5 + 1.2 * p); h.position.x += Math.sin(p * 14 + k) * 0.35 * (1 - p); h.position.y += Math.cos(p * 11 + k) * 0.25 * (1 - p); }
     });
     for (let k = view.shots.length; k < SHOTS; k++) this.heads[k].visible = false;
