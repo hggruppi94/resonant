@@ -213,3 +213,8 @@ export function shatterPick(t, others, r = 0.7, dz = 30) {
   }
   return best;
 }
+
+// Orbit's constellations: a volley of five or more locked targets draws a constellation and scores half as much
+// again, on top of the beat and full-lock bonuses.
+export const CONSTELLATION_MIN = 5;
+export const constellationMult = (n, sense) => (sense?.constellation && n >= CONSTELLATION_MIN ? 1.5 : 1);

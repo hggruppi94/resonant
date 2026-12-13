@@ -179,3 +179,12 @@ test('a full lock in Frost shatters the nearest plain target beside the one it b
   assert.equal(shatterPick(t, [t, far, behind, locked, boss, shard, near]), near);
   assert.equal(shatterPick(t, [t, far, behind, locked, boss, shard]), null);
 });
+
+test('in Orbit a volley of five or more makes a constellation worth half again', async () => {
+  const { constellationMult } = await import('../src/rules.js');
+  const orbit = { constellation: true };
+  assert.equal(constellationMult(4, orbit), 1);
+  assert.equal(constellationMult(5, orbit), 1.5);
+  assert.equal(constellationMult(8, orbit), 1.5);
+  assert.equal(constellationMult(8, {}), 1);
+});
