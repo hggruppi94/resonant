@@ -1,12 +1,12 @@
 {
   "backdrop": "backdrop.webp",
   "props": {
-    "satellite": "satellite.glb",
-    "asteroid": "asteroid.glb",
-    "beacon": "beacon.glb",
-    "probe": "probe.glb",
-    "crystalmoon": "crystalmoon.glb",
-    "station": "station.glb"
+    "kite": "kite.glb",
+    "musicbox": "musicbox.glb",
+    "cloudhouse": "cloudhouse.glb",
+    "moonswing": "moonswing.glb",
+    "balloon": "balloon.glb",
+    "starjar": "starjar.glb"
   },
   "guardian": "guardian.glb"
 }

@@ -1,12 +1,12 @@
 {
   "backdrop": "backdrop.webp",
   "props": {
-    "streetlamp": "streetlamp.glb",
-    "drone": "drone.glb",
-    "watertank": "watertank.glb",
-    "vending": "vending.glb",
-    "umbrella": "umbrella.glb",
-    "fan": "fan.glb"
+    "paperlantern": "paperlantern.glb",
+    "foodcart": "foodcart.glb",
+    "parasol": "parasol.glb",
+    "steamer": "steamer.glb",
+    "lanternboat": "lanternboat.glb",
+    "lanternpost": "lanternpost.glb"
   },
   "guardian": "guardian.glb"
 }
