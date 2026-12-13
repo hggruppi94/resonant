@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-13: Neon remade as a rainy night market (market, canal, plaza; swung jazz band; lantern shots; moths, sky lanterns) [2026-12_08-14.md; market.js, audio.js, rules.js, stages.js, world.js, life.js, main.js]
 - 2026-12-13: Orbit remade as a storybook night (cloud sea, paper stars, moonrise; lullaby band; constellation bonus) [2026-12_08-14.md; night.js, audio.js, stages.js, world.js, rules.js, main.js]
 - 2026-12-13: Frost remade as an ice cathedral (nave, lake, bell tower; glass band; shard shots; shattering full locks) [2026-12_08-14.md; frost.js, audio.js, stages.js, world.js, rules.js, main.js]
 - 2026-12-13: Phones draw lighter (1.5x, half the light shafts) after Verdant flashed black on Android [2026-12_08-14.md; world.js, scenery.js]

@@ -218,3 +218,13 @@ export function shatterPick(t, others, r = 0.7, dz = 30) {
 // again, on top of the beat and full-lock bonuses.
 export const CONSTELLATION_MIN = 5;
 export const constellationMult = (n, sense) => (sense?.constellation && n >= CONSTELLATION_MIN ? 1.5 : 1);
+
+// Swing (Neon's late-night jazz): every second sixteenth comes a little late, so the beat lilts instead
+// of ticking. t is a time on the straight sixteenth grid counted from lastBeat; on an off sixteenth it
+// moves later by sw of a sixteenth (0 is straight, a third is a soft triplet swing). The band and the shots
+// both use it, so a shot still lands exactly with the music.
+export function swung(t, lastBeat, q, sw = 0) {
+  if (!sw) return t;
+  const k = Math.round((t - lastBeat) / q);
+  return k % 2 ? t + sw * q : t;
+}

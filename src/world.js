@@ -24,6 +24,13 @@ function flakeRing(points = 6, rIn = 0.62) {
   const outer = star(1), inner = star(0.86); outer.holes.push(inner);
   return new THREE.ShapeGeometry(outer);
 }
+// Neon's lock-on ring: a paper lantern's outline, an oval with a cap on top and at the bottom.
+function lanternRing() {
+  const o = new THREE.Shape(); o.absellipse(0, 0, 1.05, 1.25, 0, Math.PI * 2);
+  const h = new THREE.Path(); h.absellipse(0, 0, 0.92, 1.12, 0, Math.PI * 2, true); o.holes.push(h);
+  const cap = y => { const s = new THREE.Shape(); s.moveTo(-0.45, y - 0.09); s.lineTo(0.45, y - 0.09); s.lineTo(0.45, y + 0.09); s.lineTo(-0.45, y + 0.09); s.closePath(); return s; };
+  return new THREE.ShapeGeometry([o, cap(1.3), cap(-1.3)], 24);
+}
 function leafRing() {
   const leaf = (w, h) => { const s = new THREE.Shape(); s.moveTo(0, -h); s.quadraticCurveTo(w, 0, 0, h); s.quadraticCurveTo(-w, 0, 0, -h); return s; };
   const outer = leaf(1.5, 1.35), inner = leaf(1.32, 1.2); outer.holes.push(inner);
@@ -141,7 +148,7 @@ export class World {
     this.heads = Array.from({ length: SHOTS }, () => { const m = new THREE.Mesh(GEO.dot, new THREE.MeshBasicMaterial()); m.visible = false; this.scene.add(m); return m; });
 
     // Lock-on rings: the original spinning diamond, or Tidal's round bubble that wobbles instead of spinning.
-    this.retGeos = { diamond: new THREE.RingGeometry(1, 1.14, 4), bubble: new THREE.RingGeometry(1, 1.07, 40), leaf: leafRing(), flake: flakeRing(), star: flakeRing(5, 0.55) };
+    this.retGeos = { diamond: new THREE.RingGeometry(1, 1.14, 4), bubble: new THREE.RingGeometry(1, 1.07, 40), leaf: leafRing(), flake: flakeRing(), star: flakeRing(5, 0.55), lantern: lanternRing() };
     const retGeo = this.retGeos.diamond;
     this.reticles = Array.from({ length: RETICLES }, () => { const m = new THREE.Mesh(retGeo, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, fog: false })); m.visible = false; m.renderOrder = 5; this.scene.add(m); return m; });
 
@@ -164,6 +171,8 @@ export class World {
     // Star shots (Orbit): a small flat five-pointed star, tumbling on a golden trail.
     const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, r = i % 2 ? 0.15 : 0.34; st[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
     this.starGeo = new THREE.ShapeGeometry(st);
+    // Lantern shots (Neon): a little glowing paper lantern swinging along a warm trail.
+    this.lanternGeo = new THREE.SphereGeometry(0.26, 12, 8).scale(1, 1.2, 1);
     // Constellation lines (Orbit): the locked targets joined up in the order you locked them.
     this.conPos = new Float32Array(RETICLES * 6);
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(this.conPos, 3));
@@ -216,14 +225,16 @@ export class World {
     // Sea snow and forest petals share one drifting field; petals are bigger, pinker and blow sideways.
     const snow = se.motes === 'snow' || se.motes === 'petals', petals = se.motes === 'petals';
     this.streakMesh.visible = !snow; this.snow.visible = snow; this.petals = petals;
+    // Rain (Neon) reuses the streaks, turned to fall straight down instead of rushing past.
+    this.rain = se.motes === 'rain';
     if (snow) { this.snowMat.color.copy(petals ? this.pal[2] : this.pal[3]); this.snowMat.size = petals ? 0.3 : 0.16; this.snowMat.opacity = petals ? 0.7 : 0.5; this.flakes = Array.from({ length: STREAKS }, () => this.newStreak(true)); }
-    const bubble = se.shot === 'bubble', seed = se.shot === 'seed', shard = se.shot === 'shard', star = se.shot === 'star';
+    const bubble = se.shot === 'bubble', seed = se.shot === 'seed', shard = se.shot === 'shard', star = se.shot === 'star', lantern = se.shot === 'lantern';
     this.conLines.material.color.copy(this.pal[3]).lerp(this.pal[2], 0.3);
     this.trails.visible = !bubble; this.bubbleMat.uniforms.c.value.copy(this.pal[3]).lerp(this.pal[1], 0.3);
-    this.seedMat.color.copy(shard ? this.pal[3] : this.pal[1]).lerp(shard ? this.pal[1] : this.pal[3], 0.3); if (star) this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.5); this.seedMat.side = star ? THREE.DoubleSide : THREE.FrontSide; this.trailMat.color.copy(seed ? this.pal[1] : shard ? this.pal[3] : this.pal[2]); if (star) this.trailMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.4);
-    this.heads.forEach((h, i) => { h.material = bubble ? this.bubbleMat : seed || shard || star ? this.seedMat : this.headMats[i]; h.geometry = seed ? this.seedGeo : shard ? this.shardGeo : star ? this.starGeo : GEO.dot; h.scale.setScalar(1); h.rotation.set(0, 0, 0); });
+    this.seedMat.color.copy(shard ? this.pal[3] : this.pal[1]).lerp(shard ? this.pal[1] : this.pal[3], 0.3); if (star) this.seedMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.5); this.seedMat.side = star ? THREE.DoubleSide : THREE.FrontSide; this.trailMat.color.copy(seed ? this.pal[1] : shard ? this.pal[3] : this.pal[2]); if (star) this.trailMat.color.copy(this.pal[2]).lerp(this.pal[3], 0.4); if (lantern) { this.seedMat.color.set('#ffc27a'); this.trailMat.color.set('#ffb46b'); }
+    this.heads.forEach((h, i) => { h.material = bubble ? this.bubbleMat : seed || shard || star || lantern ? this.seedMat : this.headMats[i]; h.geometry = seed ? this.seedGeo : shard ? this.shardGeo : star ? this.starGeo : lantern ? this.lanternGeo : GEO.dot; h.scale.setScalar(1); h.rotation.set(0, 0, 0); });
     // Bubbles rise from below, so there is no glowing emitter under the view.
-    this.emitter.visible = !bubble && !seed && !shard && !star;
+    this.emitter.visible = !bubble && !seed && !shard && !star && !lantern;
     const rg = this.retGeos[se.reticle] || this.retGeos.diamond; this.reticles.forEach(r => { r.geometry = rg; });
   }
 
@@ -428,11 +439,20 @@ export class World {
     this.env.fog.density += (this.realm.fog - this.env.fog.density) * Math.min(1, dt * 1.5);
     this.scene.fog.density = this.env.fog.density * FOG_K;
     for (let i = 0; i < STREAKS; i++) {
-      let s = this.streaks[i]; s.z += dt * speed * 60; if (s.z > CAM_Z + BEHIND) s = this.streaks[i] = this.newStreak(false);
+      let s = this.streaks[i];
+      if (this.rain) {
+        // Rain falls fast and only drifts towards you slowly, as a short slanted line.
+        s.z += dt * speed * 8; s.y -= dt * 45;
+        if (s.z > CAM_Z + BEHIND || s.y < -20) { s = this.streaks[i] = this.newStreak(true); s.y = 18 + Math.random() * 6; }
+        const [ax, ay] = this.bend(s.z);
+        this.streakPos.set([s.x + ax, s.y + ay, s.z, s.x + ax + 0.25, s.y + ay + 1.6, s.z], i * 6);
+        continue;
+      }
+      s.z += dt * speed * 60; if (s.z > CAM_Z + BEHIND) s = this.streaks[i] = this.newStreak(false);
       const z2 = s.z - 1.5 - speed * 2, [ax, ay] = this.bend(s.z), [cx, cy] = this.bend(z2);
       this.streakPos.set([s.x + ax, s.y + ay, s.z, s.x + cx, s.y + cy, z2], i * 6);
     }
-    this.streakMat.opacity = 0.35 + 0.15 * pulse;
+    this.streakMat.opacity = this.rain ? 0.22 + 0.06 * pulse : 0.35 + 0.15 * pulse;
     this.streakMesh.geometry.attributes.position.needsUpdate = true;
     if (this.snow.visible) {
       // Sea snow drifts in slowly, sinks and sways; when it passes you it starts again far off.
@@ -475,6 +495,7 @@ export class World {
       else if (rk === 'leaf') r.rotation.z = 0.6 + Math.sin(view.t * 2 + used) * 0.25;
       else if (rk === 'flake') r.rotation.z = view.t * 0.6;
       else if (rk === 'star') r.rotation.z = Math.sin(view.t * 1.5 + used) * 0.2;
+      else if (rk === 'lantern') r.rotation.z = Math.sin(view.t * 2.2 + used) * 0.12;
       else r.rotation.z = view.t * 3;
       r.material.opacity = 0.9;
     }
@@ -503,6 +524,7 @@ export class World {
       if (this.sense?.shot === 'seed') h.rotation.set(view.t * 7 + k, view.t * 5, 0);
       else if (this.sense?.shot === 'shard') { h.lookAt(end); h.rotateZ(view.t * 9 + k); }
       else if (this.sense?.shot === 'star') { h.quaternion.copy(this.camera.quaternion); h.rotateZ(view.t * 6 + k); }
+      else if (this.sense?.shot === 'lantern') h.rotation.set(0, 0, Math.sin(view.t * 8 + k) * 0.35);
       if (!this.trails.visible) { h.scale.setScalar(0.5 + 1.2 * p); h.position.x += Math.sin(p * 14 + k) * 0.35 * (1 - p); h.position.y += Math.cos(p * 11 + k) * 0.25 * (1 - p); }
     });
     for (let k = view.shots.length; k < SHOTS; k++) this.heads[k].visible = false;
