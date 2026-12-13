@@ -39,6 +39,35 @@ export class Music {
     s.buffer = this.noise; f.type = type; f.frequency.value = freq; s.connect(f); f.connect(v); v.connect(this.master);
     v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(1e-4, t + dur); s.start(t); s.stop(t + dur + 0.05);
   }
+  // A kalimba-like pluck: a pure tone with a quick, bright overtone that dies first, like a struck tine.
+  pluck(m, t, dur, vol, wet = true) {
+    this.tone(m, t, dur, 'sine', vol, wet);
+    this.tone(m + 29, t, dur * 0.12, 'sine', vol * 0.22, wet);
+  }
+  // A bubble: a sine that rises in pitch as it pops. Underwater, this is the drum kit.
+  bubble(m, t, vol, dur = 0.1, rise = 12) {
+    const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(mf(m), t); o.frequency.exponentialRampToValueAtTime(mf(m + rise), t + dur);
+    o.connect(v); v.connect(this.master); v.connect(this.send);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + 0.006); v.gain.exponentialRampToValueAtTime(1e-4, t + dur);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  // A slow, soft pad (or, with m1, a long glide like a whale's call): it fades in instead of
+  // starting with a strike, and is filtered dark, as sound is under water.
+  pad(m, t, dur, vol, m1 = m, lp = 900) {
+    const ac = this.ac, o = ac.createOscillator(), f = ac.createBiquadFilter(), v = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(mf(m), t); if (m1 !== m) o.frequency.exponentialRampToValueAtTime(mf(m1), t + dur * 0.8);
+    f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); f.connect(v); v.connect(this.master); v.connect(this.send);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + dur * 0.35); v.gain.linearRampToValueAtTime(0, t + dur);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  // The sea itself: filtered noise that swells in and out over a bar.
+  swell(t, dur, vol) {
+    const ac = this.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 420; s.connect(f); f.connect(v); v.connect(this.master);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + dur * 0.5); v.gain.linearRampToValueAtTime(0, t + dur);
+    s.start(t); s.stop(t + dur + 0.05);
+  }
   kick(t) {
     const ac = this.ac, o = ac.createOscillator(), v = ac.createGain();
     o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
@@ -47,17 +76,13 @@ export class Music {
   }
   deg(d) { return degToMidi(this.stage, d); }
 
+  // Each world plays its own band (BANDS below), picked by stage.sense.band. The clock, the key
+  // and the chords are shared, so every band stays in time with the shots whatever it sounds like.
+  get band() { return BANDS[this.stage?.sense?.band] || BANDS.synth; }
   step(s, t) {
-    const q = sixteenth(this.stage.bpm), L = this.layer;
     if (s === 0) this.chord = chordForBar(this.bar);
-    const c = this.chord;
     if (s % 4 === 0) this.beats.push(t);
-    if (s % 4 === 0 && (L >= 1 || s % 8 === 0)) this.kick(t);
-    if (L >= 1 && s % 4 === 2) this.hiss(t, 0.12, 0.05, 'highpass', 7000);
-    if (L >= 2 && s % 2 === 1) this.hiss(t, 0.04, 0.03, 'highpass', 9000);
-    if (s === 0 || s === 6 || s === 10) this.tone(this.deg(c) - 12, t, q * (s === 0 ? 5 : 3), 'sawtooth', 0.1, false, 520);
-    if (s === 0) (L >= 2 ? [0, 2, 4] : [0, 4]).forEach(k => this.tone(this.deg(c + k), t, q * 16, 'sine', 0.045, true));
-    if (L >= 3 && s % 2 === 1) this.tone(this.deg(c + [0, 2, 4, 7][(s >> 1) % 4]) + 12, t, q * 0.9, 'triangle', 0.03, true);
+    this.band.step.call(this, s, t, this.layer, this.chord, sixteenth(this.stage.bpm));
     // Soft play's creative stones are scheduled from here, so they loop on the song's own clock.
     this.onStep?.(s, t);
   }
@@ -85,8 +110,49 @@ export class Music {
     return Math.min(1, Math.max(0, (this.now - this.lastBeat) / bd));
   }
 
-  blip(n) { if (this.ac) this.tone(this.deg(this.chord + n * 2) + 24, this.now, 0.09, 'sine', 0.05); }
-  note(d, t) { const m = this.deg(d) + 12; this.tone(m, t, 0.5, 'triangle', 0.15, true); this.tone(m + 12, t, 0.3, 'sine', 0.04, true); }
+  blip(n) { if (this.ac) this.band.blip.call(this, this.deg(this.chord + n * 2) + 24, this.now); }
+  note(d, t) { this.band.note.call(this, this.deg(d) + 12, t); }
   hurt() { if (this.ac) this.hiss(this.now, 0.35, 0.4, 'lowpass', 1400); }
   boom() { if (this.ac) this.hiss(this.now, 0.4, 1.4, 'lowpass', 3000); }
 }
+
+// The bands. Each is called with the Music as `this`, on every sixteenth: s is the step in the bar
+// (0-15), L the music layer (0-3, rising with the combo), c the bar's chord root as a scale degree
+// and q the length of a sixteenth. note() is a shot landing and blip() a new lock, so every world's
+// shots sound like its own instruments.
+const BANDS = {
+  // The original electronic band: kick, hi-hats, saw bass, sine pad and a triangle arpeggio.
+  // Cipher keeps it; the other worlds move to their own bands one at a time.
+  synth: {
+    step(s, t, L, c, q) {
+      if (s % 4 === 0 && (L >= 1 || s % 8 === 0)) this.kick(t);
+      if (L >= 1 && s % 4 === 2) this.hiss(t, 0.12, 0.05, 'highpass', 7000);
+      if (L >= 2 && s % 2 === 1) this.hiss(t, 0.04, 0.03, 'highpass', 9000);
+      if (s === 0 || s === 6 || s === 10) this.tone(this.deg(c) - 12, t, q * (s === 0 ? 5 : 3), 'sawtooth', 0.1, false, 520);
+      if (s === 0) (L >= 2 ? [0, 2, 4] : [0, 4]).forEach(k => this.tone(this.deg(c + k), t, q * 16, 'sine', 0.045, true));
+      if (L >= 3 && s % 2 === 1) this.tone(this.deg(c + [0, 2, 4, 7][(s >> 1) % 4]) + 12, t, q * 0.9, 'triangle', 0.03, true);
+    },
+    note(m, t) { this.tone(m, t, 0.5, 'triangle', 0.15, true); this.tone(m + 12, t, 0.3, 'sine', 0.04, true); },
+    blip(m, t) { this.tone(m, t, 0.09, 'sine', 0.05); },
+  },
+  // Tidal, the deep dive: no drum kit at all. The sea swells under a dark pad, a soft round bass
+  // breathes on the bar, bubbles keep the time, a kalimba picks out the chord and a muffled
+  // marimba answers it; now and then a whale calls far off. Shots pop like bubbles and ring like tines.
+  reef: {
+    step(s, t, L, c, q) {
+      if (s === 0) {
+        this.swell(t, q * 16, 0.07);
+        (L >= 2 ? [0, 2, 4] : [0, 4]).forEach(k => this.pad(this.deg(c + k), t, q * 18, 0.04));
+        // Every fourth bar a whale calls: one long glide down, far away in the echo.
+        if (this.bar % 4 === 3) this.pad(this.deg(c + 7) + 12, t + q * 4, q * 14, 0.025, this.deg(c + 4) + 12, 1400);
+      }
+      if (s === 0 || s === 10) this.tone(this.deg(c) - 12, t, q * 6, 'sine', 0.13, false, 300);
+      if (L >= 1 && (s === 4 || s === 12)) this.bubble(this.deg(c) + 12, t, 0.05, 0.07, 7);
+      if (L >= 1 && s % 4 === 2) this.hiss(t, 0.025, 0.08, 'bandpass', 2400);
+      if (L >= 2 && s % 2 === 0) this.pluck(this.deg(c + [0, 2, 4, 7, 4, 2, 0, 4][(s >> 1) % 8]) + 12, t, q * 3, 0.045);
+      if (L >= 3 && s % 4 === 3) this.tone(this.deg(c + [4, 7, 9, 11][(s >> 2) % 4]) + 12, t, q * 2, 'triangle', 0.04, true, 1800);
+    },
+    note(m, t) { this.bubble(m - 5, t, 0.09, 0.08, 5); this.pluck(m, t + 0.02, 0.6, 0.12); },
+    blip(m, t) { this.bubble(m - 12, t, 0.04, 0.06, 9); },
+  },
+};

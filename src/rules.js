@@ -186,3 +186,13 @@ export function bump(hearts, invincible, sinceHurt) {
 
 // The song grows as the lights come back: drums at 2 lights, more at 5, everything once all 8 are lit.
 export const softLayer = lights => (lights >= SOFT.LIGHTS ? 3 : lights >= 5 ? 2 : lights >= 2 ? 1 : 0);
+
+// ---- Senses ----
+
+// Tidal's current: everything in the water sways together, slowly, side to side and a little up and
+// down, so you lead your aim the way a diver does. k is the world's sense.current (0 is still water).
+// Returns the offset in world units; it never goes past 1.5k and changes slowly enough to follow.
+export const currentAt = (t, k) => [
+  k * (1.0 * Math.sin(t * 0.45) + 0.35 * Math.sin(t * 1.1 + 1)),
+  k * 0.5 * Math.sin(t * 0.33 + 2),
+];

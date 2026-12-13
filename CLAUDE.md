@@ -33,6 +33,9 @@ Read this first in every session so each one builds on the last instead of start
   pastel sky and the goo shapes (castles, dripping isles, melting cubes, the goo drop). Used by the `goo` and
   `drift` realms, Opal's bubbles and its melting-cube set piece. A realm can set `glare` (bloom threshold) and
   `dim` ([brightness, saturation] of the env pass); Opal's daylight realms use them so the sky stays pastel.
+- `src/sea.js`: Tidal's underwater realms (kelp, trench, moonpool). Each world's `sense` in stages.js picks its
+  band (audio.js `BANDS`), motes, shots, lock rings, camera bob, current and font; worlds move off the shared
+  tech look one at a time (Hayden, Dec 13), and Cipher keeps it.
 - `src/life.js`: each world's living creatures and its once-a-ride set piece (`stage.life` in stages.js).
 - `src/steer.js`: edge steering: the aim pushed into the outer 30% of the view turns the camera on top of the
   wave's view, then eases back. Pure, so node tests it. Ride modes only; soft play has its own free movement.

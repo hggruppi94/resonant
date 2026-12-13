@@ -6,6 +6,7 @@
 // walls, the ceiling or behind.
 import * as THREE from 'three';
 import { ART, propMesh, backdrop } from './art.js';
+import { SEA_REALMS } from './sea.js';
 import { gooMaterial, bubbleMaterial, beadMaterial, seaHeight, gooSky, gooRibbons, castleGeo, islandGeo, meltCubeGeo, archGeo, bridgeGeo, mushroomGeo, loopSpireGeo, clumpGeo, fallMaterial, tick } from './goo.js';
 
 const CAM_Z = 8;
@@ -333,6 +334,9 @@ const BUILDERS = {
       [...isles, cubes, bubbles].forEach(m => { m.instanceMatrix.needsUpdate = true; });
     } };
   },
+
+  // Tidal's underwater realms live in sea.js.
+  ...SEA_REALMS,
 };
 
 // Each world's own props drift past on every side, well outside the play area, in whichever realm
@@ -363,12 +367,13 @@ function decor(world, pal) {
 
 // world is the stage's own art (WORLD_ART[stage.id]), when it has been made.
 export function buildRealm(name, pal, world) {
-  const r = (BUILDERS[name] || BUILDERS.conduit)(pal);
+  const r = (BUILDERS[name] || BUILDERS.conduit)(pal, world);
   r.name = name;
   // The world's own backdrop wins over the realm's, recoloured to the stage, so each world has its own sky.
-  const bd = backdrop(world?.backdrop ? world : ART[name], pal);
+  // A realm with its own sky and its own placing of the world's props (Tidal's underwater realms) skips both.
+  const bd = r.noBackdrop ? null : backdrop(world?.backdrop ? world : ART[name], pal);
   if (bd) { if (name === 'prism') bd.position.z = -8; r.group.add(bd); }
-  const d = decor(world, pal);
+  const d = r.noDecor ? null : decor(world, pal);
   if (d) {
     // The open realms that sit still (prism, orrery) carry their group at the camera; decor rides the path, so undo that.
     d.group.position.z = -r.group.position.z; r.group.add(d.group);

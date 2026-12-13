@@ -162,6 +162,9 @@ function applyStage() {
   });
   // The palette goes on the root, not just the stage, so the page around the game takes on the world's colours.
   stage.palette.forEach((c, i) => document.documentElement.style.setProperty('--w' + i, c));
+  // Each world can bring its own lettering (Tidal's is soft and round); the rest keep Unbounded.
+  document.body.style.setProperty('--hud', stage.sense?.font ? `'${stage.sense.font}'` : 'Unbounded');
+  document.body.dataset.reticle = stage.sense?.reticle || 'diamond';
 }
 function showReady() {
   state = 'ready'; applyStage(); $('wv').textContent = 'Ready'; $('bb').hidden = true;
@@ -416,8 +419,8 @@ function step(dt, noRender = false) {
   // In the menus the camera looks around the tunnel on its own, a new direction every 9 seconds.
   if (state !== 'play' && state !== 'pause') {
     view = ['ahead', 'right', 'behind', 'left', 'up'][Math.floor(t / 9) % 5];
-    // The menus tour every realm through portals, one every 14 seconds.
-    const tour = REALMS[Math.floor(t / 14) % REALMS.length];
+    // The menus tour the chosen world's own realms through portals, one every 14 seconds.
+    const own = [...new Set([...stage.realms, stage.lair])], tour = own[Math.floor(t / 14) % own.length];
     if (tour !== world.realmName) world.portalTo(tour, view);
   }
   world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, view, noRender, steer: state === 'play' && !REC });
