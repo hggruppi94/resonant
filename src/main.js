@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -29,7 +29,7 @@ window.__app = { renderer: world.renderer, world, adv };
 
 // Missed targets waiting to sprout again (Verdant), gathered during the update and spawned after it.
 const sprouted = [];
-let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0;
+let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0, bossClock = 0, bossPhase = 0, bossVolley = 0, bossCall = 0;
 // artReady: this world's own art (and so its guardian model) has arrived. artHold: how much longer the
 // guardian will wait for it before rising as the plain core instead.
 let artReady = false, artHold = 0;
@@ -115,7 +115,7 @@ function startBoss() {
 function spawnBoss() {
   boss = spawn('core', 0, 0, { z: BOSS_Z, vz: 0 }); boss.hp = boss.max = Math.round(HP.core * diff * (REC ? 3 : 1)); boss.shield = true; // A recorded fight is longer, so it lasts long enough to show.
   for (let i = 0; i < 6; i++) { const p = spawn('petal', 0, 0, { z: BOSS_Z + 1, vz: 0 }); p.ang = i / 6 * Math.PI * 2; }
-  bossT = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
+  bossT = 0; bossClock = 0; bossPhase = 0; bossVolley = 0; bossCall = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
 }
 function damage() {
   if (REC) { flash = 1; return; }
@@ -387,8 +387,29 @@ function update(dt) {
     if (boss && !boss.dead) {
       boss.shield = targets.some(t => t.type === 'petal' && !t.dead);
       bossT += dt;
-      // One shard every four beats, slow enough (about two seconds out) to lock and pop.
-      if (bossT > (60 / stage.bpm) * 4 / Math.min(1.4, diff)) { bossT = 0; spawn('shard', boss.x, boss.y, { z: BOSS_Z + 2, vz: speedOf() * 190 }); }
+      // The guardian moves its own way (GUARD in rules.js), and fights in three phases as its health falls:
+      // calm, then angry (faster, lunging at you, its petals grow back once), then desperate (it calls in its
+      // world's enemies). Its volleys come every four, three, then two beats, in its own shape.
+      const beat = 60 / stage.bpm, g = GUARD[stage.id] || GUARD.tidal, ph = guardianPhase(boss.hp, boss.max);
+      bossClock += dt;
+      if (ph > bossPhase) {
+        bossPhase = ph; flash = 0.6; music.boom(); pad.rumble(0.6, 0.5, 300);
+        toast(ph === 1 ? `${stage.boss} is angry!` : `${stage.boss} calls for help!`);
+        if (ph === 1) for (let i = 0; i < 3; i++) { const p = spawn('petal', boss.x, boss.y, { z: boss.z + 1, vz: 0 }); p.ang = i / 3 * Math.PI * 2; }
+      }
+      const gp = guardianPos(stage.id, bossClock, beat, bossPhase); boss.gx = gp.x; boss.gy = gp.y; boss.z = BOSS_Z + gp.dz;
+      if (bossT > beat * VOLLEY_BEATS[bossPhase] / Math.min(1.4, diff)) {
+        bossT = 0;
+        for (const v of guardianVolley(g.attack, bossPhase, bossVolley++)) {
+          const s = spawn('shard', v.abs ? v.dx : boss.x + v.dx, v.abs ? v.dy : boss.y + v.dy, { z: boss.z + 2, vz: speedOf() * 190, vx: v.vx, vy: v.vy });
+          s.free = !v.aim;
+        }
+      }
+      // Desperate: one of the world's own enemies every two bars, from beside the guardian.
+      if (bossPhase === 2 && stage.enemy && (bossCall += dt) > beat * 8) {
+        bossCall = 0; const kinds = [stage.enemy, ...(stage.foes || [])], k = kinds[Math.floor(Math.random() * kinds.length)];
+        spawn('sig', boss.x + (Math.random() - 0.5), boss.y, { z: boss.z + 3, vz: speedOf() * 120, sig: k });
+      }
       $('bf').style.width = (boss.hp / boss.max * 100) + '%';
     }
     for (let i = shots.length - 1; i >= 0; i--) {
@@ -411,8 +432,9 @@ function update(dt) {
   for (const t of targets) {
     if (t.dead || t.gone) continue;
     t.rot += t.spin * dt;
-    if (t.type === 'petal' && boss) { t.ang += dt * 0.9; t.x = boss.x + Math.cos(t.ang) * 0.95; t.y = boss.y + Math.sin(t.ang) * 0.75; continue; }
-    if (t.type === 'core') { t.x = Math.sin(now * 0.5) * 0.45; t.y = Math.cos(now * 0.37) * 0.25; continue; }
+    if (t.type === 'petal' && boss) { t.ang += dt * 0.9 * (1 + bossPhase * 0.5); t.x = boss.x + Math.cos(t.ang) * 0.95; t.y = boss.y + Math.sin(t.ang) * 0.75; t.z = boss.z + 1; continue; }
+    // The guardian eases toward where its move puts it (set above), so jumps read as quick glides, not pops.
+    if (t.type === 'core') { const k = Math.min(1, dt * 6); t.x += ((t.gx ?? 0) - t.x) * k; t.y += ((t.gy ?? 0) - t.y) * k; continue; }
     if (t.sig) {
       sigMove(t, dt, music.phase());
       // A bud nobody popped bursts into three notes as it nears.
@@ -423,7 +445,7 @@ function update(dt) {
       }
     }
     if (t.va) { const a = Math.atan2(t.y, t.x) + t.va * dt, r = Math.hypot(t.x, t.y); t.x = Math.cos(a) * r; t.y = Math.sin(a) * r; }
-    if (t.type === 'shard') { t.x *= 1 - dt * 0.6; t.y *= 1 - dt * 0.6; }
+    if (t.type === 'shard' && !t.free) { t.x *= 1 - dt * 0.6; t.y *= 1 - dt * 0.6; }
     // Opal's drips bounce off the bottom of the view instead of falling out of it.
     if (t.bounce && t.y < -1 && t.vy < 0) t.vy = -t.vy * 0.8;
     t.x += t.vx * dt; t.y += t.vy * dt; t.z += t.vz * dt;
