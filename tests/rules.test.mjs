@@ -254,3 +254,19 @@ test('the newer foes move to the beat', async () => {
     assert.ok(Math.abs(t.x) <= 1.8 && Math.abs(t.y) <= 1.2 && Number.isFinite(t.x + t.y), sig);
   }
 });
+
+test('every guardian moves, lunges when angry, and fires its own volleys', async () => {
+  const { GUARD, guardianPos, guardianPhase, guardianVolley } = await import('../src/rules.js');
+  assert.deepEqual([guardianPhase(100, 100), guardianPhase(50, 100), guardianPhase(10, 100)], [0, 1, 2]);
+  for (const s of STAGES) {
+    assert.ok(GUARD[s.id], s.id);
+    const ps = Array.from({ length: 200 }, (_, i) => guardianPos(s.id, i * 0.1, 0.5, 0));
+    const span = Math.max(...ps.map(p => p.x)) - Math.min(...ps.map(p => p.x));
+    assert.ok(span > 0.8, `${s.id} moves (${span.toFixed(2)})`);
+    assert.ok(ps.every(p => Math.abs(p.x) <= 1.3 && p.y >= -1.1 && p.y <= 0.8 && p.dz === 0), s.id);
+    const angry = Array.from({ length: 200 }, (_, i) => guardianPos(s.id, i * 0.05, 0.5, 1));
+    assert.ok(Math.max(...angry.map(p => p.dz)) > 10, `${s.id} lunges`);
+    const v0 = guardianVolley(GUARD[s.id].attack, 0), v2 = guardianVolley(GUARD[s.id].attack, 2);
+    assert.ok(v0.length >= 1 && v2.length > v0.length, s.id);
+  }
+});

@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-14: Guardians move, lunge and attack in their own way, in three phases [2026-12_08-14.md; rules.js, main.js]
 - 2026-12-14: A crafted aim reticle per world with lock pips and beat pulse; lock rings get an ornament and snap-in [2026-12_08-14.md; reticle.js, world.js, main.js, index.html]
 - 2026-12-14: Two new enemies and two own wave patterns per world (16 each); waves mix two patterns [2026-12_08-14.md; stages.js, rules.js, main.js, world.js]
 - 2026-12-14: Asset catalog doc of all models, backdrops, bands, trailer drafts and review images [2026-12_08-14.md; docs only]
