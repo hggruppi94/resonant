@@ -107,9 +107,12 @@ export const sigPool = (stage, wave) => stage.enemy ? [stage.enemy, ...(stage.fo
 // One wave's spawn list. x is roughly -1.6..1.6 and y -1..1 (scaled to the world by the
 // caller), at is seconds into the wave. rand is injected so tests can fix the seed.
 // A wave of two patterns ('a+b') takes turns between them, six notes at a time.
-export function buildWave(stage, wave, diff, rand = Math.random) {
-  const pats = stage.waves[wave % 4].split('+');
-  const n = Math.round((9 + wave * 2) * (stage.density || 1) * diff);
+// Hayden asked for "more consistent waves", so a wave is a little fuller than before and no pause inside it
+// runs past about a beat and a half: patterns that used to wait between groups now flow into the next.
+// mix overrides the stage's own pattern mix for this wave (a ride plan shuffles them, see ridePlan).
+export function buildWave(stage, wave, diff, rand = Math.random, mix) {
+  const pats = (mix || stage.waves[wave % 4]).split('+');
+  const n = Math.round((11 + wave * 3) * (stage.density || 1) * diff);
   const gap = (60 / stage.bpm) / Math.min(1.8, diff);
   const pool = sigPool(stage, wave);
   const out = [];
@@ -118,7 +121,7 @@ export function buildWave(stage, wave, diff, rand = Math.random) {
   for (let i = 0; i < n; i++) {
     const [p, step] = place(pats[Math.floor(i / 6) % pats.length], i, n, gap, r);
     const e = { at, type: 'note', ...p };
-    at += step;
+    at += Math.min(step, gap * 1.5);
     const roll = rand();
     if (roll < 0.07) e.type = 'seed';
     // About one in six notes is one of the world's enemies, a little more each wave.
@@ -386,4 +389,27 @@ export function guardianVolley(attack, phase, n = 0) {
   else if (attack === 'grid') for (let i = 0; i < 2 + k; i++) out.push({ dx: -1.2 + 0.8 * (i % 4), dy: 0.6 - 0.6 * Math.floor(i / 4), vx: 0, vy: 0, aim: false, abs: true });
   else for (let i = 0; i < k; i++) out.push({ dx: (i - (k - 1) / 2) * 0.3, dy: 0, vx: 0, vy: 0, aim: true });
   return out;
+}
+
+// ---- Random rides (Hayden, Dec 14: "more immersion and unpredictable ... randomized patterns, direction changes") ----
+
+// A fresh plan for one ride: each wave's pattern mix is drawn from the world's own patterns and the shared four,
+// the camera directions are shuffled, and from the second wave on each wave turns once more partway through
+// (turn: the second direction, at: how far through the wave, 0.35..0.65). rand is injected so a recording or a
+// test can fix it. The world's own patterns always lead, so a world still feels like itself.
+const SHARED = ['rain', 'stream', 'spiral', 'bloom'];
+export function ridePlan(stage, rand = Math.random) {
+  const own = [...new Set(stage.waves.flatMap(w => w.split('+')).filter(p => !SHARED.includes(p)))];
+  const pick = a => a[Math.floor(rand() * a.length)];
+  const dirs = ['ahead', 'right', 'left', 'up', 'behind'];
+  const views = [...stage.views];
+  for (let i = views.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [views[i], views[j]] = [views[j], views[i]]; }
+  const waves = [], turns = [];
+  for (let w = 0; w < 4; w++) {
+    const a = own.length ? pick(own) : pick(SHARED);
+    let b = rand() < 0.5 && own.length > 1 ? pick(own) : pick(SHARED); if (b === a) b = pick(SHARED.filter(x => x !== a));
+    waves.push(a + '+' + b);
+    turns.push(w === 0 ? null : { to: pick(dirs.filter(d => d !== views[w])), at: 0.35 + rand() * 0.3 });
+  }
+  return { waves, views, turns };
 }

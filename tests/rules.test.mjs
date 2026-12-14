@@ -270,3 +270,25 @@ test('every guardian moves, lunges when angry, and fires its own volleys', async
     assert.ok(v0.length >= 1 && v2.length > v0.length, s.id);
   }
 });
+
+test('every ride is planned afresh: own patterns lead, directions shuffle, later waves turn partway', async () => {
+  const { ridePlan, buildWave, seeded } = await import('../src/rules.js');
+  for (const s of STAGES) {
+    const plans = Array.from({ length: 12 }, (_, i) => ridePlan(s, seeded(i + 1)));
+    assert.ok(new Set(plans.map(p => p.waves.join() + p.views.join())).size > 6, s.id);
+    for (const p of plans) {
+      assert.ok(validateStage({ ...s, waves: p.waves, views: p.views }).length === 0, s.id);
+      assert.equal(p.turns[0], null);
+      for (const t of p.turns.slice(1)) { assert.ok(t.at >= 0.35 && t.at <= 0.65); assert.ok(VIEWS[t.to]); }
+      p.waves.forEach((m, w) => { const [a, b] = m.split('+'); assert.notEqual(a, b); assert.ok(buildWave(s, w, 1, seeded(2), m).length > 8); });
+    }
+  }
+});
+
+test('waves flow without long pauses', async () => {
+  const { buildWave, seeded } = await import('../src/rules.js');
+  for (const s of STAGES) for (let w = 0; w < 4; w++) {
+    const notes = buildWave(s, w, 1, seeded(5)).filter(e => e.type !== 'shard');
+    for (let i = 1; i < notes.length; i++) assert.ok(notes[i].at - notes[i - 1].at <= 1.5 * 60 / s.bpm + 1e-9, `${s.id} ${w}`);
+  }
+});
