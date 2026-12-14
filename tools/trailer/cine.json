@@ -1,7 +1,7 @@
 {
-  "about": "The cinematic cut (draft 3, scored dreamlike in draft 5): 120 BPM, so a bar is 2 s and cuts land on bars or beats. Times are seconds on the trailer's clock. Each clip's capture line is what capture.mjs was given (stage wave seconds layer warm-up), with SHOT and SLOW. 'skip' starts that many seconds later in the take; 'mute' drops a take's own sound (slow-motion takes).",
+  "about": "The cinematic cut (draft 3, scored dreamlike in draft 5, one smooth score with the takes silent in draft 6): 120 BPM, so a bar is 2 s and cuts land on bars or beats. Times are seconds on the trailer's clock. Each clip's capture line is what capture.mjs was given (stage wave seconds layer warm-up), with SHOT and SLOW. 'skip' starts that many seconds later in the take; 'mute' drops a take's own sound (slow-motion takes).",
   "length": 56,
-  "clipAudio": "lowpass=f=2400,aecho=0.8:0.7:240|480|720:0.32|0.2|0.12,volume=0.55",
+  "clipAudio": "off",
   "titles": [
     { "name": "open", "kind": "open", "at": 0, "len": 6 },
     { "name": "card1", "kind": "card", "text": "EIGHT WORLDS", "at": 18, "len": 2 },
@@ -25,10 +25,10 @@
   ],
   "vo": [["vo1", 6.6], ["vo2", 20.2], ["vo3", 24.2], ["vo4", 30.6], ["vo5", 51.1]],
   "score": [
-    ["bed", 0, 56, 0.035], ["volley", 0.6, "soft"], ["box", 6, 12, 0.022],
-    ["chime", 10], ["chime", 14], ["bloom", 18], ["chime", 20], ["chime", 22], ["bloom", 24],
-    ["chime", 26], ["chime", 28], ["bloom", 30, 0.8], ["air", 31, 2], ["bloom", 32],
-    ["glow", 34, 6], ["breath", 34, 6], ["air", 38, 2], ["bloom", 40, 1.4], ["box", 44, 4, 0.018],
+    ["bed", 0, 56, 0.04], ["volley", 0.6, "soft"], ["box", 6, 28, 0.02],
+    ["groove", 10, 8, 0.6], ["groove", 18, 16, 1],
+    ["chime", 10], ["chime", 14], ["bloom", 18], ["bloom", 24], ["bloom", 30, 0.8], ["bloom", 32],
+    ["glow", 34, 6], ["bloom", 40, 1.4], ["groove", 40, 8, 1], ["box", 40, 8, 0.018],
     ["volley", 48, "soft"], ["box", 50, 6, 0.02]
   ]
 }

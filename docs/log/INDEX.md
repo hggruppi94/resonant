@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-14: Trailer draft 6, one smooth score, takes silent [2026-12_08-14.md; tools/trailer/cine.json]
 - 2026-12-13: Trailer draft 5 with a dreamlike score [2026-12_08-14.md; tools/trailer/titles.mjs]
 - 2026-12-13: Trailer draft 4 with a Kokoro am_onyx voiceover [2026-12_08-14.md; tools/trailer/cine.json]
 - 2026-12-13: Cinematic trailer draft 3: #record film shots, animated titles, cine.mjs; HUD-less mode (H) [2026-12_08-14.md; main.js, world.js, index.html, tools/trailer]
