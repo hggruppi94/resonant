@@ -6,7 +6,14 @@ export const BEAT_WINDOW = 0.09; // seconds either side of a beat that still cou
 export const POINTS = { note: 100, big: 300, petal: 150, core: 2500, seed: 50, shard: 75, sig: 200 };
 export const HP = { note: 1, big: 3, petal: 2, core: 18, seed: 1, shard: 1, sig: 1 };
 // A world's own enemy ('sig' targets): how many locks it takes. Everything else about it is in sigMove.
-export const SIG_HP = { splitter: 1, bloomer: 1, shell: 2, orbiter: 1, blinker: 1, flare: 1, glitch: 1, drop: 1 };
+export const SIG_HP = { splitter: 1, bloomer: 1, shell: 2, orbiter: 1, blinker: 1, flare: 1, glitch: 1, drop: 1,
+  eel: 1, puffer: 1, vine: 1, dandelion: 1, snowflake: 1, icicle: 1, comet: 1, binary: 1,
+  umbrella: 1, dancers: 1, bomb: 1, swarm: 1, firewall: 1, worm: 1, bubble: 1, gummy: 1 };
+// Enemies that come as a group: how many members. Each member is its own target (seg 0, 1, ...), and
+// sigMove places it from the group's shared centre, so the group moves as one.
+export const GROUP = { eel: 4, vine: 5, binary: 2, dancers: 2, swarm: 5, firewall: 4, worm: 4, gummy: 2 };
+// Enemies that hurt if they get past, like a shard. They are drawn red, the colour that means danger.
+export const HURTS = ['flare', 'icicle'];
 // The depth at which an untouched bud bursts open into three notes.
 export const BLOOM_Z = -55;
 
@@ -55,23 +62,71 @@ export function direct(diff, ws) {
 
 // One wave's spawn list. x is roughly -1.6..1.6 and y -1..1 (scaled to the world by the
 // caller), at is seconds into the wave. rand is injected so tests can fix the seed.
+// Where one note of a pattern starts and how long until the next: i counts notes in the wave, n is
+// the wave's size and gap one beat (shortened by the director). The four shared patterns come first,
+// then each world's own two. Every start stays inside x -1.6..1.6 and y -1..1.
+const CONSTELLATION = [[-1, 0.4], [-0.6, 0.6], [-0.2, 0.45], [0.2, 0.55], [0.45, 0.15], [0.95, 0.25], [0.75, -0.3]];
+function place(pat, i, n, gap, r) {
+  const e = { x: 0, y: 0, vx: 0, vy: 0, va: 0 };
+  let step = gap;
+  if (pat === 'rain') { e.x = r(-1.6, 1.6); e.y = r(-1, 1); step = gap * 1.1; }
+  else if (pat === 'stream') { e.x = -1.6 + 3.2 * (i / Math.max(1, n - 1)); e.y = Math.sin(i * 0.6) * 0.7; step = gap * 0.5; }
+  else if (pat === 'spiral') { const a = i * 0.75; e.x = Math.cos(a) * 1.3; e.y = Math.sin(a) * 0.85; e.va = 0.5; step = gap * 0.6; }
+  else if (pat === 'bloom') { const k = Math.floor(i / 6), a = (i % 6) / 6 * Math.PI * 2 + k; e.x = Math.cos(a) * 0.35; e.y = Math.sin(a) * 0.35; e.vx = Math.cos(a) * 0.18; e.vy = Math.sin(a) * 0.12; step = i % 6 === 5 ? gap * 3 : 0; }
+  // Tidal: a shoal that turns together, and rows that rise and fall like a swell.
+  else if (pat === 'school') { e.x = Math.sin(i * 0.35) * 1.1 + r(-0.25, 0.25); e.y = Math.cos(i * 0.27) * 0.5 + r(-0.2, 0.2); e.vx = Math.cos(i * 0.35) * 0.25; step = gap * 0.45; }
+  else if (pat === 'swell') { const k = i % 6; e.x = -1.5 + 0.6 * k; e.y = Math.sin(k * 0.9 + Math.floor(i / 6)) * 0.6; e.vy = Math.cos(k * 0.9) * 0.2; step = k === 5 ? gap * 2 : gap * 0.25; }
+  // Verdant: clusters falling from the canopy, and tendrils curling in from both edges.
+  else if (pat === 'canopy') { const c = Math.floor(i / 3); e.x = Math.sin(c * 2.4) * 1.2 + r(-0.25, 0.25); e.y = 0.9; e.vy = -0.28; step = i % 3 === 2 ? gap * 1.6 : gap * 0.15; }
+  else if (pat === 'creeper') { const side = i % 2 ? 1 : -1; e.x = side * 1.55; e.y = Math.sin(i * 0.8) * 0.7; e.vx = -side * 0.3; e.va = side * 0.25; step = gap * 0.6; }
+  // Frost: a six-armed crystal that turns, and an avalanche sweeping down.
+  else if (pat === 'crystal') { const arm = i % 6, a = arm / 6 * Math.PI * 2, rad = 0.35 * (1 + Math.floor(i / 6) % 3); e.x = Math.cos(a) * rad; e.y = Math.sin(a) * rad * 0.8; e.va = 0.35; step = arm === 5 ? gap * 2.5 : gap * 0.12; }
+  else if (pat === 'avalanche') { const k = i % 5; e.x = -1.5 + 0.75 * k + r(-0.1, 0.1); e.y = 1; e.vy = -0.35; step = k === 4 ? gap * 1.6 : gap * 0.15; }
+  // Orbit: notes drawing a star sign, then a ring that closes in on the centre.
+  else if (pat === 'constellation') { const k = i % 7, [cx, cy] = CONSTELLATION[k], o = Math.floor(i / 7) % 2 ? -0.35 : 0.2; e.x = cx; e.y = cy + o; step = k === 6 ? gap * 2.5 : gap * 0.5; }
+  else if (pat === 'eclipse') { const k = i % 8, a = k / 8 * Math.PI * 2; e.x = Math.cos(a) * 1.5; e.y = Math.sin(a) * 0.95; e.vx = -Math.cos(a) * 0.25; e.vy = -Math.sin(a) * 0.16; step = k === 7 ? gap * 3 : gap * 0.12; }
+  // Neon: a conga line stepping in swing time (long, short), and two lines crossing in an X.
+  else if (pat === 'conga') { const k = i % 10; e.x = -1.5 + k * 0.33; e.y = Math.sin(i * 0.5) * 0.5; step = i % 2 ? gap * 0.34 : gap * 0.66; }
+  else if (pat === 'crosswalk') { const k = i % 10, side = i % 2 ? 1 : -1; e.x = side * 1.5; e.y = -side * (0.7 - 0.14 * k); e.vx = -side * 0.4; step = gap * 0.5; }
+  // Ember: a geyser bursting up from below, and a fissure cracking open from the middle.
+  else if (pat === 'geyser') { const k = i % 5; e.x = Math.sin(Math.floor(i / 5) * 2.1) * 1.1 + r(-0.12, 0.12); e.y = -1; e.vy = 0.5 + k * 0.06; step = k === 4 ? gap * 1.8 : gap * 0.12; }
+  else if (pat === 'fissure') { const k = i % 8, side = k % 2 ? 1 : -1; e.x = side * 0.08 * k; e.y = r(-0.15, 0.15) + (Math.floor(i / 8) % 2 ? 0.4 : -0.3); e.vx = side * 0.3; step = k === 7 ? gap * 2 : gap * 0.2; }
+  // Cipher: a matrix that fills in row by row, and a scanline sweeping down the screen.
+  else if (pat === 'grid') { const col = i % 4, row = Math.floor(i / 4) % 3; e.x = -1.2 + 0.8 * col; e.y = 0.7 - 0.7 * row; step = col === 3 ? gap * (row === 2 ? 2.5 : 0.8) : gap * 0.1; }
+  else if (pat === 'scanline') { const k = i % 6; e.x = -1.5 + 0.6 * k; e.y = 0.95 - (Math.floor(i / 6) % 4) * 0.6; step = k === 5 ? gap * 1.5 : gap * 0.05; }
+  // Opal: drips that fall from the top and bounce (main.js bounces them), and two spirals swirled together.
+  else if (pat === 'drip') { e.x = r(-1.4, 1.4); e.y = 1; e.vy = -0.5; e.bounce = true; step = gap * 0.8; }
+  else if (pat === 'marble') { const arm = i % 2, a = i * 0.5 + arm * Math.PI, rad = 0.3 + (i % 16) * 0.06; e.x = Math.cos(a) * rad * 1.2; e.y = Math.sin(a) * rad * 0.75; e.va = arm ? 0.6 : -0.6; step = gap * 0.4; }
+  return [e, step];
+}
+
+// Which of a world's enemies a wave can bring: its own from the start, the first foe from wave 2 and
+// the second from wave 3, so each one gets a moment to be learned before the next arrives.
+export const sigPool = (stage, wave) => stage.enemy ? [stage.enemy, ...(stage.foes || []).slice(0, wave)] : [];
+
+// One wave's spawn list. x is roughly -1.6..1.6 and y -1..1 (scaled to the world by the
+// caller), at is seconds into the wave. rand is injected so tests can fix the seed.
+// A wave of two patterns ('a+b') takes turns between them, six notes at a time.
 export function buildWave(stage, wave, diff, rand = Math.random) {
-  const pat = stage.waves[wave % 4];
+  const pats = stage.waves[wave % 4].split('+');
   const n = Math.round((9 + wave * 2) * (stage.density || 1) * diff);
   const gap = (60 / stage.bpm) / Math.min(1.8, diff);
+  const pool = sigPool(stage, wave);
   const out = [];
-  let at = 0.8;
+  let at = 0.8, grp = 0;
   const r = (a, b) => a + rand() * (b - a);
   for (let i = 0; i < n; i++) {
-    const e = { at, type: 'note', x: 0, y: 0, vx: 0, vy: 0, va: 0 };
-    if (pat === 'rain') { e.x = r(-1.6, 1.6); e.y = r(-1, 1); at += gap * 1.1; }
-    else if (pat === 'stream') { e.x = -1.6 + 3.2 * (i / Math.max(1, n - 1)); e.y = Math.sin(i * 0.6) * 0.7; at += gap * 0.5; }
-    else if (pat === 'spiral') { const a = i * 0.75; e.x = Math.cos(a) * 1.3; e.y = Math.sin(a) * 0.85; e.va = 0.5; at += gap * 0.6; }
-    else { const k = Math.floor(i / 6), a = (i % 6) / 6 * Math.PI * 2 + k; e.x = Math.cos(a) * 0.35; e.y = Math.sin(a) * 0.35; e.vx = Math.cos(a) * 0.18; e.vy = Math.sin(a) * 0.12; if (i % 6 === 5) at += gap * 3; }
+    const [p, step] = place(pats[Math.floor(i / 6) % pats.length], i, n, gap, r);
+    const e = { at, type: 'note', ...p };
+    at += step;
     const roll = rand();
     if (roll < 0.07) e.type = 'seed';
-    // About one in six notes is the world's own enemy, a little more each wave.
-    else if (stage.enemy && roll > 0.84 - wave * 0.02) e.type = 'sig';
+    // About one in six notes is one of the world's enemies, a little more each wave.
+    else if (pool.length && roll > 0.84 - wave * 0.02) {
+      e.type = 'sig'; e.sig = pool[Math.floor(rand() * pool.length)];
+      // A group enemy fills its slot with all its members, which move from the shared start.
+      if (GROUP[e.sig]) { grp++; for (let k = 1; k < GROUP[e.sig]; k++) out.push({ ...e, seg: k, grp }); e.seg = 0; e.grp = grp; }
+    }
     else if (roll < 0.15 + wave * 0.03) e.type = 'big';
     out.push(e);
   }
@@ -102,7 +157,44 @@ export function sigMove(t, dt, phase) {
     // so the easiest moment to lock it is mid-air. sq is how squashed it is, 1 when round.
     t.by ??= t.y; t.y = t.by - 0.22 + 0.5 * 4 * phase * (1 - phase);
     t.sq = phase < 0.15 ? 0.6 + phase / 0.15 * 0.4 : 1 + 0.12 * Math.sin(phase * Math.PI);
-  }
+  } else foeMove(t, dt, phase);
+}
+
+// The sixteen newer enemies (two a world). Groups move around a centre (cx, cy) fixed at spawn, each
+// member offset by its seg. beats counts whole beats since the enemy appeared, for the ones that step.
+function foeMove(t, dt, phase) {
+  t.cx ??= t.x; t.cy ??= t.y; const k = t.seg || 0, s = t.sa;
+  if (t.lastPhase !== undefined && phase < t.lastPhase - 0.5) t.beats = (t.beats || 0) + 1;
+  t.lastPhase = phase;
+  const beats = t.beats || 0;
+  if (t.sig === 'eel') { t.x = t.cx + Math.sin(s * 2.4 - k * 0.7) * 0.5 + (k - 1.5) * 0.3; t.y = t.cy + Math.cos(s * 1.7 - k * 0.7) * 0.25; }
+  // A puffer is puffed up for the first half of each beat: bigger, and worth double.
+  else if (t.sig === 'puffer') { t.puffed = phase < 0.5; t.y = t.cy + Math.sin(s * 1.3) * 0.15; }
+  // A vine's buds trail one another round a widening curl.
+  else if (t.sig === 'vine') { const a = s * 1.5 - k * 0.55, rr = 0.25 + k * 0.1; t.x = t.cx + Math.cos(a) * rr; t.y = t.cy + Math.sin(a) * rr * 0.8; }
+  else if (t.sig === 'dandelion') { t.y = t.cy + Math.sin(s * 0.9) * 0.12; }
+  // A snowflake falls slowly and sways like a real one.
+  else if (t.sig === 'snowflake') { t.x = t.cx + Math.sin(s * 1.2) * 0.4; t.y = Math.max(-1, t.cy + 0.3 - s * 0.12); }
+  // An icicle hangs, then drops faster and faster.
+  else if (t.sig === 'icicle') { t.y = Math.max(-1.05, 1 - 0.18 * s * s); t.x = t.cx; }
+  else if (t.sig === 'comet') { t.x = Math.max(-1.7, Math.min(1.7, t.cx + (t.cx > 0 ? -1 : 1) * s * 0.7)); t.y = t.cy - s * 0.15; t.vz *= 1 + dt * 0.4; }
+  else if (t.sig === 'binary') { const a = s * 2.6 + k * Math.PI; t.x = t.cx + Math.cos(a) * 0.35; t.y = t.cy + Math.sin(a) * 0.25; }
+  // An umbrella opens on beats two and four (odd counts here) and is shut, and can't be locked, otherwise.
+  else if (t.sig === 'umbrella') { t.hide = beats % 2 === 0; }
+  // Dancers step apart on the swung off-beat (two-thirds through the beat) and back together on the beat.
+  else if (t.sig === 'dancers') { const out = phase > 0.66 ? 1 : 0, side = k ? 1 : -1; t.ds = (t.ds || 0) + (out - (t.ds || 0)) * Math.min(1, dt * 14); t.x = t.cx + side * (0.15 + 0.35 * t.ds); }
+  // A lava bomb is thrown up out of the lava and falls back.
+  else if (t.sig === 'bomb') { t.y = Math.max(-1.05, Math.min(1, -1 + 1.9 * s - 0.75 * s * s)); }
+  // A swarm hums close together until one of it is hit (main.js scatters the rest).
+  else if (t.sig === 'swarm') { const a = s * 3 + k * 1.26; t.x = t.cx + Math.cos(a) * 0.18 + (t.sx || 0) * s; t.y = t.cy + Math.sin(a) * 0.14 + (t.sy || 0) * s; }
+  // A firewall is a 2x2 block; the back pair (seg 2, 3) can't be locked while the front pair stands.
+  else if (t.sig === 'firewall') { t.x = t.cx + (k % 2 ? 0.22 : -0.22); t.y = t.cy + (k < 2 ? -0.2 : 0.2); t.hide = k >= 2 && !t.open; }
+  // A worm moves one square on each beat along a zigzag, and each segment follows one beat behind.
+  else if (t.sig === 'worm') { const b = Math.max(0, beats - k) + Math.min(1, phase * 4) * (beats >= k ? 1 : 0); const col = b % 8, x = col < 4 ? col : 8 - col; t.x = t.cx + (x - 2) * 0.22; t.y = t.cy + (Math.floor(b / 4) % 2 ? 0.2 : -0.2); }
+  // A bubble floats up out of the goo.
+  else if (t.sig === 'bubble') { t.y = Math.min(1, t.cy - 0.4 + s * 0.12); t.x = t.cx + Math.sin(s * 2) * 0.12; }
+  // Gummy twins snap together on the beat and stretch apart in between.
+  else if (t.sig === 'gummy') { const side = k ? 1 : -1; t.x = t.cx + side * (0.12 + 0.4 * Math.sin(phase * Math.PI)); }
 }
 
 // A tiny seeded RNG for tests and recordings.
