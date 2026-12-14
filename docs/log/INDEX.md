@@ -5,6 +5,7 @@ Newest first. Each line points at the weekly file with the full entry.
 - 2026-12-13: Trailer draft 5 with a dreamlike score [2026-12_08-14.md; tools/trailer/titles.mjs]
 - 2026-12-13: Trailer draft 4 with a Kokoro am_onyx voiceover [2026-12_08-14.md; tools/trailer/cine.json]
 - 2026-12-13: Cinematic trailer draft 3: #record film shots, animated titles, cine.mjs; HUD-less mode (H) [2026-12_08-14.md; main.js, world.js, index.html, tools/trailer]
+- 2026-12-14: NaN guards in the prop and guardian shaders after Tidal went black on Hayden's PC [2026-12_08-14.md; art.js, world.js]
 - 2026-12-13: Ember props bigger, closer to the path and lit by the lava; fewer code spires [2026-12_08-14.md; volcano.js]
 - 2026-12-13: Ember props and guardian rebuilt in higher detail (shrink --fine) [2026-12_08-14.md; assets/worlds/ember, shrink.mjs]
 - 2026-12-13: Props and guardians keep their painted colours, with fake light, rim and glow (propMat) [2026-12_08-14.md; art.js, world.js]

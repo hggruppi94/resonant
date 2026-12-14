@@ -350,7 +350,7 @@ export class World {
       gm.onBeforeCompile = sh => {
         sh.uniforms.rimC = { value: tint3(light, this.pal[2], 0.5) };
         sh.fragmentShader = 'uniform vec3 rimC;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
-          '#include <emissivemap_fragment>\ntotalEmissiveRadiance = min(totalEmissiveRadiance, vec3(.5)) + rimC * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.) * .45;');
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance = min(totalEmissiveRadiance, vec3(.5)) + rimC * pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 3.) * .45;');
       };
       add(gd.geo, gm).scale.setScalar(24); t.guardianMat = gm;
       // The shield wraps the whole model, which is far bigger than the old core.
