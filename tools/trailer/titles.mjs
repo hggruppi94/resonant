@@ -69,10 +69,22 @@ const wav = await page.evaluate(async ({ cues, length }) => {
     }
     else if (kind === 'chime') { m.bell(d(4) + 24, t, 2, 0.035); m.bell(d(0) + 24, t + 0.25, 2, 0.025); }
     else if (kind === 'bloom') {
-      // Where draft 4 hit a drum: a chord that swells open, a bell on top and a soft low note.
+      // Where draft 4 hit a drum: a chord that swells open with a bell on top. No sub or noise (Hayden
+      // found them jarring in draft 5).
       const v = a || 1;
       [0, 2, 4].forEach((k, j) => m.pad(d(k) + (j ? 0 : -12), t - 0.3, 3.2 * v, 0.05 * v, d(k) + (j ? 0 : -12), 2000));
-      m.bell(d(7) + 24, t, 3, 0.05 * v); m.sub(d(0) - 24, t, 2 * v, 0.18 * v); m.swell(t - 0.4, 2.4 * v, 0.12 * v);
+      m.bell(d(7) + 24, t, 3, 0.05 * v);
+    }
+    else if (kind === 'groove') {
+      // A laid-back beat (draft 6): a soft thump on beats one and three, a brush on the off-beats and a round
+      // bass on the chord's root, following the bed's chords. b scales it, so it can come in quietly.
+      const roots = [0, -2, 2, -1], v = b || 1;
+      for (let x = t; x < t + a - 0.01; x += 0.5) {
+        const beat = Math.round((x - t) / 0.5), root = roots[Math.floor(x / 4) % 4];
+        if (beat % 2 === 0) m.thump(x, 0.35 * v);
+        m.brush(x + 0.25, 0.05 * v, beat % 2 ? 0.18 : 0.1);
+        if (beat % 2 === 0) m.tone(d(root) - 24, x, 0.9, 'triangle', 0.16 * v, false, 380);
+      }
     }
     else if (kind === 'air') m.swell(t, a, 0.18);
     else if (kind === 'glow') { m.pad(d(0) - 24, t, a, 0.05, d(0) - 24, 500); m.pad(d(4) + 12, t, a, 0.02, d(4) + 12, 3000); m.pad(d(7) + 12, t + 1, a - 1, 0.015, d(7) + 12, 3000); }
@@ -80,7 +92,7 @@ const wav = await page.evaluate(async ({ cues, length }) => {
     else if (kind === 'volley' && a === 'soft') {
       // The opening lights with the drum and gong swapped for a bloom.
       for (let i = 0; i < 8; i++) { m.tone(d(i * 2) + 24, t + 0.6 + i * Q * 1.2, 0.09, 'sine', 0.04); m.bell(d(i) + 24, t + 1.8 + i * Q + 0.32, 1.4, 0.05); }
-      const hit = t + 1.8 + 7 * Q + 0.32; [0, 2, 4].forEach((k, j) => m.pad(d(k) + (j ? 0 : -12), hit - 0.2, 4, 0.06, d(k) + (j ? 0 : -12), 2200)); m.sub(d(0) - 24, hit, 2.5, 0.2);
+      const hit = t + 1.8 + 7 * Q + 0.32; [0, 2, 4].forEach((k, j) => m.pad(d(k) + (j ? 0 : -12), hit - 0.2, 4, 0.06, d(k) + (j ? 0 : -12), 2200));
     }
     else if (kind === 'volley') {
       // The same timing as the title's lights: eight locks, then eight shots on the sixteenths.

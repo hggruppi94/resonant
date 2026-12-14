@@ -17,7 +17,8 @@ const pieces = [...cine.titles.map(t => ({ ...t, seg: t.name, title: true })), .
 
 // cine.json's clipAudio softens the takes' own band (draft 5 rounds off the top and adds a long
 // echo so the game's drums sit back like a memory); without it the takes play as recorded.
-const clipFx = cine.clipAudio || 'volume=0.9';
+// 'off' leaves the takes silent so only the score and voice play (draft 6: the cuts between bands were jarring).
+const clipFx = cine.clipAudio || 'volume=0.9', clipsOff = clipFx === 'off';
 const args = ['-y', '-v', 'error'], fv = [], aud = [], vl = [];
 let n = 0;
 for (const p of pieces) {
@@ -34,7 +35,7 @@ for (const p of pieces) {
   } else if (p.skip) frame = Math.round(p.skip * fps);
   args.push('-framerate', String(fps), '-start_number', String(frame), '-i', join(cap, p.seg, 'f%05d.jpg'));
   fv.push(`[${n}:v]trim=duration=${p.len},setpts=PTS-STARTPTS,fps=30,scale=1920:1080,setsar=1[v${n}]`); vl.push(`[v${n}]`); n++;
-  if (a0 != null) {
+  if (a0 != null && !clipsOff) {
     args.push('-ss', String(a0), '-t', String(p.len), '-i', join(cap, p.seg, 'song.wav'));
     aud.push(`[${n}:a]aresample=48000,afade=t=in:d=0.02,afade=t=out:st=${p.len - 0.06}:d=0.06,adelay=${Math.round(p.at * 1000)}:all=1,${clipFx}[a${n}]`); n++;
   }
