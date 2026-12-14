@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-14: Asset catalog doc of all models, backdrops, bands, trailer drafts and review images [2026-12_08-14.md; docs only]
 - 2026-12-14: Trailer draft 6, one smooth score, takes silent [2026-12_08-14.md; tools/trailer/cine.json]
 - 2026-12-13: Trailer draft 5 with a dreamlike score [2026-12_08-14.md; tools/trailer/titles.mjs]
 - 2026-12-13: Trailer draft 4 with a Kokoro am_onyx voiceover [2026-12_08-14.md; tools/trailer/cine.json]
