@@ -292,3 +292,14 @@ test('waves flow without long pauses', async () => {
     for (let i = 1; i < notes.length; i++) assert.ok(notes[i].at - notes[i - 1].at <= 1.5 * 60 / s.bpm + 1e-9, `${s.id} ${w}`);
   }
 });
+
+test('enemies fight back from wave 2 and dodge from wave 3, never as part of a formation', async () => {
+  const { buildWave, seeded, fightBack } = await import('../src/rules.js');
+  for (let i = 0; i < 50; i++) { assert.deepEqual(fightBack('big', 0, seeded(i)), {}); assert.ok(!fightBack('note', 1, seeded(i)).dodge); assert.ok(!fightBack('shard', 3, seeded(i)).fire); }
+  for (const s of STAGES) {
+    let fire = 0, dodge = 0;
+    for (let seed = 1; seed < 20; seed++) for (const e of buildWave(s, 3, 1.4, seeded(seed))) { fire += !!e.fire; dodge += !!e.dodge; if (e.grp) assert.ok(!e.fire && !e.dodge); }
+    assert.ok(fire > 5 && dodge > 5, `${s.id} fire ${fire} dodge ${dodge}`);
+    assert.ok(!buildWave(s, 0, 1.4, seeded(3)).some(e => e.fire || e.dodge));
+  }
+});

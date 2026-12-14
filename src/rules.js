@@ -100,6 +100,17 @@ function place(pat, i, n, gap, r) {
   return [e, step];
 }
 
+// Enemies that fight back (Hayden: "attacks"): from wave 2 some big targets and world enemies fire one shard at
+// you as they come in (fire), more each wave; from wave 3 some plain notes and enemies sidestep the first time
+// your aim comes near them (dodge). Group members do neither, so a formation still reads as one.
+export const FIRE_Z = -55;
+export function fightBack(type, wave, rand) {
+  const f = {};
+  if ((type === 'big' || type === 'sig') && wave >= 1 && rand() < 0.2 + wave * 0.1) f.fire = true;
+  if ((type === 'note' || type === 'sig') && wave >= 2 && rand() < 0.12 + (wave - 2) * 0.06) f.dodge = true;
+  return f;
+}
+
 // Which of a world's enemies a wave can bring: its own from the start, the first foe from wave 2 and
 // the second from wave 3, so each one gets a moment to be learned before the next arrives.
 export const sigPool = (stage, wave) => stage.enemy ? [stage.enemy, ...(stage.foes || []).slice(0, wave)] : [];
@@ -128,9 +139,11 @@ export function buildWave(stage, wave, diff, rand = Math.random, mix) {
     else if (pool.length && roll > 0.84 - wave * 0.02) {
       e.type = 'sig'; e.sig = pool[Math.floor(rand() * pool.length)];
       // A group enemy fills its slot with all its members, which move from the shared start.
-      if (GROUP[e.sig]) { grp++; for (let k = 1; k < GROUP[e.sig]; k++) out.push({ ...e, seg: k, grp }); e.seg = 0; e.grp = grp; }
+      if (GROUP[e.sig]) { grp++; for (let k = 1; k < GROUP[e.sig]; k++) out.push({ ...e, seg: k, grp }); e.seg = 0; e.grp = grp; e.group = true; }
     }
     else if (roll < 0.15 + wave * 0.03) e.type = 'big';
+    if (!e.group) Object.assign(e, fightBack(e.type, wave, rand));
+    delete e.group;
     out.push(e);
   }
   const shards = Math.floor(n * 0.1 * diff);
