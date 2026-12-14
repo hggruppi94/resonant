@@ -74,8 +74,28 @@ body[data-reticle=glitch] #lk i{border-radius:0;transform:none;background:transp
 body[data-reticle=flake] #lk i{border-radius:0;transform:none;clip-path:polygon(50% 0,61% 31%,93% 25%,72% 50%,93% 75%,61% 69%,50% 100%,39% 69%,7% 75%,28% 50%,7% 25%,39% 31%)}
 #toast{top:16px;left:50%;transform:translate(-50%,-8px);opacity:0;transition:.3s;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:999px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;transform:translate(-50%,0)}
-#ret{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border:2px solid var(--w3);border-radius:50%;pointer-events:none;opacity:0;transition:width .12s,height .12s,left .12s,top .12s}
-#ret.on{opacity:1}#ret.down{width:60px;height:60px;left:-30px;top:-30px;border-color:var(--w2)}
+/* The aim reticle is an SVG from src/reticle.js, one design per world. Its frame turns slowly, its
+   ornament turns the other way, its centre pulses on the beat (--b, set each frame) and the eight pips
+   round it fill as targets lock. Holding to lock grows it and turns it the bright accent colour. */
+#ret{position:absolute;left:-32px;top:-32px;width:64px;height:64px;pointer-events:none;opacity:0;color:var(--w3);transition:color .12s;filter:drop-shadow(0 0 3px color-mix(in srgb,currentColor 70%,transparent))}
+#ret svg{width:100%;height:100%;overflow:visible;transition:transform .12s;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#ret g{transform-box:view-box;transform-origin:0 0}
+#ret .t{stroke-width:1}#ret .s{fill:color-mix(in srgb,currentColor 35%,transparent)}#ret .w{stroke:#fff;stroke-width:2;opacity:.8}#ret .x{stroke:var(--w1);opacity:.8}
+#ret .c{fill:currentColor;stroke:none;transform:scale(calc(1 + var(--b,0) * .7))}
+#ret .p{fill:color-mix(in srgb,currentColor 18%,transparent);stroke-width:.8;opacity:.75;transition:fill .1s,opacity .1s}
+#ret .p.on{fill:currentColor;opacity:1}
+#ret .o{animation:retspin 24s linear infinite}#ret .i{animation:retspin 9s linear infinite reverse}
+#ret.on{opacity:1}#ret.down{color:var(--w2)}#ret.down svg{transform:scale(1.22)}
+@keyframes retspin{to{transform:rotate(360deg)}}
+@keyframes retsway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes retsquish{0%,100%{transform:scale(1.04,.96)}50%{transform:scale(.96,1.04)}}
+@keyframes retflick{0%,100%{transform:scale(1)}30%{transform:scale(1.05,1.08)}60%{transform:scale(.98,1.02)}}
+@keyframes retslip{0%,86%,100%{transform:none}88%{transform:translate(2px,-1px)}93%{transform:translate(-2px,1px)}}
+body[data-reticle=lantern] #ret .o{animation:retsway 2.8s ease-in-out infinite}
+body[data-reticle=drop] #ret .o{animation:retsquish 1.4s ease-in-out infinite}
+body[data-reticle=flame] #ret .o{animation:retflick .5s ease-in-out infinite}
+body[data-reticle=bubble] #ret .o{animation:retsquish 2.2s ease-in-out infinite}
+body[data-reticle=glitch] #ret .o{animation:none}body[data-reticle=glitch] #ret .x{animation:retslip 1.3s steps(1) infinite}body[data-reticle=glitch] #ret .i{animation:none}
 .pop{position:absolute;transform:translate(-50%,-160%);pointer-events:none;font:700 20px var(--hud),sans-serif;color:var(--w2);text-shadow:0 0 12px var(--w2);animation:up 1s ease-out forwards}
 @keyframes up{to{transform:translate(-50%,-320%);opacity:0}}
 #ov{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--w0) 58%,transparent);backdrop-filter:blur(3px);padding:16px;overflow:auto}
@@ -111,7 +131,7 @@ body.pad button:focus{outline:3px solid var(--w2);outline-offset:2px}
 @media(max-width:900px){.chips{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){#stage{aspect-ratio:3/4}.chips{grid-template-columns:repeat(2,minmax(0,1fr))}header p{display:none}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}#toast{max-width:86%}#hy{display:none}#lk{bottom:46px}}
-@media(prefers-reduced-motion:reduce){#toast,#ret,.chips button{transition:none}h1{animation:none}.pop{animation-duration:.01s}}
+@media(prefers-reduced-motion:reduce){#toast,#ret,#ret svg,.chips button{transition:none}#ret g{animation:none!important}h1{animation:none}.pop{animation-duration:.01s}}
 /* Damage shows as a soft red glow at the edges that fades out, never a full-screen flash. */
 #hurt{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 10px rgba(255,45,85,.55);border-radius:inherit}
 .opts{display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap;color:var(--mut);font:600 14px Figtree,sans-serif}
