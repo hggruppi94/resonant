@@ -61,6 +61,8 @@ export const loadWorldArt = ids => loadSet('assets/worlds', ids, WORLD_ART);
 // lights, so the shader fakes them: lit from above, a soft rim in the stage colour so a prop stands out of
 // the fog, and the brightest, most saturated painted parts (lava cracks, glowing polyps) glow on their own.
 // Brightness stays below the targets' so the targets are still the brightest things in view.
+// Every normalise is guarded and pow() is avoided: a single NaN pixel here is spread by the bloom over the
+// whole screen, which turned Tidal black on Hayden's PC (a zero-length normal on some GPUs gives NaN).
 const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); WHITE.needsUpdate = true;
 export function propMat(map, color, k = 0.62) {
   const c = color.clone(), m = Math.max(c.r, c.g, c.b, 1e-3);
@@ -70,19 +72,22 @@ export function propMat(map, color, k = 0.62) {
     vertexShader: `varying vec2 vUv; varying vec3 vN, vV; varying float vUp;
       #include <fog_pars_vertex>
       void main(){ vUv = uv; mat4 im = instanceMatrix; vec4 wp = modelMatrix * im * vec4(position, 1.);
-        vec3 wn = normalize(mat3(modelMatrix * im) * normal); vUp = wn.y;
-        vec4 mvPosition = viewMatrix * wp; vN = normalize(mat3(viewMatrix) * wn); vV = normalize(-mvPosition.xyz);
+        vec3 wn = mat3(modelMatrix * im) * normal; float wl = length(wn); wn = wl > 1e-6 ? wn / wl : vec3(0., 1., 0.); vUp = wn.y;
+        vec4 mvPosition = viewMatrix * wp; vN = mat3(viewMatrix) * wn; vV = -mvPosition.xyz;
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragmentShader: `uniform sampler2D map; uniform vec3 tint, rim; uniform float k; varying vec2 vUv; varying vec3 vN, vV; varying float vUp;
       #include <fog_pars_fragment>
       void main(){ vec3 a = texture2D(map, vUv).rgb;
-        float hi = max(a.r, max(a.g, a.b)), sat = hi - min(a.r, min(a.g, a.b)), f = clamp(dot(normalize(vN), vV), 0., 1.);
+        float ln = length(vN), lv = length(vV);
+        vec3 n = ln > 1e-6 ? vN / ln : vec3(0., 0., 1.), v = lv > 1e-6 ? vV / lv : vec3(0., 0., 1.);
+        float hi = max(a.r, max(a.g, a.b)), sat = hi - min(a.r, min(a.g, a.b)), f = clamp(dot(n, v), 0., 1.);
         vec3 base = a * mix(vec3(1.), tint, .25);
         float shade = .42 + .38 * clamp(vUp * .5 + .5, 0., 1.) + .2 * f;
         float glow = smoothstep(.3, .75, hi) * smoothstep(.15, .5, sat);
-        gl_FragColor = vec4(base * shade * k + a * glow * .9 + rim * pow(1. - f, 3.) * .3, 1.);
+        float e = 1. - f;
+        gl_FragColor = vec4(max(base * shade * k + a * glow * .9 + rim * (e * e * e) * .3, 0.), 1.);
         #include <fog_fragment>
       }`,
   });
