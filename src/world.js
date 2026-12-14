@@ -51,6 +51,35 @@ function glitchRing() {
   return new THREE.ShapeGeometry([bar(-k, k - t, l, t), bar(-k, k - l, t, l), bar(k - l, k - t, l, t), bar(k - t, k - l, t, l),
     bar(-k, -k, l, t), bar(-k, -k, t, l), bar(k - l, -k, l, t), bar(k - t, -k, t, l)]);
 }
+// Each lock ring has a second, smaller ornament inside it that turns the other way, so a locked
+// target reads as crafted rather than a bare outline. These are built once and shared by all rings.
+const ringShape = (x, y, r, w, seg = 20) => { const s = new THREE.Shape(); s.absarc(x, y, r, 0, Math.PI * 2, false); const h = new THREE.Path(); h.absarc(x, y, r - w, 0, Math.PI * 2, true); s.holes.push(h); return s; };
+const blob = (pts) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); s.closePath(); return s; };
+const spin = (n, fn) => Array.from({ length: n }, (_, i) => fn(i / n * Math.PI * 2, i));
+const rot = (pts, a, r) => pts.map(([x, y]) => [Math.cos(a) * x - Math.sin(a) * (y + r), Math.sin(a) * x + Math.cos(a) * (y + r)]);
+function accentRings() {
+  const G = shapes => new THREE.ShapeGeometry(shapes, 12);
+  return {
+    // A small diamond inside the big one.
+    diamond: new THREE.RingGeometry(0.58, 0.66, 4),
+    // Three little bubbles rising round the big one.
+    bubble: G(spin(3, (a, i) => ringShape(Math.sin(a) * 1.28, Math.cos(a) * 1.28, 0.16 - i * 0.03, 0.05))),
+    // Five small leaves in a wreath.
+    leaf: G(spin(5, a => blob(rot([[0, 0.28], [0.12, 0], [0, -0.22], [-0.12, 0]], a, 0.62)))),
+    // A hexagon of ice with six ticks pointing out.
+    flake: G([...spin(6, a => blob(rot([[-0.03, 0], [0.03, 0], [0.03, 0.26], [-0.03, 0.26]], a, 0.36))), ...spin(6, a => blob(rot([[-0.2, -0.03], [0.2, -0.03], [0.2, 0.03], [-0.2, 0.03]], a + Math.PI / 6, 0.32)))]),
+    // A four-point sparkle at the heart of the paper star.
+    star: G([blob([[0, 0.42], [0.08, 0.08], [0.42, 0], [0.08, -0.08], [0, -0.42], [-0.08, -0.08], [-0.42, 0], [-0.08, 0.08]])]),
+    // A knot and a tassel hanging from the lantern.
+    lantern: G([blob([[0, 0.22], [0.22, 0], [0, -0.22], [-0.22, 0]]), blob([[-0.03, -1.36], [0.03, -1.36], [0.03, -1.75], [-0.03, -1.75]]), blob([[0, -1.7], [0.12, -1.95], [-0.12, -1.95]])]),
+    // Three sparks flying off the flame.
+    flame: G(spin(3, a => blob(rot([[0, 0.16], [0.07, 0], [0, -0.1], [-0.07, 0]], a, 1.4)))),
+    // A bright highlight on the drop and a bead falling from it.
+    drop: G([ringShape(0, -0.35, 0.42, 0.06), ringShape(0, -1.75, 0.12, 0.12)]),
+    // A split crosshair inside the brackets.
+    glitch: G(spin(4, a => blob(rot([[-0.04, 0], [0.04, 0], [0.04, 0.38], [-0.04, 0.38]], a, 0.22)))),
+  };
+}
 function leafRing() {
   const leaf = (w, h) => { const s = new THREE.Shape(); s.moveTo(0, -h); s.quadraticCurveTo(w, 0, 0, h); s.quadraticCurveTo(-w, 0, 0, -h); return s; };
   const outer = leaf(1.5, 1.35), inner = leaf(1.32, 1.2); outer.holes.push(inner);
@@ -184,7 +213,13 @@ export class World {
     // Lock-on rings: the original spinning diamond, or Tidal's round bubble that wobbles instead of spinning.
     this.retGeos = { diamond: new THREE.RingGeometry(1, 1.14, 4), bubble: new THREE.RingGeometry(1, 1.07, 40), leaf: leafRing(), flake: flakeRing(), star: flakeRing(5, 0.55), lantern: lanternRing(), flame: flameRing(), drop: dropRing(), glitch: glitchRing() };
     const retGeo = this.retGeos.diamond;
-    this.reticles = Array.from({ length: RETICLES }, () => { const m = new THREE.Mesh(retGeo, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, fog: false })); m.visible = false; m.renderOrder = 5; this.scene.add(m); return m; });
+    this.accGeos = accentRings();
+    this.reticles = Array.from({ length: RETICLES }, () => {
+      const m = new THREE.Mesh(retGeo, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, fog: false })); m.visible = false; m.renderOrder = 5;
+      // The ornament shares the ring's material, so it takes the same colour and fade for free.
+      m.acc = new THREE.Mesh(this.accGeos.diamond, m.material); m.acc.renderOrder = 5; m.add(m.acc);
+      this.scene.add(m); return m;
+    });
 
     // Sea snow (Tidal): soft specks drifting slowly past and sinking, in place of the rushing light streaks.
     this.snowPos = new Float32Array(STREAKS * 3);
@@ -277,7 +312,7 @@ export class World {
     this.heads.forEach((h, i) => { h.material = bubble ? this.bubbleMat : seed || shard || star || lantern || ember || drop || packet ? this.seedMat : this.headMats[i]; h.geometry = seed ? this.seedGeo : shard ? this.shardGeo : star ? this.starGeo : lantern ? this.lanternGeo : ember ? this.emberGeo : drop ? this.dropGeo : packet ? this.packetGeo : GEO.dot; h.scale.setScalar(1); h.rotation.set(0, 0, 0); });
     // Bubbles rise from below, so there is no glowing emitter under the view.
     this.emitter.visible = !bubble && !seed && !shard && !star && !lantern && !ember && !drop && !packet;
-    const rg = this.retGeos[se.reticle] || this.retGeos.diamond; this.reticles.forEach(r => { r.geometry = rg; });
+    const rg = this.retGeos[se.reticle] || this.retGeos.diamond, ag = this.accGeos[se.reticle] || this.accGeos.diamond; this.reticles.forEach(r => { r.geometry = rg; r.acc.geometry = ag; });
   }
 
   // The world's one big set piece (a whale overhead, an eruption...), once a ride.
@@ -613,7 +648,13 @@ export class World {
       else if (rk === 'drop') { const w = Math.sin(view.t * 9 + used) * 0.07; r.scale.x *= 1 + w; r.scale.y *= 1 - w; r.rotation.z = 0; }
       else if (rk === 'flame') { r.rotation.z = Math.sin(view.t * 7 + used * 2) * 0.08; r.scale.y *= 1 + Math.sin(view.t * 11 + used) * 0.06; }
       else r.rotation.z = view.t * 3;
-      r.material.opacity = 0.9;
+      // A fresh lock snaps in: the ring starts wide and faint and closes onto the target in a fifth of a second.
+      const k = Math.min(1, Math.max(0, ((view.now ?? 0) - (t.ll ?? -9)) / 0.2)), snap = (1 - k) ** 2;
+      r.scale.multiplyScalar(1 + snap * 0.9);
+      // The ornament turns against the ring, except where it hangs from the ring (lantern tassel, falling bead) or must stay square (glitch).
+      r.acc.rotation.z = rk === 'lantern' || rk === 'drop' || rk === 'glitch' ? 0 : -view.t * 1.6 - r.rotation.z;
+      r.acc.scale.setScalar(1 + Math.max(0, 1 - (view.phase ?? 1)) ** 4 * 0.25);
+      r.material.opacity = 0.9 * (0.35 + 0.65 * k);
     }
     for (let i = used; i < RETICLES; i++) this.reticles[i].visible = false;
     // Orbit draws the constellation you are making: each locked target joined to the one locked before it.

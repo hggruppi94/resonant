@@ -7,6 +7,7 @@ import { loadAllArt, loadWorldArt } from './art.js';
 import { Pad, AIM_SPEED, ASSIST } from './pad.js';
 import { Adventure, secretsFound } from './adventure.js';
 import { SOFT } from './rules.js';
+import { reticleSVG } from './reticle.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -170,7 +171,10 @@ function release() {
   if (n === MAX_LOCKS) pop('OCTAVE ×2'); else if (star > 1) pop('Constellation ×1.5'); else if (on) pop('On beat ×1.5');
   locks = []; drawLockPips();
 }
-function drawLockPips() { [...$('lk').children].forEach((e, i) => e.classList.toggle('on', i < locks.length)); }
+function drawLockPips() {
+  [...$('lk').children].forEach((e, i) => e.classList.toggle('on', i < locks.length));
+  $('ret').querySelectorAll('.p').forEach((e, i) => e.classList.toggle('on', i < locks.length));
+}
 
 function stats() { return { acc: tot.hit / Math.max(1, tot.hit + tot.miss), bv: tot.bv, diff }; }
 function showOv(h) { const o = $('ov'); o.innerHTML = `<div class="card">${h}</div>`; o.hidden = false; drawChips(); (o.querySelector('button.go') || o.querySelector('button'))?.focus({ preventScroll: true }); }
@@ -198,6 +202,8 @@ function applyStage() {
   // Each world can bring its own lettering (Tidal's is soft and round); the rest keep Unbounded.
   document.body.style.setProperty('--hud', stage.sense?.font ? `'${stage.sense.font}'` : 'Unbounded');
   document.body.dataset.reticle = stage.sense?.reticle || 'diamond';
+  // The aim reticle is redrawn for each world, with one pip per lock a volley can hold.
+  $('ret').innerHTML = reticleSVG(stage.sense?.reticle, MAX_LOCKS);
 }
 function showReady() {
   state = 'ready'; applyStage(); $('wv').textContent = 'Ready'; $('bb').hidden = true;
@@ -440,6 +446,8 @@ function update(dt) {
   [...$('lp').children].forEach((e, i) => e.classList.toggle('on', i <= music.layer));
   $('hurt').style.opacity = Math.min(1, flash).toFixed(2);
   $('ret').classList.toggle('on', state === 'play' && ptr.in); $('ret').classList.toggle('down', ptr.down);
+  // The reticle's centre swells on each beat and settles before the next, so aim and song share a pulse.
+  $('ret').style.setProperty('--b', ((1 - music.phase()) ** 4).toFixed(3));
 }
 
 let last = performance.now() / 1000, t = 0, softIn = null;
