@@ -28,8 +28,11 @@ export function shafts(pal, n, top = 62, color = tint(pal[1], pal[3], 0.6), k = 
         n = normalize(mat3(modelMatrix * instanceMatrix) * normal); e = normalize(cameraPosition - wp.xyz);
         gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: `uniform float t, k; uniform vec3 c; varying float v; varying float w; varying vec3 n; varying vec3 e;
-      void main(){ float edge = pow(abs(dot(n, e)), 1.5);
-        float a = pow(v, 1.6) * edge * (.07 + .04 * sin(t * .7 + w)) * k;
+      void main(){ float edge = pow(clamp(abs(dot(n, e)), 0., 1.), 1.5);
+        // v is clamped because it can come out a hair below 0 at the cone's open end, and pow() of a negative
+        // number is NaN on Direct3D (Hayden's NVIDIA card): one NaN pixel, spread by the bloom, turned Tidal and
+        // Verdant black there while software renderers drew them fine.
+        float a = pow(clamp(v, 0., 1.), 1.6) * edge * (.07 + .04 * sin(t * .7 + w)) * k;
         gl_FragColor = vec4(c, a); }`,
   });
   const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false;

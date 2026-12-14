@@ -23,7 +23,7 @@ function nightSky(pal) {
         vec3 g = floor(d * 220.); float h = hash(g);
         float s = step(.985, h) * (.55 + .45 * sin(t * (1. + h * 3.) + h * 40.));
         // A faint band of starlight tilted across the sky.
-        float b = exp(-pow(dot(d, normalize(vec3(.35, .8, -.5))) * 5., 2.)) * .18;
+        float q = dot(d, normalize(vec3(.35, .8, -.5))) * 5., b = exp(-q * q) * .18; // q * q, not pow(q, 2.): pow of a negative is NaN on Direct3D.
         gl_FragColor = vec4(c + star * s + band * b, 1.); }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 24), mat); m.renderOrder = -1;

@@ -181,7 +181,7 @@ export class World {
     this.bubbleMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Color() } },
       vertexShader: 'varying float f; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); f = 1. - abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform vec3 c; varying float f; void main(){ gl_FragColor = vec4(c * (.6 + f), .12 + pow(f, 2.5) * .9); }',
+      fragmentShader: 'uniform vec3 c; varying float f; void main(){ gl_FragColor = vec4(c * (.6 + f), .12 + pow(clamp(f, 0., 1.), 2.5) * .9); }',
     });
     this.headMats = this.heads.map(h => h.material);
     // Seed shots (Verdant): a small leafy seed that tumbles along a short green trail.
