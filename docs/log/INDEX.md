@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-14: Enemies fire shards and sidestep your aim in later waves [2026-12_08-14.md; rules.js, main.js, world.js]
 - 2026-12-14: Random ride plans, surprise mid-wave turns, steadier waves [2026-12_08-14.md; rules.js, main.js]
 - 2026-12-14: Guardians move, lunge and attack in their own way, in three phases [2026-12_08-14.md; rules.js, main.js]
 - 2026-12-14: A crafted aim reticle per world with lock pips and beat pulse; lock rings get an ornament and snap-in [2026-12_08-14.md; reticle.js, world.js, main.js, index.html]

@@ -614,7 +614,9 @@ export class World {
       g.scale.setScalar(t.scale * grow * (1 + pulse * 0.05));
       // In Opal a hit squishes a target like jelly: flattened, then wobbling back into shape.
       if (this.sense?.squish && t.hitFlash > 0) { const w = Math.sin((1 - t.hitFlash) * 18) * t.hitFlash * 0.35; g.scale.x *= 1 + w; g.scale.y *= 1 - w; }
-      t.mat.emissiveIntensity = (t.guardianMat ? 0.6 + pulse * 0.1 : 0.85 + pulse * 0.3) + (t.hitFlash || 0) * 0.8; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
+      t.mat.emissiveIntensity = (t.guardianMat ? 0.6 + pulse * 0.1 : 0.85 + pulse * 0.3) + (t.hitFlash || 0) * 0.8;
+      // An enemy about to fire flickers brighter as it nears its firing range, so the shot is never a surprise.
+      if (t.fire && !t.fired && t.z > -80) t.mat.emissiveIntensity += (0.5 + 0.5 * Math.sin(t.age * 20)) * 1.2; t.hitFlash = Math.max(0, (t.hitFlash || 0) - dt * 4);
       if (t.tent) t.tent.forEach((m, i) => { m.rotation.z = Math.sin(view.t * 5 + i) * 0.35; });
       if (t.moons) t.moons.forEach((m, i) => { m.visible = i < t.hp; const a = view.t * 2 + i * 2.1; m.position.set(Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0); });
       // A strobe shows only as a faint outline while it is shut; a frost shell's cage goes once it is cracked.

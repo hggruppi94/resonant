@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -69,7 +69,7 @@ music.stage = stage;
 
 function speedOf() { return (0.1 + 0.03 * diff) * (stage.bpm / 110); }
 function spawn(type, x, y, o = {}) {
-  const t = { type, x, y, z: o.z ?? SPAWN_Z, vx: o.vx || 0, vy: o.vy || 0, va: o.va || 0, vz: o.vz ?? speedOf() * 135, sig: type === 'sig' ? o.sig || stage.enemy : null, seg: o.seg || 0, grp: o.grp || 0, bounce: !!o.bounce, ph: Math.random() * 6, pend: 0, ll: 0,
+  const t = { type, x, y, z: o.z ?? SPAWN_Z, vx: o.vx || 0, vy: o.vy || 0, va: o.va || 0, vz: o.vz ?? speedOf() * 135, sig: type === 'sig' ? o.sig || stage.enemy : null, seg: o.seg || 0, grp: o.grp || 0, bounce: !!o.bounce, fire: !!o.fire, dodge: !!o.dodge, ph: Math.random() * 6, pend: 0, ll: 0,
     rot: Math.random() * 6, spin: (Math.random() - 0.5) * 3, shape: stage.shapes[Math.floor(Math.random() * stage.shapes.length)], ci: Math.random() < 0.5 ? 1 : 2, dead: false, gone: false };
   t.hp = t.sig ? SIG_HP[t.sig] : HP[type];
   // Each target belongs to the view it spawned in, so it keeps coming from that side even
@@ -385,7 +385,7 @@ function update(dt) {
       turnAt = -1; view = plan.turns[wave % 4].to; queue.forEach(e => { e.at += 0.7; });
       toast(view === 'behind' ? 'Behind you!' : view === 'up' ? 'Above you!' : view === 'ahead' ? 'Dead ahead!' : `From the ${view}!`);
     }
-    while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, sig: e.sig, seg: e.seg, grp: e.grp, bounce: e.bounce, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
+    while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, sig: e.sig, seg: e.seg, grp: e.grp, bounce: e.bounce, fire: e.fire, dodge: e.dodge, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
     tryLock();
     if (bossWait > 0) {
       bossWait -= dt;
@@ -455,6 +455,17 @@ function update(dt) {
     }
     if (t.va) { const a = Math.atan2(t.y, t.x) + t.va * dt, r = Math.hypot(t.x, t.y); t.x = Math.cos(a) * r; t.y = Math.sin(a) * r; }
     if (t.type === 'shard' && !t.free) { t.x *= 1 - dt * 0.6; t.y *= 1 - dt * 0.6; }
+    // Enemies that fight back: one fires a shard at you as it comes in range (it glows first, see world.js), and
+    // a dodger sidesteps once when your held aim comes near it.
+    if (t.fire && !t.fired && t.z > FIRE_Z && state === 'play') {
+      t.fired = true; world.burst(t, 10); spawn('shard', t.x, t.y, { z: t.z + 2, vz: speedOf() * 230 }).basis = t.basis;
+      if (!sigSeen.has('fire')) { sigSeen.add('fire'); toast('Some enemies shoot back: pop their shards'); }
+    }
+    if (t.dodge && !t.dodged && !t.pend && ptr.down && state === 'play') {
+      const sc = world.screen(t);
+      if (sc.front && (sc.x - ptr.x) ** 2 + (sc.y - ptr.y) ** 2 < (sc.r * 3 + 40) ** 2) { t.dodged = true; t.dash = 0.3; t.dashDir = sc.x < ptr.x ? -1 : 1; }
+    }
+    if (t.dash > 0) { t.dash -= dt; t.x = Math.max(-1.7, Math.min(1.7, t.x + t.dashDir * dt * 3)); }
     // Opal's drips bounce off the bottom of the view instead of falling out of it.
     if (t.bounce && t.y < -1 && t.vy < 0) t.vy = -t.vy * 0.8;
     t.x += t.vx * dt; t.y += t.vy * dt; t.z += t.vz * dt;
