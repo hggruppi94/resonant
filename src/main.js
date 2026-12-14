@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, sigMove, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -32,7 +32,7 @@ let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, 
 // artReady: this world's own art (and so its guardian model) has arrived. artHold: how much longer the
 // guardian will wait for it before rising as the plain core instead.
 let artReady = false, artHold = 0;
-let sigSeen = false, pieceAt = -1, bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
+let sigSeen = new Set(), pieceAt = -1, bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
 const pad = new Pad(); let padDown = false;
@@ -68,13 +68,14 @@ music.stage = stage;
 
 function speedOf() { return (0.1 + 0.03 * diff) * (stage.bpm / 110); }
 function spawn(type, x, y, o = {}) {
-  const t = { type, x, y, z: o.z ?? SPAWN_Z, vx: o.vx || 0, vy: o.vy || 0, va: o.va || 0, vz: o.vz ?? speedOf() * 135, hp: type === 'sig' ? SIG_HP[stage.enemy] : HP[type], sig: type === 'sig' ? stage.enemy : null, ph: Math.random() * 6, pend: 0, ll: 0,
+  const t = { type, x, y, z: o.z ?? SPAWN_Z, vx: o.vx || 0, vy: o.vy || 0, va: o.va || 0, vz: o.vz ?? speedOf() * 135, sig: type === 'sig' ? o.sig || stage.enemy : null, seg: o.seg || 0, grp: o.grp || 0, bounce: !!o.bounce, ph: Math.random() * 6, pend: 0, ll: 0,
     rot: Math.random() * 6, spin: (Math.random() - 0.5) * 3, shape: stage.shapes[Math.floor(Math.random() * stage.shapes.length)], ci: Math.random() < 0.5 ? 1 : 2, dead: false, gone: false };
+  t.hp = t.sig ? SIG_HP[t.sig] : HP[type];
   // Each target belongs to the view it spawned in, so it keeps coming from that side even
   // after the camera turns again.
   t.basis = world.basis(o.view || view); t.fz = 0;
-  // The first time a world's own enemy shows up in a ride, say what it does.
-  if (t.sig && !sigSeen && state === 'play') { sigSeen = true; toast('New: ' + ENEMIES[t.sig]); }
+  // The first time each of a world's enemies shows up in a ride, say what it does.
+  if (t.sig && !sigSeen.has(t.sig) && state === 'play') { sigSeen.add(t.sig); toast('New: ' + ENEMIES[t.sig]); }
   // In the volcano some plain targets burst up out of the lava (world.pos draws them below their path).
   if (state === 'play' && erupts(t, stage.sense)) t.erupt = 1;
   t.max = t.hp; targets.push(t); world.addTarget(t); return t;
@@ -89,7 +90,7 @@ function startWave() {
   // A new realm comes through a portal (twice a stage, see realmFor); the wave waits until you are through it.
   delay = Math.max(delay, world.portalTo(realmFor(stage, wave), view));
   queue = buildWave(stage, wave, diff).map(e => ({ ...e, at: e.at + delay })); waveT = 0; ws = { hit: 0, miss: 0, dmg: 0 };
-  const pat = stage.waves[wave % 4], from = view === 'ahead' ? '' : view === 'behind' ? ' · from behind' : view === 'up' ? ' · from above' : ` · from the ${view}`;
+  const pat = stage.waves[wave % 4].replace('+', ' + '), from = view === 'ahead' ? '' : view === 'behind' ? ' · from behind' : view === 'up' ? ' · from above' : ` · from the ${view}`;
   // The third wave opens with the world's set piece, after the second portal, as the song builds.
   // It runs on game time (waveT), so a pause or a recording's virtual clock holds it too.
   pieceAt = wave === 2 ? delay : -1;
@@ -122,13 +123,27 @@ function damage() {
 }
 function kill(t, mult) {
   t.dead = true; world.burst(t, t.type === 'core' ? 220 : t.type === 'big' ? 70 : 34);
-  score += scoreFor(t.type, combo, mult); combo++;
+  // A puffer popped while it is puffed up is worth double.
+  score += scoreFor(t.type, combo, mult * (t.puffed ? 2 : 1)); combo++;
+  if (t.puffed) pop('Puffed ×2');
   if (t.type !== 'seed' && t.type !== 'shard') { ws.hit++; tot.hit++; }
   // Some worlds' own enemies leave something behind: a twin jelly splits, a frost shell slows the field.
   if (t.sig === 'splitter') for (const d of [-1, 1]) spawn('note', t.x + d * 0.15, t.y, { z: t.z, vz: t.vz * 0.8, vx: d * 0.45 }).basis = t.basis;
   if (t.sig === 'shell') { targets.forEach(o => { if (o !== t && o.type !== 'core' && o.type !== 'petal') o.vz *= 0.6; }); pop('Frozen'); }
+  foeKilled(t);
   if (t.type === 'seed') { harmony = Math.min(100, harmony + 20); toast('+ Harmony'); }
   if (t.type === 'core') { music.boom(); flash = 0.8; if (REC) REC.bossDead = music.now; else setTimeout(() => { if (state === 'play') stageClear(); }, 1600); }
+}
+
+// What the newer enemies leave behind or change when one is popped. Group members find each other by grp.
+function foeKilled(t) {
+  const mates = t.grp ? targets.filter(o => o.grp === t.grp && o !== t && !o.dead && !o.gone) : [];
+  const near = (vx, vy) => { const s = spawn('note', t.x, t.y, { z: t.z, vz: t.vz, vx, vy }); s.basis = t.basis; s.scale *= 0.55; return s; };
+  if (t.sig === 'dandelion') for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; near(Math.cos(a) * 0.35, Math.sin(a) * 0.25 + 0.15); }
+  else if (t.sig === 'bubble') near(0, 0.1);
+  else if (t.sig === 'binary') mates.forEach(o => { o.vz *= 1.6; o.spin *= 3; });
+  else if (t.sig === 'swarm') mates.forEach(o => { const a = Math.random() * Math.PI * 2; o.sx = Math.cos(a) * 0.5; o.sy = Math.sin(a) * 0.35; o.sa = 0; o.cx = o.x; o.cy = o.y; });
+  else if (t.sig === 'firewall' && t.seg < 2 && !mates.some(o => o.seg < 2)) mates.forEach(o => { o.open = true; });
 }
 
 function tryLock() {
@@ -203,7 +218,7 @@ function play() {
   music.init(); if (!REC) music.ac.resume?.();
   if (mode !== 'ride' && !REC) { playSoft(); return; }
   leaveSoft();
-  clearField(); sigSeen = false; view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
+  clearField(); sigSeen = new Set(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
   state = 'play'; hideOv(); applyStage(); music.start(stage);
   // #guardian in the URL skips straight to the guardian, for testing and recording.
   if (REC) { wave = REC.wave; ws = { hit: 0, miss: 0, dmg: 0 }; if (wave >= 4) startBoss(); else startWave(); } else if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
@@ -355,7 +370,7 @@ function update(dt) {
   if (REC && state === 'play') autopilot(dt);
   if (state === 'play') {
     waveT += dt; if (pieceAt >= 0 && waveT >= pieceAt) { pieceAt = -1; world.setPiece(view); }
-    while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
+    while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, sig: e.sig, seg: e.seg, grp: e.grp, bounce: e.bounce, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
     tryLock();
     if (bossWait > 0) {
       bossWait -= dt;
@@ -403,13 +418,15 @@ function update(dt) {
     }
     if (t.va) { const a = Math.atan2(t.y, t.x) + t.va * dt, r = Math.hypot(t.x, t.y); t.x = Math.cos(a) * r; t.y = Math.sin(a) * r; }
     if (t.type === 'shard') { t.x *= 1 - dt * 0.6; t.y *= 1 - dt * 0.6; }
+    // Opal's drips bounce off the bottom of the view instead of falling out of it.
+    if (t.bounce && t.y < -1 && t.vy < 0) t.vy = -t.vy * 0.8;
     t.x += t.vx * dt; t.y += t.vy * dt; t.z += t.vz * dt;
     if (t.erupt) t.erupt = Math.max(0, t.erupt - dt * 1.4);
     // Enemies from the walls also drift back with the ride, sliding past beside you.
     t.fz += t.basis.side * stage.bpm / 110 * 9 * dt;
     if (t.z > PASS_Z || t.fz > 45) {
       t.gone = true;
-      if (state === 'play') { if ((t.type === 'shard' || t.sig === 'flare') && t.z > PASS_Z) damage(); else if (t.type === 'note' || t.type === 'big' || t.type === 'sig') { ws.miss++; tot.miss++; combo = 0; } }
+      if (state === 'play') { if ((t.type === 'shard' || HURTS.includes(t.sig)) && t.z > PASS_Z) damage(); else if (t.type === 'note' || t.type === 'big' || t.type === 'sig') { ws.miss++; tot.miss++; combo = 0; } }
       if (state === 'play' && sprouts(t, stage.sense)) sprouted.push(t);
     }
   }

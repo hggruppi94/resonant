@@ -209,3 +209,48 @@ test('eruptions: only plain targets in a volcano, rising from deep to their plac
   assert.equal(eruptDrop(0), 0);
   assert.ok(eruptDrop(0.5) < ERUPT_DEPTH / 2);
 });
+
+test('every world has two foes and two patterns of its own, and every pattern is used', async () => {
+  const { PATTERNS } = await import('../src/stages.js');
+  const { SIG_HP, sigPool } = await import('../src/rules.js');
+  const foes = STAGES.flatMap(s => s.foes);
+  assert.equal(new Set(foes).size, STAGES.length * 2);
+  assert.ok(foes.every(k => ENEMIES[k] && SIG_HP[k]));
+  const used = new Set(STAGES.flatMap(s => s.waves.flatMap(w => w.split('+'))));
+  for (const p of PATTERNS) assert.ok(used.has(p), p);
+  // Foes join one at a time: own enemy first, then one foe each wave.
+  const s = STAGES[0];
+  assert.deepEqual(sigPool(s, 0), [s.enemy]); assert.deepEqual(sigPool(s, 1), [s.enemy, s.foes[0]]); assert.deepEqual(sigPool(s, 3), [s.enemy, ...s.foes]);
+  assert.ok(validateStage({ ...s, foes: ['dragon'] }).includes('foes'));
+  assert.ok(validateStage({ ...s, waves: ['rain+tide', 'rain', 'rain', 'rain'] }).includes('waves'));
+});
+
+test('waves bring the foes, and a group foe arrives with all its members', async () => {
+  const { buildWave, seeded, GROUP } = await import('../src/rules.js');
+  for (const s of STAGES) {
+    const kinds = new Set(); for (let seed = 1; seed < 40; seed++) buildWave(s, 3, 1.5, seeded(seed)).forEach(e => e.sig && kinds.add(e.sig));
+    for (const f of s.foes) assert.ok(kinds.has(f), `${s.id} ${f}`);
+  }
+  const s = STAGES.find(x => x.foes.includes('eel'));
+  for (let seed = 1; seed < 40; seed++) {
+    const eels = buildWave(s, 3, 1.5, seeded(seed)).filter(e => e.sig === 'eel');
+    const byGrp = Object.groupBy(eels, e => e.grp);
+    for (const g of Object.values(byGrp)) assert.deepEqual(g.map(e => e.seg).sort(), [0, 1, 2, 3].slice(0, GROUP.eel));
+  }
+});
+
+test('the newer foes move to the beat', async () => {
+  const { sigMove } = await import('../src/rules.js');
+  const run = (t, phases) => phases.map(p => { sigMove(t, 0.05, p); return { ...t }; });
+  const um = run({ sig: 'umbrella', x: 0, y: 0 }, [0.2, 0.9, 0.1, 0.9, 0.1]);
+  assert.equal(um[0].hide, true); assert.equal(um[2].hide, false); assert.equal(um[4].hide, true);
+  const pu = run({ sig: 'puffer', x: 0, y: 0 }, [0.1, 0.7]); assert.equal(pu[0].puffed, true); assert.equal(pu[1].puffed, false);
+  const fw = { sig: 'firewall', seg: 2, x: 0, y: 0 }; sigMove(fw, 0.01, 0); assert.equal(fw.hide, true); fw.open = true; sigMove(fw, 0.01, 0); assert.equal(fw.hide, false);
+  const ic = run({ sig: 'icicle', x: 0.3, y: 1 }, Array(40).fill(0.3)); assert.ok(ic[39].y < ic[0].y - 0.5);
+  const gm = run({ sig: 'gummy', seg: 1, x: 0, y: 0 }, [0, 0.5]); assert.ok(gm[1].x - gm[0].x > 0.3);
+  const wm = run({ sig: 'worm', x: 0, y: 0 }, [0.9, 0.3, 0.9, 0.3]); assert.notEqual(wm[1].x, wm[3].x);
+  for (const sig of ['eel', 'vine', 'binary', 'swarm', 'comet', 'snowflake', 'bomb', 'bubble', 'dancers', 'dandelion']) {
+    const t = { sig, seg: 1, x: 0.2, y: 0, vz: 1 }; for (let i = 0; i < 30; i++) sigMove(t, 0.05, (i % 10) / 10);
+    assert.ok(Math.abs(t.x) <= 1.8 && Math.abs(t.y) <= 1.2 && Number.isFinite(t.x + t.y), sig);
+  }
+});

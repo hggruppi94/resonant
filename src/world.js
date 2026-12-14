@@ -97,6 +97,20 @@ const GEO = {
   wireCube: new THREE.EdgesGeometry(new THREE.BoxGeometry(1.6, 1.6, 1.6)),
   tilt: new THREE.TorusGeometry(1.05, 0.07, 6, 40),
   drop: dropGeo().scale(0.8, 0.8, 0.8),
+  // The newer enemies (two a world). Group members are drawn small, since several share one slot.
+  seg: new THREE.IcosahedronGeometry(0.8, 1),
+  fin: new THREE.ConeGeometry(0.35, 0.9, 3).rotateZ(-Math.PI / 2).translate(0.75, 0, 0),
+  spike: new THREE.ConeGeometry(0.12, 0.5, 4).translate(0, 1.05, 0),
+  leaf: new THREE.SphereGeometry(1, 10, 8).scale(0.22, 0.5, 0.12).translate(0, 0.55, 0),
+  fluff: new THREE.CylinderGeometry(0.03, 0.03, 1.1, 4).translate(0, 0.55, 0),
+  arm: new THREE.BoxGeometry(0.14, 1.2, 0.1).translate(0, 0.6, 0),
+  icicle: new THREE.ConeGeometry(0.42, 2.2, 6).rotateX(Math.PI),
+  canopy: new THREE.ConeGeometry(1.2, 0.7, 8, 1, true).translate(0, 0.35, 0),
+  handle: new THREE.CylinderGeometry(0.05, 0.05, 1.3, 5).translate(0, -0.3, 0),
+  spark: new THREE.OctahedronGeometry(0.5),
+  brick: new THREE.BoxGeometry(1.1, 0.8, 0.8),
+  bubble: new THREE.SphereGeometry(1.15, 20, 14),
+  gum: new THREE.CapsuleGeometry(0.42, 0.5, 4, 10),
 };
 
 export class World {
@@ -310,7 +324,7 @@ export class World {
   }
 
   // A world's own enemy wears its accent colour so it stands out; a flare is red like a shard because it hurts too.
-  colorOf(t) { return t.type === 'seed' ? SEED : t.type === 'shard' || t.sig === 'flare' ? SHARD : t.sig ? this.pal[2] : this.pal[t.ci]; }
+  colorOf(t) { return t.type === 'seed' ? SEED : t.type === 'shard' || t.sig === 'flare' || t.sig === 'icicle' ? SHARD : t.sig ? this.pal[2] : this.pal[t.ci]; }
 
   // Builds the mesh for one target. Each target gets its own material so a hit can flash it.
   addTarget(t) {
@@ -335,6 +349,22 @@ export class World {
     else if (kind === 'flare') { add(GEO.star); add(GEO.tail); }
     else if (kind === 'glitch') { wire(GEO.wireCube, this.pal[2]); add(GEO.cube).scale.setScalar(0.4); wire(GEO.cubeEdge); }
     else if (kind === 'drop') { add(GEO.drop); add(GEO.dot, lit).position.set(-0.28, 0.05, 0.62); }
+    else if (kind === 'eel') { add(GEO.seg).scale.set(1, 0.8, 1.2); if (!t.seg) add(GEO.dot, lit).position.set(0, 0.2, 0.6); else add(GEO.fin); }
+    else if (kind === 'puffer') { t.body = add(GEO.orb); t.spikes = new THREE.Group(); g.add(t.spikes); for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(GEO.spike, mat); m.rotation.z = i / 8 * Math.PI * 2; t.spikes.add(m); } }
+    else if (kind === 'vine') { add(GEO.dot, lit).scale.setScalar(1.6); for (let i = 0; i < 2; i++) add(GEO.leaf).rotation.z = i * Math.PI + 0.6; }
+    else if (kind === 'dandelion') { add(GEO.dot, lit).scale.setScalar(1.4); for (let i = 0; i < 8; i++) { const m = add(GEO.fluff, lit); m.rotation.set(Math.sin(i * 2.4) * 1.2, 0, i / 8 * Math.PI * 2); } }
+    else if (kind === 'snowflake') { add(GEO.dot, lit).scale.setScalar(1.5); for (let i = 0; i < 6; i++) add(GEO.arm).rotation.z = i / 6 * Math.PI * 2; }
+    else if (kind === 'icicle') add(GEO.icicle);
+    else if (kind === 'comet') { add(GEO.orb).scale.setScalar(0.65); add(GEO.tail, lit).scale.set(0.7, 0.7, 1.6); }
+    else if (kind === 'binary') { add(GEO.star).scale.setScalar(0.7); add(GEO.dot, lit); }
+    else if (kind === 'umbrella') { t.canopy = add(GEO.canopy); add(GEO.handle, lit).scale.setScalar(1.3); }
+    else if (kind === 'dancers') { add(GEO.gum).scale.setScalar(0.85); add(GEO.dot, lit).position.y = 0.85; }
+    else if (kind === 'bomb') { add(GEO.orb).scale.setScalar(0.9); for (let i = 0; i < 4; i++) add(GEO.dot, lit).position.set(Math.cos(i * 1.6) * 0.75, Math.sin(i * 1.6) * 0.75, 0.3); }
+    else if (kind === 'swarm') add(GEO.spark);
+    else if (kind === 'firewall') { add(GEO.brick); wire(GEO.cubeEdge); }
+    else if (kind === 'worm') { add(GEO.cube).scale.setScalar(t.seg ? 0.45 : 0.55); wire(GEO.cubeEdge, t.seg ? light : this.pal[1]); }
+    else if (kind === 'bubble') { add(GEO.bubble, new THREE.MeshStandardMaterial({ color: col, emissive: light, emissiveIntensity: 0.35, transparent: true, opacity: 0.5, roughness: 0.1, depthWrite: false })); add(GEO.dot).scale.setScalar(1.6); }
+    else if (kind === 'gummy') add(GEO.gum);
     else if (kind === 'shard') add(GEO.shard);
     else if (kind === 'core' && WORLD_ART[this.stageId]?.guardian) {
       // The world's own guardian model. Its picture glows in the world's main colour, and this
@@ -557,6 +587,14 @@ export class World {
       if (t.cage) t.cage.visible = t.hp > 1;
       // A goo drop stays upright (it is a drop, it falls) and squashes flat as it lands on the beat.
       if (t.sig === 'drop') { const q = t.sq || 1; g.rotation.set(0, Math.sin(t.age * 1.3) * 0.4, 0); g.scale.x /= Math.sqrt(q); g.scale.z /= Math.sqrt(q); g.scale.y *= q; }
+      // The newer enemies: a puffer swells on the beat, an umbrella folds shut, a shut firewall brick sits small
+      // behind its front pair, and the upright ones (icicle, umbrella, gummies, dancers) don't tumble.
+      if (t.spikes) { const k = t.puffed ? 1.35 : 0.85; t.body.scale.setScalar(k); t.spikes.scale.setScalar(k); }
+      if (t.canopy) t.canopy.scale.set(t.hide ? 0.4 : 1.3, t.hide ? 2 : 1.3, t.hide ? 0.4 : 1.3);
+      if (t.sig === 'firewall' && t.hide) g.scale.multiplyScalar(0.7);
+      if (t.sig === 'snowflake') g.rotation.set(0, 0, t.age * 0.8);
+      if (t.sig === 'icicle' || t.sig === 'umbrella' || t.sig === 'dancers' || t.sig === 'gummy') g.rotation.set(0, Math.sin(t.age * 1.1) * 0.3, t.sig === 'dancers' ? Math.sin(t.age * 6) * 0.2 : 0);
+      if (t.sig === 'gummy') { g.scale.x *= 1.25; g.scale.y *= 0.8; }
       if (t.shieldMesh) { t.shieldMesh.visible = !!t.shield; t.shieldMesh.rotation.y = view.t * 0.6; }
     }
 
