@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -33,7 +33,7 @@ let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, 
 // artReady: this world's own art (and so its guardian model) has arrived. artHold: how much longer the
 // guardian will wait for it before rising as the plain core instead.
 let artReady = false, artHold = 0;
-let sigSeen = new Set(), pieceAt = -1, bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
+let plan = null, turnAt = -1, sigSeen = new Set(), pieceAt = -1, bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
 const pad = new Pad(); let padDown = false;
@@ -87,11 +87,14 @@ function pop(txt) { const e = document.createElement('div'); e.className = 'pop'
 function startWave() {
   // Turn to face this wave's direction first; when the view changes, the first enemies wait
   // a beat or two longer so they arrive after the turn has settled.
-  const next = stage.views[wave % 4]; let delay = next === view ? 0 : 1.2; view = next;
+  // The ride plan (ridePlan in rules.js) picks this ride's directions and pattern mixes, so no two rides match.
+  const next = plan.views[wave % 4]; let delay = next === view ? 0 : 1.2; view = next;
   // A new realm comes through a portal (twice a stage, see realmFor); the wave waits until you are through it.
   delay = Math.max(delay, world.portalTo(realmFor(stage, wave), view));
-  queue = buildWave(stage, wave, diff).map(e => ({ ...e, at: e.at + delay })); waveT = 0; ws = { hit: 0, miss: 0, dmg: 0 };
-  const pat = stage.waves[wave % 4].replace('+', ' + '), from = view === 'ahead' ? '' : view === 'behind' ? ' · from behind' : view === 'up' ? ' · from above' : ` · from the ${view}`;
+  queue = buildWave(stage, wave, diff, Math.random, plan.waves[wave % 4]).map(e => ({ ...e, at: e.at + delay })); waveT = 0; ws = { hit: 0, miss: 0, dmg: 0 };
+  // Partway through (from wave 2 on) the camera turns once more and the rest of the wave comes from there.
+  const tn = plan.turns[wave % 4]; turnAt = tn && queue.length ? queue[queue.length - 1].at * tn.at : -1;
+  const pat = plan.waves[wave % 4].replace('+', ' + '), from = view === 'ahead' ? '' : view === 'behind' ? ' · from behind' : view === 'up' ? ' · from above' : ` · from the ${view}`;
   // The third wave opens with the world's set piece, after the second portal, as the song builds.
   // It runs on game time (waveT), so a pause or a recording's virtual clock holds it too.
   pieceAt = wave === 2 ? delay : -1;
@@ -224,7 +227,7 @@ function play() {
   music.init(); if (!REC) music.ac.resume?.();
   if (mode !== 'ride' && !REC) { playSoft(); return; }
   leaveSoft();
-  clearField(); sigSeen = new Set(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
+  clearField(); plan = ridePlan(stage, REC ? seeded(REC.si * 7 + 1) : Math.random); turnAt = -1; sigSeen = new Set(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
   state = 'play'; hideOv(); applyStage(); music.start(stage);
   // #guardian in the URL skips straight to the guardian, for testing and recording.
   if (REC) { wave = REC.wave; ws = { hit: 0, miss: 0, dmg: 0 }; if (wave >= 4) startBoss(); else startWave(); } else if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
@@ -376,6 +379,12 @@ function update(dt) {
   if (REC && state === 'play') autopilot(dt);
   if (state === 'play') {
     waveT += dt; if (pieceAt >= 0 && waveT >= pieceAt) { pieceAt = -1; world.setPiece(view); }
+    if (turnAt >= 0 && waveT >= turnAt && !boss) {
+      // A surprise turn: the camera swings round and the rest of the wave comes from the new side, after a
+      // short breath (0.7 s rather than the 1.2 s a wave start gets) so the flow doesn't stall.
+      turnAt = -1; view = plan.turns[wave % 4].to; queue.forEach(e => { e.at += 0.7; });
+      toast(view === 'behind' ? 'Behind you!' : view === 'up' ? 'Above you!' : view === 'ahead' ? 'Dead ahead!' : `From the ${view}!`);
+    }
     while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, sig: e.sig, seg: e.seg, grp: e.grp, bounce: e.bounce, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
     tryLock();
     if (bossWait > 0) {
@@ -461,7 +470,8 @@ function update(dt) {
   // Sprouts are added after the loop, so the list isn't growing while it is walked.
   for (const t of sprouted.splice(0)) { const s = spawn('note', t.x * 0.8, t.y * 0.8, { z: SPAWN_Z * 0.6, vz: t.vz }); s.sprout = true; s.basis = t.basis; s.scale *= 0.75; }
   targets = targets.filter(t => { if (t.dead || t.gone) { world.removeTarget(t); return false; } return true; });
-  if (state === 'play' && !boss && bossWait <= 0 && !queue.length && !targets.length && !shots.length && waveT > 1) endWave();
+  // The next wave rolls in while the last two or three stragglers are still out (Hayden: "more consistent waves").
+  if (state === 'play' && !boss && bossWait <= 0 && !queue.length && targets.filter(t => t.type !== 'shard').length <= 2 && waveT > 1) endWave();
   music.layer = REC ? REC.layer : layerFor(combo, wave, !!boss);
   flash = Math.max(0, flash - dt * 2);
   $('sc').textContent = score.toLocaleString(); $('cb').textContent = 'Combo ' + combo; $('hf').style.width = Math.max(0, harmony) + '%';
