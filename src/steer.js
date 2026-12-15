@@ -8,8 +8,9 @@
 // Positive yaw turns right and positive pitch looks up, matching viewDir() in rules.js.
 // A mode that follows three.js's own yaw (positive turns left) negates yaw.
 
-// The outer part of the view that turns the camera: past 70% of the way to an edge.
-export const EDGE = 0.7;
+// The outer part of the view that turns the camera: past 82% of the way to an edge (was 70%, which turned the
+// camera while players chased enemies near the edge; Hayden, Dec 15).
+export const EDGE = 0.82;
 // Turn speed at the very edge, in radians a second (about 63 degrees a second).
 export const TURN = 1.1;
 // How far the camera may turn away from where the ride is facing, so a wave can always be

@@ -38,7 +38,7 @@ Read this first in every session so each one builds on the last instead of start
   band (audio.js `BANDS`), motes, shots, lock rings, camera bob, current and font; every world has its own now (Hayden, Dec 13);
   Cipher keeps the tech look and leans into it.
 - `src/life.js`: each world's living creatures and its once-a-ride set piece (`stage.life` in stages.js).
-- `src/steer.js`: edge steering: the aim pushed into the outer 30% of the view turns the camera on top of the
+- `src/steer.js`: edge steering: the aim pushed into the outer 18% of the view (never while holding to lock) turns the camera on top of the
   wave's view, then eases back. Pure, so node tests it. Ride modes only; soft play has its own free movement.
 - `src/pad.js`: controller and keyboard input, read once a frame; `ASSIST` sets the aim assist.
 - `src/adventure.js`: soft play (Adventure and Creative modes): a spirit you move freely round a world's island,

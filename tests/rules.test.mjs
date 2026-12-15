@@ -271,15 +271,14 @@ test('every guardian moves, lunges when angry, and fires its own volleys', async
   }
 });
 
-test('every ride is planned afresh: own patterns lead, directions shuffle, later waves turn partway', async () => {
+test('every ride is planned afresh: own patterns lead, directions stay the world\'s own', async () => {
   const { ridePlan, buildWave, seeded } = await import('../src/rules.js');
   for (const s of STAGES) {
     const plans = Array.from({ length: 12 }, (_, i) => ridePlan(s, seeded(i + 1)));
-    assert.ok(new Set(plans.map(p => p.waves.join() + p.views.join())).size > 6, s.id);
+    assert.ok(new Set(plans.map(p => p.waves.join())).size > 6, s.id);
     for (const p of plans) {
       assert.ok(validateStage({ ...s, waves: p.waves, views: p.views }).length === 0, s.id);
-      assert.equal(p.turns[0], null);
-      for (const t of p.turns.slice(1)) { assert.ok(t.at >= 0.35 && t.at <= 0.65); assert.ok(VIEWS[t.to]); }
+      assert.deepEqual(p.views, s.views); assert.equal(p.turns, undefined);
       p.waves.forEach((m, w) => { const [a, b] = m.split('+'); assert.notEqual(a, b); assert.ok(buildWave(s, w, 1, seeded(2), m).length > 8); });
     }
   }
@@ -293,13 +292,22 @@ test('waves flow without long pauses', async () => {
   }
 });
 
-test('enemies fight back from wave 2 and dodge from wave 3, never as part of a formation', async () => {
+test('enemies fight back from wave 2, never as part of a formation, and never sidestep', async () => {
   const { buildWave, seeded, fightBack } = await import('../src/rules.js');
   for (let i = 0; i < 50; i++) { assert.deepEqual(fightBack('big', 0, seeded(i)), {}); assert.ok(!fightBack('note', 1, seeded(i)).dodge); assert.ok(!fightBack('shard', 3, seeded(i)).fire); }
   for (const s of STAGES) {
     let fire = 0, dodge = 0;
     for (let seed = 1; seed < 20; seed++) for (const e of buildWave(s, 3, 1.4, seeded(seed))) { fire += !!e.fire; dodge += !!e.dodge; if (e.grp) assert.ok(!e.fire && !e.dodge); }
-    assert.ok(fire > 5 && dodge > 5, `${s.id} fire ${fire} dodge ${dodge}`);
+    assert.ok(fire > 5 && dodge === 0, `${s.id} fire ${fire} dodge ${dodge}`);
     assert.ok(!buildWave(s, 0, 1.4, seeded(3)).some(e => e.fire || e.dodge));
+  }
+});
+
+test('guardians glide: no jump between frames is bigger than a smooth move', async () => {
+  const { GUARD, guardianPos } = await import('../src/rules.js');
+  for (const s of STAGES) for (const ph of [0, 1]) {
+    if (['glitch', 'erupt', 'sway'].includes(GUARD[s.id].move)) continue; // stepped on purpose; main.js eases each step
+    let prev = guardianPos(s.id, 0, 0.5, ph);
+    for (let t = 1 / 60; t < 20; t += 1 / 60) { const p = guardianPos(s.id, t, 0.5, ph); assert.ok(Math.hypot(p.x - prev.x, p.y - prev.y) < 0.08, `${s.id} at ${t.toFixed(2)}`); prev = p; }
   }
 });
