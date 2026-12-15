@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VIEWS } from './stages.js';
-import { viewDir, turn, currentAt, eruptDrop } from './rules.js';
+import { viewDir, turn, eruptDrop } from './rules.js';
 import { steer, aimFrom } from './steer.js';
 import { buildRealm } from './realms.js';
 import { buildLife } from './life.js';
@@ -454,11 +454,10 @@ export class World {
   // with the ride (fz), which is what makes them feel like they are beside you.
   pos(t) {
     const b = t.basis || AHEAD, d = (CAM_Z - t.z) * b.k;
-    // In a world with a current (Tidal) everything in the water sways together across the view; the
-    // guardian holds still. Lock-on reads this same position, so aiming always matches what you see.
-    const [cx, cy] = this.current && t.type !== 'core' ? currentAt(this.t, this.current) : [0, 0];
+    // Targets keep to their own paths, even in Tidal's current (Hayden, Dec 15: movement has to stay consistent
+    // to follow). Lock-on reads this same position, so aiming always matches what you see.
     // A target bursting out of the lava (Ember) is drawn below its path until it has risen into place.
-    const tx = t.x * SX + cx, ty = t.y * SY + cy - (t.erupt ? eruptDrop(t.erupt) : 0);
+    const tx = t.x * SX, ty = t.y * SY - (t.erupt ? eruptDrop(t.erupt) : 0);
     const x = b.f[0] * d + b.r[0] * tx + b.u[0] * ty;
     const y = b.f[1] * d + b.r[1] * tx + b.u[1] * ty;
     const z = CAM_Z + b.f[2] * d + b.r[2] * tx + b.u[2] * ty + (t.fz || 0);
@@ -504,15 +503,17 @@ export class World {
     c.roll += (-dy * 0.3 - c.roll) * Math.min(1, dt * 2);
     // Edge steering: with the aim pushed out to an edge, the camera turns further that way on
     // top of the wave's view. The ride itself never changes; it eases back once the aim leaves.
-    const on = view.steer && view.pointer.in;
+    // Hayden (Dec 15): the camera drifting made enemies hard to follow, so it never turns while you hold to lock,
+    // and no longer leans after the pointer; it only turns when you deliberately push an empty aim to the edge.
+    const on = view.steer && view.pointer.in && !view.pointer.down;
     this.steerOff = steer(this.steerOff || {}, on ? aimFrom(view.pointer.x, view.pointer.y, this.W, this.H) : null, dt);
     const so = this.steerOff, d = { yaw: c.yaw + so.yaw, pitch: c.pitch + so.pitch };
-    const px = view.pointer.in ? (view.pointer.x / this.W - 0.5) : 0, py = view.pointer.in ? (view.pointer.y / this.H - 0.5) : 0;
+    const px = 0, py = 0;
     this.look.x += (px - this.look.x) * Math.min(1, dt * 3); this.look.y += (py - this.look.y) * Math.min(1, dt * 3);
     const f = new THREE.Vector3(...viewDir(d)), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f);
     const ahead = Math.max(0, Math.cos(d.yaw)), [lx, ly] = this.bend(-60), [nx] = this.bend(-20);
     // In water (Tidal) the camera bobs and drifts slowly, as if hanging in a current.
-    const bob = this.bob || 0, bt = this.t;
+    const bob = (this.bob || 0) * 0.4, bt = this.t;
     // In the volcano (Ember) the ground shakes on every beat, hardest right on it. It follows the light-pulse
     // setting, so a player who turns the pulse off also gets a still camera.
     const sk = (this.sense?.shake || 0) * (this.pulseK / 0.35) * Math.exp(-(view.phase || 0) * 9) * 0.35;

@@ -101,13 +101,12 @@ function place(pat, i, n, gap, r) {
 }
 
 // Enemies that fight back (Hayden: "attacks"): from wave 2 some big targets and world enemies fire one shard at
-// you as they come in (fire), more each wave; from wave 3 some plain notes and enemies sidestep the first time
-// your aim comes near them (dodge). Group members do neither, so a formation still reads as one.
+// you as they come in (fire), more each wave. Group members don't, so a formation still reads as one. Enemies no
+// longer sidestep your aim: Hayden (Dec 15) wants movement consistent enough to follow.
 export const FIRE_Z = -55;
 export function fightBack(type, wave, rand) {
   const f = {};
   if ((type === 'big' || type === 'sig') && wave >= 1 && rand() < 0.2 + wave * 0.1) f.fire = true;
-  if ((type === 'note' || type === 'sig') && wave >= 2 && rand() < 0.12 + (wave - 2) * 0.06) f.dodge = true;
   return f;
 }
 
@@ -348,9 +347,11 @@ export const eruptDrop = k => ERUPT_DEPTH * Math.max(0, Math.min(1, k)) ** 2;
 
 // ---- Guardians that move (Hayden, Dec 14: "have guardians that actually move") ----
 
-// Each guardian's own way of moving and attacking. move: drift (sways and surges), root (sinks and comes up
-// somewhere else each bar), toll (swings like a bell), orbit (circles the view), sway (side-steps in swing),
-// erupt (bursts up from below and settles), glitch (jumps to a new spot, faster when angry), bounce (bounces
+// Each guardian's own way of moving and attacking. Every path is smooth and repeats, so you can read where it is
+// going (Hayden, Dec 15: "the movements need to make more sense"). move: drift (sways and surges), root (a slow
+// side-to-side sweep, dipping at each end), toll (swings like a bell), orbit (circles the view), sway (side-steps in swing),
+// erupt (rises out of the lava at the left, centre, then right), glitch (steps round a square, one corner
+// a bar, faster when angry), bounce (bounces
 // like goo). attack: the shape of its shard volleys (see guardianVolley).
 export const GUARD = {
   tidal: { move: 'drift', attack: 'ring' },
@@ -368,8 +369,6 @@ export const guardianPhase = (hp, max) => hp > max * 0.66 ? 0 : hp > max * 0.33 
 // Beats between volleys, by phase.
 export const VOLLEY_BEATS = [4, 3, 2];
 
-// A repeatable pseudo-random number for a whole number n, so a guardian's jumps are the same for the same bar.
-const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 // Where a guardian is at time t (seconds into the fight). beat is one beat in seconds. Returns x, y in the
 // usual -1.6..1.6 by -1..1 space, and dz: how far it has lunged toward you (0 at rest, up to 14).
@@ -377,12 +376,12 @@ export function guardianPos(stageId, t, beat, phase) {
   const move = (GUARD[stageId] || GUARD.tidal).move, bar = beat * 4, sp = 1 + phase * 0.45, b = Math.floor(t / bar), f = (t % bar) / bar;
   let x = 0, y = 0;
   if (move === 'drift') { x = Math.sin(t * 0.45 * sp) * 0.9; y = Math.sin(t * 0.3 * sp) * 0.35 + Math.max(0, Math.sin(t * 1.2)) * 0.15; }
-  else if (move === 'root') { const ease = Math.min(1, f * 4), from = [hash(b - 1) * 2 - 1, hash(b + 50) - 0.5], to = [hash(b) * 2 - 1, hash(b + 51) - 0.5]; x = (from[0] + (to[0] - from[0]) * ease) * 0.9; y = (from[1] + (to[1] - from[1]) * ease) * 0.6 - (f < 0.25 ? Math.sin(f * 4 * Math.PI) * 0.4 : 0); }
+  else if (move === 'root') { const a = t * 0.35 * sp; x = Math.sin(a) * 1.0; y = -0.15 - Math.abs(Math.sin(a)) * 0.25; }
   else if (move === 'toll') { x = Math.sin(t * Math.PI / (beat * 2) * Math.min(1.6, sp)) * 1.0; y = 0.25 - Math.abs(x) * 0.25; }
   else if (move === 'orbit') { const a = t * 0.55 * sp; x = Math.cos(a) * 1.0; y = Math.sin(a) * 0.5; }
   else if (move === 'sway') { const step = Math.floor(t / (beat * 2)) % 4, xs = [-0.8, 0, 0.8, 0][step]; x = xs + Math.sin(t * 2) * 0.1; y = Math.sin(t * 0.7) * 0.3; }
-  else if (move === 'erupt') { const k = f < 0.3 ? f / 0.3 : 1; x = (hash(b) * 2 - 1) * 0.9; y = -1.1 + k * 1.1 + Math.sin(t * 3) * 0.05 * k; }
-  else if (move === 'glitch') { const every = phase === 2 ? beat : phase === 1 ? beat * 2 : bar, n = Math.floor(t / every); x = (hash(n) * 2 - 1) * 1.1; y = (hash(n + 99) * 2 - 1) * 0.5; }
+  else if (move === 'erupt') { const k = f < 0.3 ? f / 0.3 : 1; x = [-0.8, 0, 0.8, 0][b % 4]; y = -0.8 + k * 0.8 + Math.sin(t * 3) * 0.05 * k; }
+  else if (move === 'glitch') { const every = phase === 2 ? beat * 2 : phase === 1 ? beat * 3 : bar, n = Math.floor(t / every); x = [-0.8, 0.8, 0.8, -0.8][n % 4]; y = [0.35, 0.35, -0.35, -0.35][n % 4]; }
   else if (move === 'bounce') { const p = (t % (beat * 2)) / (beat * 2); x = Math.sin(t * 0.5 * sp) * 1.0; y = -0.5 + 4 * p * (1 - p) * 0.9; }
   // From the second phase it lunges at you once every two bars: in fast, hold, then back.
   let dz = 0;
@@ -406,23 +405,19 @@ export function guardianVolley(attack, phase, n = 0) {
 
 // ---- Random rides (Hayden, Dec 14: "more immersion and unpredictable ... randomized patterns, direction changes") ----
 
-// A fresh plan for one ride: each wave's pattern mix is drawn from the world's own patterns and the shared four,
-// the camera directions are shuffled, and from the second wave on each wave turns once more partway through
-// (turn: the second direction, at: how far through the wave, 0.35..0.65). rand is injected so a recording or a
-// test can fix it. The world's own patterns always lead, so a world still feels like itself.
+// A fresh plan for one ride: each wave's pattern mix is drawn from the world's own patterns and the shared four.
+// The camera directions stay the world's own, in order, and there are no turns mid-wave: Hayden (Dec 15) found
+// the shuffled and surprise turns made enemies hard to keep track of, and wants the camera consistent.
+// rand is injected so a recording or a test can fix it. The world's own patterns always lead.
 const SHARED = ['rain', 'stream', 'spiral', 'bloom'];
 export function ridePlan(stage, rand = Math.random) {
   const own = [...new Set(stage.waves.flatMap(w => w.split('+')).filter(p => !SHARED.includes(p)))];
   const pick = a => a[Math.floor(rand() * a.length)];
-  const dirs = ['ahead', 'right', 'left', 'up', 'behind'];
-  const views = [...stage.views];
-  for (let i = views.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [views[i], views[j]] = [views[j], views[i]]; }
-  const waves = [], turns = [];
+  const waves = [];
   for (let w = 0; w < 4; w++) {
     const a = own.length ? pick(own) : pick(SHARED);
     let b = rand() < 0.5 && own.length > 1 ? pick(own) : pick(SHARED); if (b === a) b = pick(SHARED.filter(x => x !== a));
     waves.push(a + '+' + b);
-    turns.push(w === 0 ? null : { to: pick(dirs.filter(d => d !== views[w])), at: 0.35 + rand() * 0.3 });
   }
-  return { waves, views, turns };
+  return { waves, views: [...stage.views] };
 }

@@ -5,7 +5,7 @@ import { edgePush, steer, aimFrom, EDGE, MAX_YAW, MAX_PITCH } from '../src/steer
 test('only the outer part of the view pushes', () => {
   assert.equal(edgePush(0), 0); assert.equal(edgePush(EDGE), 0); assert.equal(edgePush(-0.5), 0);
   assert.equal(edgePush(1), 1); assert.equal(edgePush(-1), -1);
-  assert.ok(edgePush(0.85) > 0.4 && edgePush(0.85) < 0.6);
+  const mid = (1 + EDGE) / 2; assert.ok(Math.abs(edgePush(mid) - 0.5) < 1e-9);
 });
 test('aiming at the right edge turns right, the top edge looks up', () => {
   let o = { yaw: 0, pitch: 0 };
