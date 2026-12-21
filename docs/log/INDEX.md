@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-20: Trailer draft 8 picked, Nicole/Heart blend voiceover [2026-12_15-21.md]
 - 2026-12-15: Steady camera (no mid-wave turns, no pointer lean, gentler edge steering) and smooth guardian paths [2026-12_15-21.md; rules.js, main.js, world.js, steer.js]
 - 2026-12-14: Enemies fire shards and sidestep your aim in later waves [2026-12_08-14.md; rules.js, main.js, world.js]
 - 2026-12-14: Random ride plans, surprise mid-wave turns, steadier waves [2026-12_08-14.md; rules.js, main.js]
