@@ -18,6 +18,9 @@ changing (Dec 22, "Make the game more fun"), so redo the takes on the new build 
     neon play 4 1 2.8 3 2.08      ember play 5 1 2.8 3 2.08      cipher play 6 1 2.8 3 2.08    opal play 7 1 2.8 3 2.08
     mtidal push 0 2 2.8 3 2.08    mverdant rise 1 2 2.8 3 2.08   mfrost low 2 1 2.8 3 2.08     mneon push 4 2 2.8 3 2.08
     mopal low 7 2 2.8 3 2.08      mcipher push 6 2 2.8 3 2.08    gember play 5 4 8 3 0.8       gneon play 4 4 8 3 0.8
-    gcipher play 6 4 14 3 0.8
+    gcipher play 6 4 14 3 0.8     cres play 5 2 4.3 3 2.08 (CRESC=0.3)
 
-A `play` take never fills Crescendo by itself (a plain `#record` take does, or `__app.charge(1)` in the page).
+CRESC=<seconds> fills the meter and fires Crescendo at that point (draft 10 uses it on neon 0.2, cres 0.3,
+mfrost and mopal 0.1).
+
+A `play` take never fills Crescendo by itself; set CRESC to fire it on cue.
