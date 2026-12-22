@@ -1,0 +1,32 @@
+{
+  "about": "The action cut (draft 9, Dec 22): Hayden found the calm cut 'a little underwhelming' and not fun enough. Gameplay takes with the HUD (SHOT=play) on today's build, two-second cuts on the bar, a one-second montage, three guardian fights, an upbeat 'drive' beat under the takes' own band. 120 BPM, a bar is 2 s.",
+  "length": 50,
+  "letterbox": false,
+  "clipAudio": "volume=0.6",
+  "titles": [
+    { "name": "open", "kind": "open", "at": 0, "len": 6 },
+    { "name": "lockon", "kind": "card", "text": "LOCK ON", "at": 14, "len": 1 },
+    { "name": "letgo", "kind": "card", "text": "LET GO", "at": 15, "len": 1 },
+    { "name": "worlds", "kind": "card", "text": "EIGHT WORLDS", "at": 24, "len": 2 },
+    { "name": "fight", "kind": "card", "text": "GUARDIANS FIGHT BACK", "at": 32, "len": 2 },
+    { "name": "end", "kind": "end", "at": 42, "len": 8 }
+  ],
+  "clips": [
+    { "seg": "tidal", "at": 6, "len": 2 }, { "seg": "verdant", "at": 8, "len": 2 },
+    { "seg": "frost", "at": 10, "len": 2 }, { "seg": "orbit", "at": 12, "len": 2 },
+    { "seg": "neon", "at": 16, "len": 2 }, { "seg": "ember", "at": 18, "len": 2 },
+    { "seg": "cipher", "at": 20, "len": 2 }, { "seg": "opal", "at": 22, "len": 2 },
+    { "seg": "mtidal", "at": 26, "len": 1, "skip": 1 }, { "seg": "mverdant", "at": 27, "len": 1, "skip": 1 },
+    { "seg": "mfrost", "at": 28, "len": 1, "skip": 1 }, { "seg": "mneon", "at": 29, "len": 1, "skip": 1 },
+    { "seg": "mopal", "at": 30, "len": 1, "skip": 1 }, { "seg": "mcipher", "at": 31, "len": 1, "skip": 1 },
+    { "seg": "gember", "at": 34, "len": 2, "skip": 2 }, { "seg": "gneon", "at": 36, "len": 2, "skip": 2 },
+    { "seg": "gcipher", "at": 38, "len": 4, "end": "kill+1" }
+  ],
+  "vo": [["vo1", 6.4], ["vo2", 14.15], ["vo3", 15.15], ["vo4", 32.2], ["vo5", 44.6]],
+  "score": [
+    ["bed", 0, 50, 0.03], ["volley", 0.6, "soft"],
+    ["drive", 6, 8, 0.8], ["bloom", 14, 0.8], ["drive", 16, 8, 1], ["bloom", 24],
+    ["drive", 26, 6, 1.1], ["bloom", 32, 1.2], ["drive", 34, 8, 1],
+    ["volley", 42, "soft"], ["box", 44, 6, 0.02]
+  ]
+}

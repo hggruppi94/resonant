@@ -20,7 +20,9 @@ const store = { get(k, d) { try { return +localStorage.getItem(k) || d; } catch 
 // the camera makes that move (World.shotCamera) over the take.
 const REC = (() => { const m = location.hash.match(/^#record=(\d+),(\d+),([\d.]+),(\d)(?:,(\w+),([\d.]+),([\d.]+))?$/); return m && { si: +m[1], wave: +m[2], secs: +m[3], layer: +m[4], shot: m[5], pre: +m[6], len: +m[7], idle: 0, vt: 0 }; })();
 const cv = $('cv'), world = new World(cv), music = new Music();
-if (REC?.shot) { document.documentElement.classList.add('cine'); world.shot = { name: REC.shot, t0: REC.pre, len: REC.len }; }
+// The 'play' shot keeps the HUD and the game camera (a gameplay take for the trailer) but still plays at the
+// trailer's tempo and key below, so gameplay takes join into one song like film shots do.
+if (REC?.shot && REC.shot !== 'play') { document.documentElement.classList.add('cine'); world.shot = { name: REC.shot, t0: REC.pre, len: REC.len }; }
 if (REC) { document.documentElement.classList.add('rec'); music.clock = () => REC.vt; music.offline = REC.secs; }
 // Soft play (adventure and creative) draws its own island scene with the same renderer.
 const adv = new Adventure(world.renderer);
