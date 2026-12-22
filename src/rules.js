@@ -351,58 +351,93 @@ export const eruptDrop = k => ERUPT_DEPTH * Math.max(0, Math.min(1, k)) ** 2;
 // ---- Guardians that move (Hayden, Dec 14: "have guardians that actually move") ----
 
 // Each guardian's own way of moving and attacking. Every path is smooth and repeats, so you can read where it is
-// going (Hayden, Dec 15: "the movements need to make more sense"). move: drift (sways and surges), root (a slow
-// side-to-side sweep, dipping at each end), toll (swings like a bell), orbit (circles the view), sway (side-steps in swing),
-// erupt (rises out of the lava at the left, centre, then right), glitch (steps round a square, one corner
-// a bar, faster when angry), bounce (bounces
-// like goo). attack: the shape of its shard volleys (see guardianVolley).
+// going (Hayden, Dec 15: "the movements need to make more sense"). Hayden, Dec 22: "give each guardian unique attack
+// patterns and movements", so no two share a move, an attack, a rage or a fury.
+// move (calm): drift (sways and surges), root (a slow side-to-side sweep, dipping at each end), toll (swings like a
+// bell), orbit (circles the view), sway (side-steps in swing), erupt (rises out of the lava at the left, centre, then
+// right), glitch (steps round a square, one corner a bar), bounce (bounces like goo).
+// rage (from the second phase, see rageMove): how it comes at you once it is angry.
+// attack: the shape of its shard volleys (see guardianVolley). fury: a second volley shape it mixes in when desperate.
 export const GUARD = {
-  tidal: { move: 'drift', attack: 'ring' },
-  verdant: { move: 'root', attack: 'fan' },
-  frost: { move: 'toll', attack: 'icefall' },
-  orbit: { move: 'orbit', attack: 'spiral' },
-  neon: { move: 'sway', attack: 'line' },
-  ember: { move: 'erupt', attack: 'aimed' },
-  cipher: { move: 'glitch', attack: 'grid' },
-  opal: { move: 'bounce', attack: 'fan' },
+  tidal: { move: 'drift', attack: 'ring', rage: 'surge', fury: 'wave' },
+  verdant: { move: 'root', attack: 'fan', rage: 'lash', fury: 'thorns' },
+  frost: { move: 'toll', attack: 'icefall', rage: 'swing', fury: 'shatter' },
+  orbit: { move: 'orbit', attack: 'spiral', rage: 'eclipse', fury: 'comet' },
+  neon: { move: 'sway', attack: 'line', rage: 'dash', fury: 'cross' },
+  ember: { move: 'erupt', attack: 'aimed', rage: 'dive', fury: 'rain' },
+  cipher: { move: 'glitch', attack: 'grid', rage: 'blink', fury: 'scan' },
+  opal: { move: 'bounce', attack: 'splash', rage: 'squash', fury: 'bubbles' },
+};
+// What the toast says when each guardian's rage starts, so the player knows what is coming.
+export const RAGE_LINE = {
+  surge: 'rises like a wave and crashes in!', lash: 'lashes straight at you!', swing: 'swings wide and rings out!',
+  eclipse: 'pulls in to the centre, then flings out!', dash: 'dances on every beat now!', dive: 'dives and bursts up at you!',
+  blink: 'blinks across the screen!', squash: 'splats at you on every landing!',
 };
 
-// Three phases by health left: calm, angry (faster, lunges at you), and desperate (calls in its world's enemies).
+// Three phases by health left: calm, angry (faster, its own rage move), and desperate (calls in its world's enemies
+// and mixes in its fury volley).
 export const guardianPhase = (hp, max) => hp > max * 0.66 ? 0 : hp > max * 0.33 ? 1 : 2;
 // Beats between volleys, by phase.
 export const VOLLEY_BEATS = [4, 3, 2];
 
-
 // Where a guardian is at time t (seconds into the fight). beat is one beat in seconds. Returns x, y in the
-// usual -1.6..1.6 by -1..1 space, and dz: how far it has lunged toward you (0 at rest, up to 14).
+// usual -1.6..1.6 by -1..1 space, and dz: how far it has come toward you (0 at rest, up to 14).
 export function guardianPos(stageId, t, beat, phase) {
-  const move = (GUARD[stageId] || GUARD.tidal).move, bar = beat * 4, sp = 1 + phase * 0.45, b = Math.floor(t / bar), f = (t % bar) / bar;
-  let x = 0, y = 0;
+  const g = GUARD[stageId] || GUARD.tidal, move = g.move, bar = beat * 4, sp = 1 + phase * 0.45, b = Math.floor(t / bar), f = (t % bar) / bar;
+  const angry = phase >= 1;
+  // pulse: 0 most of the time, rising to 1 and back over the last quarter of every two bars. The rage moves use it.
+  const lp = (t % (bar * 2)) / (bar * 2), pulse = angry && lp > 0.75 ? Math.sin((lp - 0.75) / 0.25 * Math.PI) : 0;
+  let x = 0, y = 0, dz = 0;
   if (move === 'drift') { x = Math.sin(t * 0.45 * sp) * 0.9; y = Math.sin(t * 0.3 * sp) * 0.35 + Math.max(0, Math.sin(t * 1.2)) * 0.15; }
   else if (move === 'root') { const a = t * 0.35 * sp; x = Math.sin(a) * 1.0; y = -0.15 - Math.abs(Math.sin(a)) * 0.25; }
-  else if (move === 'toll') { x = Math.sin(t * Math.PI / (beat * 2) * Math.min(1.6, sp)) * 1.0; y = 0.25 - Math.abs(x) * 0.25; }
-  else if (move === 'orbit') { const a = t * 0.55 * sp; x = Math.cos(a) * 1.0; y = Math.sin(a) * 0.5; }
-  else if (move === 'sway') { const step = Math.floor(t / (beat * 2)) % 4, xs = [-0.8, 0, 0.8, 0][step]; x = xs + Math.sin(t * 2) * 0.1; y = Math.sin(t * 0.7) * 0.3; }
+  // toll: wider when angry, at the same top speed.
+  else if (move === 'toll') { const w = angry ? 1.25 : 1.0; x = Math.sin(t * Math.PI / (beat * 2) * Math.min(1.6, sp) / w) * w; y = 0.25 - Math.abs(x) * 0.25; }
+  else if (move === 'orbit') { const a = t * 0.55 * sp, r = 1 - 0.8 * pulse; x = Math.cos(a) * 1.0 * r; y = Math.sin(a) * 0.5 * r; }
+  else if (move === 'sway') { const step = Math.floor(t / (angry ? beat : beat * 2)) % 4, xs = [-0.8, 0, 0.8, 0][step]; x = xs + Math.sin(t * 2) * 0.1; y = Math.sin(t * 0.7) * 0.3; }
   else if (move === 'erupt') { const k = f < 0.3 ? f / 0.3 : 1; x = [-0.8, 0, 0.8, 0][b % 4]; y = -0.8 + k * 0.8 + Math.sin(t * 3) * 0.05 * k; }
-  else if (move === 'glitch') { const every = phase === 2 ? beat * 2 : phase === 1 ? beat * 3 : bar, n = Math.floor(t / every); x = [-0.8, 0.8, 0.8, -0.8][n % 4]; y = [0.35, 0.35, -0.35, -0.35][n % 4]; }
-  else if (move === 'bounce') { const p = (t % (beat * 2)) / (beat * 2); x = Math.sin(t * 0.5 * sp) * 1.0; y = -0.5 + 4 * p * (1 - p) * 0.9; }
-  // From the second phase it lunges at you once every two bars: in fast, hold, then back.
-  let dz = 0;
-  if (phase >= 1) { const lp = (t % (bar * 2)) / (bar * 2); if (lp > 0.75) dz = Math.sin((lp - 0.75) / 0.25 * Math.PI) * 14; }
+  else if (move === 'glitch') { const every = phase === 2 ? beat * 2 : phase === 1 ? beat * 3 : bar, n = Math.floor(t / every); x = [-0.8, 0.8, 0.8, -0.8][n % 4]; y = [0.35, 0.35, -0.35, -0.35][n % 4]; if (angry && n % 2) { x = -x; y = -y; } }
+  else if (move === 'bounce') { const p = (t % (beat * 2)) / (beat * 2), h = angry ? 1.1 : 0.9; x = Math.sin(t * 0.5 * sp) * 1.0; y = -0.5 + 4 * p * (1 - p) * h; if (angry) dz = (1 - 4 * p * (1 - p)) ** 4 * 11; }
+  // Each guardian's own rage, from the second phase.
+  if (angry) {
+    const r = g.rage;
+    if (r === 'surge') { y += pulse * 0.3; dz = pulse * 14; }
+    else if (r === 'lash') { x *= 1 - pulse; dz = pulse * 12; }
+    else if (r === 'swing') dz = Math.max(0, 1 - Math.abs(x) / 0.6) * 12;
+    else if (r === 'eclipse') dz = pulse * 12;
+    else if (r === 'dash') dz = pulse * 10;
+    else if (r === 'dive') { y -= pulse * 0.5; x *= 1 - pulse; dz = pulse * 14; }
+    else if (r === 'blink') dz = pulse * 11;
+  }
   return { x: Math.max(-1.3, Math.min(1.3, x)), y: Math.max(-1.1, Math.min(0.8, y)), dz };
 }
 
 // One volley of shards as offsets and drifts from the guardian: dx, dy start offset, vx, vy sideways speed,
-// aim true when the shard homes on the centre of the view (where you are). Bigger and wider when angrier.
-export function guardianVolley(attack, phase, n = 0) {
+// aim true when the shard homes on the centre of the view (where you are), abs when dx, dy are places on screen
+// rather than offsets from the guardian. Bigger and wider when angrier. When desperate (phase 2) every other volley
+// is the guardian's fury instead, if it is given one.
+export function guardianVolley(attack, phase, n = 0, fury = null) {
   const k = 1 + phase; const out = [];
-  if (attack === 'ring') for (let i = 0; i < 4 + k * 2; i++) { const a = i / (4 + k * 2) * Math.PI * 2 + n; out.push({ dx: 0, dy: 0, vx: Math.cos(a) * 0.35, vy: Math.sin(a) * 0.25, aim: false }); }
-  else if (attack === 'fan') for (let i = 0; i < 2 + k; i++) { const a = (i / (1 + k) - 0.5) * 1.6; out.push({ dx: 0, dy: 0, vx: Math.sin(a) * 0.4, vy: -Math.cos(a) * 0.08, aim: false }); }
-  else if (attack === 'icefall') for (let i = 0; i < 2 + k; i++) out.push({ dx: -1.2 + 2.4 * ((i + 0.5) / (2 + k)) , dy: 1.0, vx: 0, vy: -0.3, aim: false, abs: true });
-  else if (attack === 'spiral') for (let i = 0; i < 2 + k; i++) { const a = n * 0.9 + i * 2.1; out.push({ dx: Math.cos(a) * 0.3, dy: Math.sin(a) * 0.3, vx: Math.cos(a) * 0.3, vy: Math.sin(a) * 0.2, aim: false }); }
-  else if (attack === 'line') for (let i = 0; i < 2 + k; i++) out.push({ dx: (i - (1 + k) / 2) * 0.45, dy: 0, vx: 0, vy: 0, aim: false });
-  else if (attack === 'grid') for (let i = 0; i < 2 + k; i++) out.push({ dx: -1.2 + 0.8 * (i % 4), dy: 0.6 - 0.6 * Math.floor(i / 4), vx: 0, vy: 0, aim: false, abs: true });
-  else for (let i = 0; i < k; i++) out.push({ dx: (i - (k - 1) / 2) * 0.3, dy: 0, vx: 0, vy: 0, aim: true });
+  const shape = phase === 2 && fury && n % 2 ? fury : attack;
+  const push = (dx, dy, vx, vy, aim = false, abs = false) => out.push(abs ? { dx, dy, vx, vy, aim, abs } : { dx, dy, vx, vy, aim });
+  if (shape === 'ring') for (let i = 0; i < 4 + k * 2; i++) { const a = i / (4 + k * 2) * Math.PI * 2 + n; push(0, 0, Math.cos(a) * 0.35, Math.sin(a) * 0.25); }
+  else if (shape === 'fan') for (let i = 0; i < 2 + k; i++) { const a = (i / (1 + k) - 0.5) * 1.6; push(0, 0, Math.sin(a) * 0.4, -Math.cos(a) * 0.08); }
+  else if (shape === 'icefall') for (let i = 0; i < 2 + k; i++) push(-1.2 + 2.4 * ((i + 0.5) / (2 + k)), 1.0, 0, -0.3, false, true);
+  else if (shape === 'spiral') for (let i = 0; i < 2 + k; i++) { const a = n * 0.9 + i * 2.1; push(Math.cos(a) * 0.3, Math.sin(a) * 0.3, Math.cos(a) * 0.3, Math.sin(a) * 0.2); }
+  else if (shape === 'line') for (let i = 0; i < 2 + k; i++) push((i - (1 + k) / 2) * 0.45, 0, 0, 0);
+  else if (shape === 'grid') for (let i = 0; i < 2 + k; i++) push(-1.2 + 0.8 * (i % 4), 0.6 - 0.6 * Math.floor(i / 4), 0, 0, false, true);
+  // Opal: goo flung out and down in a falling arc under it.
+  else if (shape === 'splash') for (let i = 0; i < 3 + k; i++) { const a = Math.PI + (i + 0.5) / (3 + k) * Math.PI; push(0, -0.1, Math.cos(a) * 0.4, Math.sin(a) * 0.22); }
+  // Furies: each guardian's own desperate volley.
+  else if (shape === 'wave') for (let i = 0; i < 5; i++) push(-1.5, -0.6 + i * 0.3, 0.45, Math.sin(i + n) * 0.05, false, true); // a tide sweeping across
+  else if (shape === 'thorns') for (let i = 0; i < 5; i++) push(-1.2 + i * 0.6, -1.0, 0, 0.32, false, true); // thorns up from the floor
+  else if (shape === 'shatter') { push(0, 0, 0, 0, true); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; push(0, 0, Math.cos(a) * 0.15, Math.sin(a) * 0.12); } } // one aimed, a slow ring
+  else if (shape === 'comet') for (const [cx, cy] of [[-1.4, 0.9], [1.4, 0.9], [-1.4, -0.9], [1.4, -0.9]]) push(cx, cy, 0, 0, true, true); // from the four corners at you
+  else if (shape === 'cross') { push(-1.5, 0, 0.4, 0, false, true); push(1.5, 0, -0.4, 0, false, true); push(0, 1.0, 0, -0.3, false, true); push(0, -1.0, 0, 0.3, false, true); } // from all four edges
+  else if (shape === 'rain') for (let i = 0; i < 5; i++) push(((i * 0.61 + n * 0.37) % 1) * 2.4 - 1.2, 1.0, 0, -0.4, false, true); // embers falling
+  else if (shape === 'scan') for (let i = 0; i < 5; i++) push(-1.2 + (n % 4) * 0.8, -0.8 + i * 0.4, 0, 0, false, true); // a column of code
+  else if (shape === 'bubbles') for (let i = 0; i < 6; i++) { const a = i * 2.4 + n; push(Math.cos(a) * 0.2, Math.sin(a) * 0.2, Math.cos(a) * 0.1, Math.sin(a) * 0.1); } // a slow drifting cluster
+  else for (let i = 0; i < k; i++) push((i - (k - 1) / 2) * 0.3, 0, 0, 0, true);
   return out;
 }
 

@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, CRES, chargeFor, cresSeconds, twinOf, RUSH, HIT_GRACE, missCombo, comboMark, bonusSpot, constellationMult, swung, erupts } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, RAGE_LINE, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, CRES, chargeFor, cresSeconds, twinOf, RUSH, HIT_GRACE, missCombo, comboMark, bonusSpot, constellationMult, swung, erupts } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -446,19 +446,19 @@ function update(dt) {
       boss.shield = targets.some(t => t.type === 'petal' && !t.dead);
       bossT += dt;
       // The guardian moves its own way (GUARD in rules.js), and fights in three phases as its health falls:
-      // calm, then angry (faster, lunging at you, its petals grow back once), then desperate (it calls in its
-      // world's enemies). Its volleys come every four, three, then two beats, in its own shape.
+      // calm, then angry (faster, its own rage move, its petals grow back once), then desperate (it calls in its
+      // world's enemies and mixes in its fury volley). Its volleys come every four, three, then two beats, in its own shape.
       const beat = 60 / stage.bpm, g = GUARD[stage.id] || GUARD.tidal, ph = guardianPhase(boss.hp, boss.max);
       bossClock += dt;
       if (ph > bossPhase) {
         bossPhase = ph; flash = 0.6; music.boom(); pad.rumble(0.6, 0.5, 300);
-        toast(ph === 1 ? `${stage.boss} is angry!` : `${stage.boss} calls for help!`);
+        toast(ph === 1 ? `${stage.boss} ${RAGE_LINE[g.rage] || 'is angry!'}` : `${stage.boss} calls for help!`);
         if (ph === 1) for (let i = 0; i < 3; i++) { const p = spawn('petal', boss.x, boss.y, { z: boss.z + 1, vz: 0 }); p.ang = i / 3 * Math.PI * 2; }
       }
       const gp = guardianPos(stage.id, bossClock, beat, bossPhase); boss.gx = gp.x; boss.gy = gp.y; boss.z = BOSS_Z + gp.dz;
       if (bossT > beat * VOLLEY_BEATS[bossPhase] / Math.min(1.4, diff)) {
         bossT = 0;
-        for (const v of guardianVolley(g.attack, bossPhase, bossVolley++)) {
+        for (const v of guardianVolley(g.attack, bossPhase, bossVolley++, g.fury)) {
           const s = spawn('shard', v.abs ? v.dx : boss.x + v.dx, v.abs ? v.dy : boss.y + v.dy, { z: boss.z + 2, vz: speedOf() * 190, vx: v.vx, vy: v.vy });
           s.free = !v.aim;
         }

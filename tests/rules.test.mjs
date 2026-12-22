@@ -265,9 +265,27 @@ test('every guardian moves, lunges when angry, and fires its own volleys', async
     assert.ok(span > 0.8, `${s.id} moves (${span.toFixed(2)})`);
     assert.ok(ps.every(p => Math.abs(p.x) <= 1.3 && p.y >= -1.1 && p.y <= 0.8 && p.dz === 0), s.id);
     const angry = Array.from({ length: 200 }, (_, i) => guardianPos(s.id, i * 0.05, 0.5, 1));
-    assert.ok(Math.max(...angry.map(p => p.dz)) > 10, `${s.id} lunges`);
+    assert.ok(Math.max(...angry.map(p => p.dz)) > 8, `${s.id} comes at you`);
     const v0 = guardianVolley(GUARD[s.id].attack, 0), v2 = guardianVolley(GUARD[s.id].attack, 2);
     assert.ok(v0.length >= 1 && v2.length > v0.length, s.id);
+  }
+});
+
+test('every guardian has its own move, attack, rage and fury (Hayden, Dec 22)', async () => {
+  const { GUARD, RAGE_LINE, guardianPos, guardianVolley } = await import('../src/rules.js');
+  const ids = STAGES.map(s => s.id);
+  for (const key of ['move', 'attack', 'rage', 'fury']) assert.equal(new Set(ids.map(id => GUARD[id][key])).size, ids.length, key);
+  // Angry paths differ from calm ones, and from every other guardian's.
+  const path = (id, ph) => Array.from({ length: 160 }, (_, i) => guardianPos(id, i * 0.05, 0.5, ph));
+  const far = (a, b) => a.some((p, i) => Math.hypot(p.x - b[i].x, p.y - b[i].y, (p.dz - b[i].dz) / 10) > 0.2);
+  for (const id of ids) { assert.ok(RAGE_LINE[GUARD[id].rage], id); assert.ok(far(path(id, 1), path(id, 0)), id); }
+  for (const a of ids) for (const b of ids) if (a < b) assert.ok(far(path(a, 1), path(b, 1)), `${a} vs ${b}`);
+  // When desperate, every other volley is its fury, and furies look different from its usual attack.
+  for (const id of ids) {
+    const { attack, fury } = GUARD[id], v = guardianVolley(attack, 2, 1, fury), u = guardianVolley(attack, 2, 0, fury);
+    assert.ok(v.length >= 3, id); assert.notDeepEqual(v, u, id);
+    assert.deepEqual(guardianVolley(attack, 1, 1, fury), guardianVolley(attack, 1, 1), `${id} keeps its attack until desperate`);
+    for (const s of v) assert.ok(Math.abs(s.abs ? s.dx : 0) <= 1.6 && Math.abs(s.abs ? s.dy : 0) <= 1.1, id);
   }
 });
 
