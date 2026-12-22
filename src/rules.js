@@ -3,8 +3,8 @@ import { SCALES } from './stages.js';
 
 export const MAX_LOCKS = 8;
 export const BEAT_WINDOW = 0.09; // seconds either side of a beat that still count as "on beat"
-export const POINTS = { note: 100, big: 300, petal: 150, core: 2500, seed: 50, shard: 75, sig: 200 };
-export const HP = { note: 1, big: 3, petal: 2, core: 18, seed: 1, shard: 1, sig: 1 };
+export const POINTS = { note: 100, big: 300, petal: 150, core: 2500, seed: 50, shard: 75, sig: 200, node: 250 };
+export const HP = { note: 1, big: 3, petal: 2, core: 18, seed: 1, shard: 1, sig: 1, node: 2 };
 // A world's own enemy ('sig' targets): how many locks it takes. Everything else about it is in sigMove.
 export const SIG_HP = { splitter: 1, bloomer: 1, shell: 2, orbiter: 1, blinker: 1, flare: 1, glitch: 1, drop: 1,
   eel: 1, puffer: 1, vine: 1, dandelion: 1, snowflake: 1, icicle: 1, comet: 1, binary: 1,

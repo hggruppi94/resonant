@@ -266,8 +266,7 @@ test('every guardian moves, lunges when angry, and fires its own volleys', async
     assert.ok(ps.every(p => Math.abs(p.x) <= 1.3 && p.y >= -1.1 && p.y <= 0.8 && p.dz === 0), s.id);
     const angry = Array.from({ length: 200 }, (_, i) => guardianPos(s.id, i * 0.05, 0.5, 1));
     assert.ok(Math.max(...angry.map(p => p.dz)) > 10, `${s.id} lunges`);
-    const v0 = guardianVolley(GUARD[s.id].attack, 0), v2 = guardianVolley(GUARD[s.id].attack, 2);
-    assert.ok(v0.length >= 1 && v2.length > v0.length, s.id);
+    for (const at of GUARD[s.id].attacks) { const v0 = guardianVolley(at, 0), v2 = guardianVolley(at, 2); assert.ok(v0.length >= 1 && v2.length > v0.length, `${s.id} ${at}`); }
   }
 });
 
@@ -310,4 +309,29 @@ test('guardians glide: no jump between frames is bigger than a smooth move', asy
     let prev = guardianPos(s.id, 0, 0.5, ph);
     for (let t = 1 / 60; t < 20; t += 1 / 60) { const p = guardianPos(s.id, t, 0.5, ph); assert.ok(Math.hypot(p.x - prev.x, p.y - prev.y) < 0.08, `${s.id} at ${t.toFixed(2)}`); prev = p; }
   }
+});
+
+test('no two guardians share a move or an attack, and each phase fights differently', async () => {
+  const { GUARD, guardianAttack, guardianPos, guardianVolley } = await import('../src/rules.js');
+  const gs = Object.values(GUARD);
+  assert.equal(new Set(gs.flatMap(g => [g.move, g.move2])).size, gs.length * 2);
+  assert.equal(new Set(gs.flatMap(g => g.attacks)).size, gs.length * 2);
+  for (const s of STAGES) {
+    const g = GUARD[s.id];
+    assert.deepEqual([0, 1, 2, 3].map(n => guardianAttack(g, 0, n)), Array(4).fill(g.attacks[0]));
+    assert.deepEqual(new Set([0, 1, 2, 3].map(n => guardianAttack(g, 2, n))), new Set(g.attacks));
+    // The desperate move goes somewhere the calm one doesn't.
+    const calm = Array.from({ length: 120 }, (_, i) => guardianPos(s.id, i * 0.1, 0.5, 0)), wild = Array.from({ length: 120 }, (_, i) => guardianPos(s.id, i * 0.1, 0.5, 2));
+    assert.ok(calm.some((p, i) => Math.hypot(p.x - wild[i].x, p.y - wild[i].y) > 0.3), s.id);
+    for (const p of wild) assert.ok(Math.abs(p.x) <= 1.3 && p.y >= -1.1 && p.y <= 0.8, s.id);
+    for (const at of g.attacks) for (const v of guardianVolley(at, 2, 3)) assert.ok(Number.isFinite(v.dx + v.dy + v.vx + v.vy), at);
+  }
+});
+
+test('every guardian has an arena that shifts each phase, with things to break', async () => {
+  const { ARENA, NODE_SPOTS, arenaShift, HP, POINTS } = await import('../src/rules.js');
+  for (const s of STAGES) { const a = ARENA[s.id]; assert.ok(a && /^#[0-9a-f]{6}$/i.test(a.rage) && a.node && a.shift, s.id); }
+  assert.equal(new Set(Object.values(ARENA).map(a => a.ring)).size, STAGES.length);
+  assert.deepEqual([0, 1, 2].map(arenaShift), [0, 0.55, 1]);
+  assert.equal(NODE_SPOTS.length, 3); assert.ok(HP.node >= 1 && POINTS.node > 0);
 });

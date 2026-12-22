@@ -631,6 +631,9 @@ export class World {
       // A strobe shows only as a faint outline while it is shut; a frost shell's cage goes once it is cracked.
       if (t.sig === 'blinker') g.scale.multiplyScalar(t.hide ? 0.55 : 1.1);
       if (t.cage) t.cage.visible = t.hp > 1;
+      if (t.type === 'node' && t.cage) t.cage.rotation.set(view.t * 0.7, view.t * 1.1, 0);
+      // A stunned guardian reels: it tips side to side and its glow dims, so the opening reads at a glance.
+      if (t.stunned) { g.rotation.z += Math.sin(t.age * 7) * 0.25; t.mat.emissiveIntensity *= 0.5; }
       // A goo drop stays upright (it is a drop, it falls) and squashes flat as it lands on the beat.
       if (t.sig === 'drop') { const q = t.sq || 1; g.rotation.set(0, Math.sin(t.age * 1.3) * 0.4, 0); g.scale.x /= Math.sqrt(q); g.scale.z /= Math.sqrt(q); g.scale.y *= q; }
       // The newer enemies: a puffer swells on the beat, an umbrella folds shut, a shut firewall brick sits small

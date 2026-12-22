@@ -45,14 +45,16 @@ export class Arena {
       let x, y, z, sc = s.s * (0.4 + k);
       const a = s.a + t * (kind === 'whirlpool' ? 0.6 : kind === 'meteors' ? 0.05 : 0.08) * (1 + k);
       x = Math.cos(a) * R * s.r; y = s.h * 30; z = -38 + Math.sin(a) * R * s.r * 0.6;
+      // Keep the middle of the view clear: nothing of the ring sits between you and the guardian.
+      if (Math.abs(x) < 16) x = (x < 0 ? -1 : 1) * (16 + Math.abs(x) * 0.5);
       if (kind === 'meteors' || kind === 'drips' || kind === 'shards') y = 30 - ((t * (kind === 'drips' ? 6 : 10) * s.s + i * 7) % 60);
-      if (kind === 'lava') { y = -14 + k * 8 + Math.sin(t * 2 + i) * 1.5; sc *= 1.5; }
+      if (kind === 'lava') { y = -15 + k * 6 + Math.sin(t * 2 + i) * 1.5; }
       if (kind === 'thorns') { y = -12 + k * 6; }
       d.position.set(x, y, z); d.rotation.set(t * 0.3 + i, t * 0.5 * s.s, kind === 'whirlpool' ? t : 0); d.scale.setScalar(sc);
       d.updateMatrix(); this.mesh.setMatrixAt(i, d.matrix);
     });
     this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.floor) { this.floor.position.y = -16 + k * 9; this.floor.material.opacity = k * 0.55; }
+    if (this.floor) { this.floor.position.y = -17 + k * 7; this.floor.material.opacity = k * 0.4; }
   }
   dispose() { this.mesh.geometry.dispose(); this.mat.dispose(); this.floor?.geometry.dispose(); this.floor?.material.dispose(); }
 }

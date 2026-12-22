@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-22: Guardian arenas shift each phase, crystals to break for a stun, unique attacks and moves per guardian [2026-12_22-28.md; arena.js, rules.js, main.js, world.js]
 - 2026-12-22: Trailer draft 9, upbeat action cut with gameplay takes [2026-12_22-28.md; tools/trailer/action.json]
 - 2026-12-21: YouTube Data API uploader for the trailer [2026-12_15-21.md; tools/youtube/]
 - 2026-12-20: Trailer draft 8 picked, Nicole/Heart blend voiceover [2026-12_15-21.md]
