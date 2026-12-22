@@ -53,6 +53,8 @@ await page.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) window.__step(dt,
 let bossDead = null;
 const n = Math.round(+secs * +fps);
 for (let i = 0; i < n; i++) {
+  // CRESC=<seconds> fills the Crescendo meter and lets it go at that point in the take, so a film or play take shows it.
+  if (process.env.CRESC && i === Math.round(+process.env.CRESC * +fps)) await page.evaluate(() => { window.__app.charge(1); window.__app.crescendo(); });
   const r = await page.evaluate(dt => window.__step(dt), dt * slow);
   if (r.bossDead != null && bossDead == null) bossDead = r.bossDead;
   await page.screenshot({ path: join(out, `f${String(i).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92 });

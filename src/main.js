@@ -27,7 +27,7 @@ if (REC) { document.documentElement.classList.add('rec'); music.clock = () => RE
 // Soft play (adventure and creative) draws its own island scene with the same renderer.
 const adv = new Adventure(world.renderer);
 const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); world.resize(r.width, r.height); adv.resize(r.width, r.height); }); ro.observe(cv);
-window.__app = { renderer: world.renderer, world, adv, charge(v) { charge = v; } };
+window.__app = { renderer: world.renderer, world, adv, charge(v) { charge = v; }, crescendo: () => crescendo() }; // crescendo() lets the trailer capture fire it on cue.
 
 // Missed targets waiting to sprout again (Verdant), gathered during the update and spawned after it.
 const sprouted = [];
