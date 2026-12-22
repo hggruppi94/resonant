@@ -421,3 +421,26 @@ export function ridePlan(stage, rand = Math.random) {
   }
   return { waves, views: [...stage.views] };
 }
+
+// ---- Crescendo: the power-up moment (Hayden, Dec 22: "make the game itself funner and cooler") ----
+
+// Kills fill a meter, more of it for playing well, and the player chooses when to let it go. For BARS bars
+// every shot hits twice as hard (DMG) and chains to a neighbour, locks reach further (REACH, extra pixels),
+// a held sweep fires by itself each time it fills, nothing can hurt you, and extra notes rush in to be
+// shot. It ends with a blast that hits everything in view (FINALE locks' worth).
+export const CRES = { KILL: 0.014, HURT: 0.1, BARS: 8, DMG: 2, REACH: 34, FINALE: 3, CHAIN: 0.9, SCORE: 2 };
+// How much of the meter one kill is worth: an on-beat release and a full lock each count half as much again.
+export const chargeFor = (onBeat, full) => CRES.KILL * (onBeat ? 1.5 : 1) * (full ? 1.5 : 1);
+export const cresSeconds = bpm => CRES.BARS * 4 * 60 / bpm;
+// How much one shot takes off a target. A Crescendo doesn't hit the guardian any harder, or it would melt in
+// two volleys; saving one for the fight still pays off, through broken petals, safety and the finale.
+export const shotDamage = (type, powered) => (powered && type !== 'core' ? CRES.DMG : 1);
+// Whether a target still needs another lock, when each shot takes dmg off it.
+export const wantsLock = (t, dmg = 1) => t.pend * dmg < t.hp;
+// One missed note used to throw the whole combo away, so it rarely grew and the music kept thinning out.
+// A miss now costs half of it; being hit still costs all of it.
+export const missCombo = combo => Math.floor(combo / 2);
+// Combo milestones worth calling out: every 25.
+export const comboMark = combo => combo > 0 && combo % 25 === 0;
+// Where the bonus notes of a Crescendo come in: two arms of a slow spiral, so a circling sweep catches them.
+export const bonusSpot = i => { const a = i * 0.55 + (i % 2) * Math.PI, r = 0.45 + 0.35 * (0.5 + 0.5 * Math.sin(i * 0.3)); return { x: Math.cos(a) * r * 1.5, y: Math.sin(a) * r }; };

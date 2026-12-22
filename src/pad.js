@@ -39,6 +39,7 @@ export function readPad(p) {
     // Soft play walks with the left stick and turns the camera with the right one.
     move: stick(p.axes[0] || 0, p.axes[1] || 0), look: stick(p.axes[2] || 0, p.axes[3] || 0),
     lock: b(BTN.A) || b(BTN.RT) || b(BTN.RB) || b(BTN.LT),
+    power: b(BTN.X) || b(BTN.Y) || b(BTN.LB),
     ok: b(BTN.A), back: b(BTN.B), start: b(BTN.START) || b(BTN.BACK),
     up: b(BTN.UP) || p.axes[1] < -0.6, down: b(BTN.DOWN) || p.axes[1] > 0.6,
     left: b(BTN.LEFT) || p.axes[0] < -0.6, right: b(BTN.RIGHT) || p.axes[0] > 0.6,
@@ -46,7 +47,7 @@ export function readPad(p) {
 }
 
 // Keyboard play reads the same way: arrows or WASD aim, Space or J holds the lock.
-const KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], lock: ['Space', 'KeyJ'], turnL: ['KeyQ'], turnR: ['KeyE'] };
+const KEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], lock: ['Space', 'KeyJ'], power: ['KeyF', 'ShiftLeft', 'ShiftRight'], turnL: ['KeyQ'], turnR: ['KeyE'] };
 
 export class Pad {
   constructor() {
@@ -63,7 +64,7 @@ export class Pad {
   }
   // Merges every pad and the keyboard into one reading, and marks which buttons were just pressed.
   poll() {
-    const s = { aim: { x: 0, y: 0 }, move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, lock: false, ok: false, back: false, start: false, up: false, down: false, left: false, right: false };
+    const s = { aim: { x: 0, y: 0 }, move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, lock: false, power: false, ok: false, back: false, start: false, up: false, down: false, left: false, right: false };
     let pad = false;
     for (const p of this.pads()) {
       const r = readPad(p);
@@ -78,10 +79,11 @@ export class Pad {
       if (kx || ky) { s.aim = { x: kx / m * 0.8, y: ky / m * 0.8 }; s.move = { x: kx / m, y: ky / m }; }
       s.lock ||= k('lock'); s.up ||= ky < 0; s.down ||= ky > 0; s.left ||= kx < 0; s.right ||= kx > 0;
     }
+    s.power ||= k('power');
     const kt = (k('turnR') ? 1 : 0) - (k('turnL') ? 1 : 0); if (kt) s.look = { x: kt, y: 0 };
     if (pad) this.active = true;
     s.pressed = {};
-    for (const n of ['lock', 'ok', 'back', 'start', 'up', 'down', 'left', 'right']) { s.pressed[n] = s[n] && !this.prev[n]; this.prev[n] = s[n]; }
+    for (const n of ['lock', 'power', 'ok', 'back', 'start', 'up', 'down', 'left', 'right']) { s.pressed[n] = s[n] && !this.prev[n]; this.prev[n] = s[n]; }
     return s;
   }
   // A short rumble on whichever pads support it; silently does nothing on the rest.

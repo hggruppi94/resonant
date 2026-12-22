@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-22: Kills blow apart with bass under them, and Crescendo, an eight-bar power-up you save and let go; a miss halves the combo [2026-12_22-28.md; rules.js, main.js, world.js, audio.js, pad.js, index.html]
 - 2026-12-21: YouTube Data API uploader for the trailer [2026-12_15-21.md; tools/youtube/]
 - 2026-12-20: Trailer draft 8 picked, Nicole/Heart blend voiceover [2026-12_15-21.md]
 - 2026-12-15: Steady camera (no mid-wave turns, no pointer lean, gentler edge steering) and smooth guardian paths [2026-12_15-21.md; rules.js, main.js, world.js, steer.js]

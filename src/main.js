@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, CRES, chargeFor, cresSeconds, wantsLock, shotDamage, missCombo, comboMark, bonusSpot, constellationMult, swung, erupts } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -25,7 +25,7 @@ if (REC) { document.documentElement.classList.add('rec'); music.clock = () => RE
 // Soft play (adventure and creative) draws its own island scene with the same renderer.
 const adv = new Adventure(world.renderer);
 const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); world.resize(r.width, r.height); adv.resize(r.width, r.height); }); ro.observe(cv);
-window.__app = { renderer: world.renderer, world, adv };
+window.__app = { renderer: world.renderer, world, adv, charge(v) { charge = v; } };
 
 // Missed targets waiting to sprout again (Verdant), gathered during the update and spawned after it.
 const sprouted = [];
@@ -34,6 +34,8 @@ let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, 
 // guardian will wait for it before rising as the plain core instead.
 let artReady = false, artHold = 0;
 let plan = null, sigSeen = new Set(), pieceAt = -1, bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
+// Crescendo (CRES in rules.js): charge fills from 0 to 1; power is the seconds left while it is running.
+let charge = 0, power = 0, bonusT = 0, bonusN = 0, cresTold = false;
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
 const pad = new Pad(); let padDown = false;
@@ -82,7 +84,8 @@ function spawn(type, x, y, o = {}) {
   t.max = t.hp; targets.push(t); world.addTarget(t); return t;
 }
 function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2800); }
-function pop(txt) { const e = document.createElement('div'); e.className = 'pop'; e.textContent = txt; e.style.left = ptr.x + 'px'; e.style.top = ptr.y + 'px'; $('stage').append(e); setTimeout(() => e.remove(), 1000); }
+// Words that float up from the reticle, or from a place on screen when one is given.
+function pop(txt, x = ptr.x, y = ptr.y, cls = '') { const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = txt; e.style.left = x + 'px'; e.style.top = y + 'px'; $('stage').append(e); setTimeout(() => e.remove(), 1000); }
 
 function startWave() {
   // Turn to face this wave's direction first; when the view changes, the first enemies wait
@@ -119,22 +122,28 @@ function spawnBoss() {
   bossT = 0; bossClock = 0; bossPhase = 0; bossVolley = 0; bossCall = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
 }
 function damage() {
+  // Nothing can hurt you in a Crescendo.
+  if (power > 0) return;
   if (REC) { flash = 1; return; }
+  charge = Math.max(0, charge - CRES.HURT);
   harmony -= 10; flash = 1; combo = 0; ws.dmg++; tot.dmg++; music.hurt(); pad.rumble(0.8, 0.4, 220);
   if (harmony <= 0) gameOver();
 }
 function kill(t, mult) {
-  t.dead = true; world.burst(t, t.type === 'core' ? 220 : t.type === 'big' ? 70 : 34);
+  const core = t.type === 'core', big = t.type === 'big';
+  t.dead = true; world.burst(t, core ? 220 : big ? 70 : 34); world.shatter(t, core ? 90 : big ? 22 : 9, core ? 26 : big ? 8 : 4.5);
   // A puffer popped while it is puffed up is worth double.
-  score += scoreFor(t.type, combo, mult * (t.puffed ? 2 : 1)); combo++;
+  const got = scoreFor(t.type, combo, mult * (t.puffed ? 2 : 1) * (power > 0 ? CRES.SCORE : 1)); score += got; combo++;
+  bump($('cb')); if (comboMark(combo) && (power <= 0 || combo % 100 === 0)) pop(`${combo} combo!`, world.W / 2, world.H * 0.34, 'big');
   if (t.puffed) pop('Puffed ×2');
-  if (t.type !== 'seed' && t.type !== 'shard') { ws.hit++; tot.hit++; }
+  if (t.type !== 'seed' && t.type !== 'shard' && !t.bonus) { ws.hit++; tot.hit++; }
   // Some worlds' own enemies leave something behind: a twin jelly splits, a frost shell slows the field.
   if (t.sig === 'splitter') for (const d of [-1, 1]) spawn('note', t.x + d * 0.15, t.y, { z: t.z, vz: t.vz * 0.8, vx: d * 0.45 }).basis = t.basis;
   if (t.sig === 'shell') { targets.forEach(o => { if (o !== t && o.type !== 'core' && o.type !== 'petal') o.vz *= 0.6; }); pop('Frozen'); }
   foeKilled(t);
   if (t.type === 'seed') { harmony = Math.min(100, harmony + 20); toast('+ Harmony'); }
   if (t.type === 'core') { music.boom(); flash = 0.8; if (REC) REC.bossDead = music.now; else setTimeout(() => { if (state === 'play') stageClear(); }, 1600); }
+  return got;
 }
 
 // What the newer enemies leave behind or change when one is popped. Group members find each other by grp.
@@ -148,17 +157,48 @@ function foeKilled(t) {
   else if (t.sig === 'firewall' && t.seg < 2 && !mates.some(o => o.seg < 2)) mates.forEach(o => { o.open = true; });
 }
 
+// Restarts a one-shot CSS animation, such as the combo number's hop on each kill.
+function bump(e) { e.classList.remove('hop'); void e.offsetWidth; e.classList.add('hop'); }
+
+function addCharge(v) {
+  if (power > 0 || charge >= 1) return;
+  charge = Math.min(1, charge + v);
+  if (charge >= 1 && !cresTold) { cresTold = true; toast(`Crescendo ready: ${pad.active ? 'press X' : matchMedia('(pointer: coarse)').matches ? 'tap the glowing button' : 'right-click or press F'}`); }
+}
+// Lets the Crescendo go: shards in the air burst, the band surges, and the next BARS bars are yours.
+function crescendo() {
+  if (state !== 'play' || adv.on || charge < 1 || power > 0) return;
+  power = cresSeconds(stage.bpm); bonusT = 0; bonusN = 0; music.power = true;
+  music.surge(nextSixteenth(music.now, music.lastBeat, sixteenth(stage.bpm)), sixteenth(stage.bpm)); world.blast(); pad.rumble(1, 0.8, 400);
+  for (const t of targets) if (t.type === 'shard' && !t.dead && !t.gone) kill(t, 1);
+  pop('CRESCENDO', world.W / 2, world.H * 0.3, 'huge');
+}
+// It ends in a blast that hits everything in view, the guardian too (unless its petals still shield it).
+function finale() {
+  endPower(); music.surge(nextSixteenth(music.now, music.lastBeat, sixteenth(stage.bpm)), sixteenth(stage.bpm), true); world.blast(); pad.rumble(1, 1, 500);
+  let n = 0, pts = 0;
+  // A copy of the list, because some enemies leave new targets behind when they break.
+  for (const t of [...targets]) {
+    if (t.dead || t.gone || (t.type === 'core' && t.shield) || !world.screen(t).front) continue;
+    t.hp -= CRES.FINALE; t.hitFlash = 1; if (t.hp <= 0) { pts += kill(t, CRES.SCORE); n++; }
+  }
+  if (n) pop(`Finale +${pts.toLocaleString()}`, world.W / 2, world.H / 2, 'big');
+}
+function endPower() { power = 0; charge = 0; music.power = false; }
+
 function tryLock() {
   if (!ptr.down || state !== 'play' || locks.length >= MAX_LOCKS) return;
   const now = music.now;
   for (const t of targets) {
-    if (t.dead || t.gone || t.pend >= t.hp || now - t.ll < 0.12 || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield) || t.hide) continue;
-    const s = world.screen(t), r = s.r + 18;
+    if (t.dead || t.gone || !wantsLock(t, shotDamage(t.type, power > 0)) || now - t.ll < 0.12 || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield) || t.hide) continue;
+    const s = world.screen(t), r = s.r + 18 + (power > 0 ? CRES.REACH : 0);
     if (s.front && (s.x - ptr.x) ** 2 + (s.y - ptr.y) ** 2 < r * r) {
       t.pend++; t.ll = now; locks.push(t); music.blip(locks.length);
       if (locks.length >= MAX_LOCKS) break;
     }
   }
+  // In a Crescendo a held sweep fires itself each time it fills, so you never have to let go.
+  if (power > 0 && locks.length >= MAX_LOCKS) release();
   drawLockPips();
 }
 function release() {
@@ -166,10 +206,13 @@ function release() {
   const t0 = music.now, q = sixteenth(stage.bpm), bd = 60 / stage.bpm;
   const first = nextSixteenth(t0, music.lastBeat, q), on = isOnBeat(t0, music.lastBeat, bd), n = locks.length, star = constellationMult(n, stage.sense), mult = volleyMult(n, on) * star;
   const degs = volleyDegrees(music.chord, n);
-  locks.forEach((target, i) => { const t = swung(first + i * q, music.lastBeat, q, stage.sense?.swing); shots.push({ target, t, t0, mult, full: n === MAX_LOCKS, side: (i % 2 ? 1 : -1) * (0.4 + 0.1 * i) }); music.note(degs[i], t); });
+  // The volley's own tally: its last shot shows what the whole volley earned.
+  const volley = { n, left: n, kills: 0, pts: 0 };
+  locks.forEach((target, i) => { const t = swung(first + i * q, music.lastBeat, q, stage.sense?.swing); shots.push({ target, t, t0, mult, on, volley, full: n === MAX_LOCKS, side: (i % 2 ? 1 : -1) * (0.4 + 0.1 * i) }); music.note(degs[i], t); music.hit(music.chord, t, i === n - 1 && n >= 4 ? 0.42 : 0.12 + 0.02 * i); });
   tot.bv = Math.max(tot.bv, n); pad.rumble(0, 0.15 + 0.05 * n, 60 + 10 * n);
   if (n === MAX_LOCKS) music.full(first);
-  if (n === MAX_LOCKS) pop('OCTAVE ×2'); else if (star > 1) pop('Constellation ×1.5'); else if (on) pop('On beat ×1.5');
+  // In a Crescendo volleys come too fast for their names to be read, so only their totals show.
+  if (power > 0) { /* no name */ } else if (n === MAX_LOCKS) pop('OCTAVE ×2'); else if (star > 1) pop('Constellation ×1.5'); else if (on) pop('On beat ×1.5');
   locks = []; drawLockPips();
 }
 function drawLockPips() {
@@ -220,12 +263,12 @@ const MODE_TEXT = {
   adventure: 'Move freely round the island. Find 8 lights to wake the guardian, and hunt the edges for 3 hidden echo shards; calm creatures with a volley. A bump costs a heart, but you can’t lose.',
   creative: 'Nothing can hurt you. Drop stones on the island and they loop as a tune, like a giant turntable.',
 };
-function clearField() { targets.forEach(t => world.removeTarget(t)); targets = []; shots = []; locks = []; }
+function clearField() { endPower(); targets.forEach(t => world.removeTarget(t)); targets = []; shots = []; locks = []; }
 function play() {
   music.init(); if (!REC) music.ac.resume?.();
   if (mode !== 'ride' && !REC) { playSoft(); return; }
   leaveSoft();
-  clearField(); plan = ridePlan(stage, REC ? seeded(REC.si * 7 + 1) : Math.random); sigSeen = new Set(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
+  clearField(); plan = ridePlan(stage, REC ? seeded(REC.si * 7 + 1) : Math.random); sigSeen = new Set(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; endPower(); cresTold = false; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
   state = 'play'; hideOv(); applyStage(); music.start(stage);
   // #guardian in the URL skips straight to the guardian, for testing and recording.
   if (REC) { wave = REC.wave; ws = { hit: 0, miss: 0, dmg: 0 }; if (wave >= 4) startBoss(); else startWave(); } else if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
@@ -294,8 +337,12 @@ $('act').addEventListener('pointerdown', actOn); $('act').addEventListener('poin
 const setPtr = e => { const r = cv.getBoundingClientRect(); ptr.x = Math.min(r.width, Math.max(0, e.clientX - r.left)); ptr.y = Math.min(r.height, Math.max(0, e.clientY - r.top)); };
 addEventListener('pointerdown', () => document.body.classList.remove('pad'));
 // In soft play the pointer walks the spirit (adventure.js), so it never locks or fires here.
-cv.addEventListener('pointerdown', e => { if (state !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* old browsers */ } ptr.down = true; setPtr(e); if (!adv.on) tryLock(); });
-cv.addEventListener('pointermove', e => { setPtr(e); ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; if (!adv.on) tryLock(); });
+// The right button lets the Crescendo go. While the left is held to lock, the browser reports a second
+// button as a pointermove, not a new pointerdown, so both are read here.
+cv.addEventListener('contextmenu', e => e.preventDefault());
+$('cres').addEventListener('pointerdown', e => { e.preventDefault(); crescendo(); });
+cv.addEventListener('pointerdown', e => { if (state !== 'play') return; e.preventDefault(); if (e.button === 2) { crescendo(); return; } try { cv.setPointerCapture(e.pointerId); } catch { /* old browsers */ } ptr.down = true; setPtr(e); if (!adv.on) tryLock(); });
+cv.addEventListener('pointermove', e => { if (e.button === 2 && e.buttons & 2) crescendo(); if (ptr.down && e.pointerType === 'mouse' && !(e.buttons & 1)) up(); setPtr(e); ptr.in = true; $('ret').style.transform = `translate(${ptr.x}px,${ptr.y}px)`; if (!adv.on) tryLock(); });
 // A mouse that runs off the game during play pins the reticle to the nearest edge, so pushing
 // past the edge keeps turning the camera (src/steer.js) instead of dropping the aim.
 cv.addEventListener('pointerleave', e => { if (!(e.pointerType === 'mouse' && state === 'play' && !adv.on)) ptr.in = false; });
@@ -316,7 +363,7 @@ addEventListener('keydown', e => {
 function autopilot(dt) {
   let best = null, bd = Infinity;
   for (const t of targets) {
-    if (t.dead || t.gone || t.pend >= t.hp || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield) || t.hide) continue;
+    if (t.dead || t.gone || !wantsLock(t, shotDamage(t.type, power > 0)) || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield) || t.hide) continue;
     const s = world.screen(t);
     if (!s.front || s.x < 40 || s.y < 40 || s.x > world.W - 40 || s.y > world.H - 40) continue;
     const d = (s.x - ptr.x) ** 2 + (s.y - ptr.y) ** 2; if (d < bd) { bd = d; best = s; }
@@ -350,6 +397,7 @@ function padInput(dt) {
   }
   if (state === 'play') {
     if (p.start) { pause(); return; }
+    if (p.power) crescendo();
     if (s.aim.x || s.aim.y) {
       const r = cv.getBoundingClientRect();
       if (!ptr.in || ptr.x < 0) { ptr.x = r.width / 2; ptr.y = r.height / 2; }
@@ -378,6 +426,15 @@ function update(dt) {
   if (state === 'play') {
     waveT += dt; if (pieceAt >= 0 && waveT >= pieceAt) { pieceAt = -1; world.setPiece(view); }
     while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, sig: e.sig, seg: e.seg, grp: e.grp, bounce: e.bounce, fire: e.fire, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
+    // A self-playing recording lets it go as soon as it is ready; a film shot never does, to keep its framing.
+    if (REC && !REC.shot && charge >= 1) crescendo();
+    if (power > 0) {
+      power -= dt;
+      // Bonus notes rush in every half beat, close and fast, for as long as there is time left to shoot them.
+      bonusT -= dt;
+      if (bonusT <= 0 && power > 1.5) { bonusT += 30 / stage.bpm; const b = bonusSpot(bonusN++); spawn('note', b.x, b.y, { z: -75, vz: 42 }).bonus = true; }
+      if (power <= 0) finale();
+    }
     tryLock();
     if (bossWait > 0) {
       bossWait -= dt;
@@ -415,17 +472,23 @@ function update(dt) {
     }
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]; if (now < s.t) continue;
-      shots.splice(i, 1); const t = s.target;
-      if (t.dead || t.gone) continue;
-      t.hp--; t.pend = Math.max(0, t.pend - 1); t.hitFlash = 1; world.burst(t, 8, world.pal[3]);
+      shots.splice(i, 1); const t = s.target, v = s.volley, last = --v.left === 0;
+      if (last && v.n >= 4) { const p = world.screen(t); s.at = [Math.min(world.W - 70, Math.max(70, p.x)), Math.min(world.H - 30, Math.max(120, p.y))]; }
+      // The end of a volley of four or more shows its total where it landed, with one wide ring behind it.
+      const tally = () => { if (!s.at || !v.kills) return; pop(`${v.kills} hit${v.kills > 1 ? 's' : ''} +${v.pts.toLocaleString()}`, ...s.at, 'tally'); };
+      if (t.dead || t.gone) { tally(); continue; }
+      t.hp -= shotDamage(t.type, power > 0); t.pend = Math.max(0, t.pend - 1); t.hitFlash = 1; world.burst(t, 8, world.pal[3]);
       if (t.hp <= 0) {
-        kill(t, s.mult);
+        v.pts += kill(t, s.mult); v.kills++; if (last && v.n >= 4) world.ring(world.pos(t).clone(), world.pal[3], 6 + v.n * 1.4, 0.6);
+        if (t.type !== 'seed') addCharge(chargeFor(s.on, s.full));
         // Cipher: the screen glitches for a moment on each kill (not with the light pulse off, and not too often).
         if (stage.sense?.glitch && pulseMode !== 'off' && now - glitchT > 0.12) { glitchT = now; const e = $('stage'); e.classList.remove('glitch'); void e.offsetWidth; e.classList.add('glitch'); }
         // Frost: a full lock shatters the nearest target beside each one it breaks.
-        const o = s.full && stage.sense?.shatter && shatterPick(t, targets);
-        if (o) { o.hp = 0; world.burst(o, 40, world.pal[3]); kill(o, s.mult); }
+        // In a Crescendo every kill does it, in every world, and reaches a little further.
+        const o = power > 0 ? shatterPick(t, targets, CRES.CHAIN) : s.full && stage.sense?.shatter && shatterPick(t, targets);
+        if (o) { o.hp = 0; world.burst(o, 40, world.pal[3]); v.pts += kill(o, s.mult); v.kills++; }
       }
+      tally();
     }
   } else if (state !== 'pause') {
     attractT += dt; if (attractT > 0.5 && targets.length < 18) { attractT = 0; spawn('note', Math.random() * 3.2 - 1.6, Math.random() * 2 - 1, { vz: 16 }); }
@@ -460,19 +523,23 @@ function update(dt) {
     t.fz += t.basis.side * stage.bpm / 110 * 9 * dt;
     if (t.z > PASS_Z || t.fz > 45) {
       t.gone = true;
-      if (state === 'play') { if ((t.type === 'shard' || HURTS.includes(t.sig)) && t.z > PASS_Z) damage(); else if (t.type === 'note' || t.type === 'big' || t.type === 'sig') { ws.miss++; tot.miss++; combo = 0; } }
-      if (state === 'play' && sprouts(t, stage.sense)) sprouted.push(t);
+      if (state === 'play') { if ((t.type === 'shard' || HURTS.includes(t.sig)) && t.z > PASS_Z) damage(); else if (t.type === 'note' || t.type === 'big' || t.type === 'sig') { if (!t.bonus) { ws.miss++; tot.miss++; combo = missCombo(combo); } } }
+      if (state === 'play' && !t.bonus && sprouts(t, stage.sense)) sprouted.push(t);
     }
   }
   // Sprouts are added after the loop, so the list isn't growing while it is walked.
   for (const t of sprouted.splice(0)) { const s = spawn('note', t.x * 0.8, t.y * 0.8, { z: SPAWN_Z * 0.6, vz: t.vz }); s.sprout = true; s.basis = t.basis; s.scale *= 0.75; }
   targets = targets.filter(t => { if (t.dead || t.gone) { world.removeTarget(t); return false; } return true; });
   // The next wave rolls in while the last two or three stragglers are still out (Hayden: "more consistent waves").
-  if (state === 'play' && !boss && bossWait <= 0 && !queue.length && targets.filter(t => t.type !== 'shard').length <= 2 && waveT > 1) endWave();
-  music.layer = REC ? REC.layer : layerFor(combo, wave, !!boss);
+  if (state === 'play' && !boss && bossWait <= 0 && !queue.length && targets.filter(t => t.type !== 'shard' && !t.bonus).length <= 2 && waveT > 1) endWave();
+  music.layer = power > 0 ? 3 : REC ? REC.layer : layerFor(combo, wave, !!boss);
   flash = Math.max(0, flash - dt * 2);
   $('sc').textContent = score.toLocaleString(); $('cb').textContent = 'Combo ' + combo; $('hf').style.width = Math.max(0, harmony) + '%';
   [...$('lp').children].forEach((e, i) => e.classList.toggle('on', i <= music.layer));
+  // The meter fills as you play and drains as you spend it; the button and the reticle glow when it is ready.
+  const ready = state === 'play' && charge >= 1 && power <= 0;
+  $('cf').style.transform = `scaleX(${(power > 0 ? power / cresSeconds(stage.bpm) : charge).toFixed(3)})`;
+  $('cm').classList.toggle('ready', ready || power > 0); $('cres').classList.toggle('on', ready); $('ret').classList.toggle('ready', ready || power > 0); $('stage').classList.toggle('power', power > 0 && state === 'play');
   $('hurt').style.opacity = Math.min(1, flash).toFixed(2);
   $('ret').classList.toggle('on', state === 'play' && ptr.in); $('ret').classList.toggle('down', ptr.down);
   // The reticle's centre swells on each beat and settles before the next, so aim and song share a pulse.
@@ -507,7 +574,7 @@ function step(dt, noRender = false) {
     const own = [...new Set([...stage.realms, stage.lair])], tour = own[Math.floor(t / 14) % own.length];
     if (tour !== world.realmName) world.portalTo(tour, view);
   }
-  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, view, noRender, steer: state === 'play' && !REC });
+  world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, view, noRender, power: power > 0, steer: state === 'play' && !REC });
 }
 showReady();
 if (REC) {

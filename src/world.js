@@ -96,6 +96,7 @@ export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, co
 const SEED = new THREE.Color('#ffd54a'), SHARD = new THREE.Color('#ff2d55');
 // The tunnel runs from 150 units ahead to 60 behind, so it is still there when you turn round.
 const TUNNEL = 210, BEHIND = 60;
+const RINGS = 24, CHUNKS = 360;
 const STREAKS = 260, PARTS = 1600, SHOTS = 64, TRAIL = 8, RETICLES = 24;
 
 function starShape(r, ir) {
@@ -203,6 +204,21 @@ export class World {
     pg.setAttribute('position', new THREE.BufferAttribute(this.pPos, 3)); pg.setAttribute('color', new THREE.BufferAttribute(this.pCol, 3));
     this.points = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.32, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     this.points.frustumCulled = false; this.scene.add(this.points);
+
+    // Kills blow apart: tumbling pieces of the target (one instanced mesh, so one draw call however many fly)
+    // and a ring of light that opens out from where it was. Both are fixed pools that reuse their oldest.
+    this.chunkMesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.42), new THREE.MeshBasicMaterial(), CHUNKS);
+    this.chunkMesh.frustumCulled = false; this.scene.add(this.chunkMesh);
+    this.chunks = Array.from({ length: CHUNKS }, () => ({ l: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: 0, s: 1 })); this.cNext = 0;
+    this.chunkDummy = new THREE.Object3D(); this.chunkDummy.scale.setScalar(0); this.chunkDummy.updateMatrix();
+    for (let i = 0; i < CHUNKS; i++) { this.chunkMesh.setMatrixAt(i, this.chunkDummy.matrix); this.chunkMesh.setColorAt(i, new THREE.Color(1, 1, 1)); }
+    // The ring is brightest at its leading edge and fades to nothing behind it, so it reads as a shock, not a hoop.
+    const ringGeo = new THREE.RingGeometry(0.62, 1, 64, 5), rp = ringGeo.attributes.position, rc = new Float32Array(rp.count * 3);
+    for (let i = 0; i < rp.count; i++) rc.fill(Math.max(0, (Math.hypot(rp.getX(i), rp.getY(i)) - 0.62) / 0.38) ** 3, i * 3, i * 3 + 3);
+    ringGeo.setAttribute('color', new THREE.BufferAttribute(rc, 3));
+    this.rings = Array.from({ length: RINGS }, () => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexColors: true, fog: false, side: THREE.DoubleSide })); m.visible = false; m.renderOrder = 4; m.l = 0; this.scene.add(m); return m; }); this.rNext = 0;
+    // How far into a Crescendo the picture is (0 to 1, eased): the world brightens and the streaks rush.
+    this.power = 0;
 
     this.trailPos = new Float32Array(SHOTS * TRAIL * 2 * 3);
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(this.trailPos, 3));
@@ -490,6 +506,46 @@ export class World {
     }
   }
 
+  // A kill: n pieces of the target fly apart and a ring opens to size. Bigger targets throw more and bigger pieces.
+  shatter(t, n, size) {
+    const at = this.pos(t).clone(), c = this.colorOf(t), tint = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      const k = this.cNext, o = this.chunks[k]; this.cNext = (k + 1) % CHUNKS;
+      o.l = o.l0 = 0.55 + Math.random() * 0.5; o.s = (0.5 + Math.random() * 0.9) * Math.min(2.2, Math.max(1, size / 5)); o.w = 6 + Math.random() * 10;
+      o.v.set(Math.random() - 0.5, Math.random() - 0.5, (Math.random() - 0.5) * 0.7).normalize().multiplyScalar(7 + Math.random() * 13);
+      // Pieces start on the target's surface rather than all at its middle, and carry some of its speed.
+      o.p.copy(at).addScaledVector(o.v, 0.05); o.v.z += 6; o.r.set(Math.random() * 6, Math.random() * 6, 0);
+      // Unlit pieces in three brightnesses read as facets catching the light.
+      this.chunkMesh.setColorAt(k, tint.copy(c).lerp(this.pal[3], [0, 0.35, 0.75][i % 3]));
+    }
+    this.chunkMesh.instanceColor.needsUpdate = true;
+    this.ring(at, c, size);
+  }
+  ring(at, c, size, life = 0.45) {
+    const m = this.rings[this.rNext]; this.rNext = (this.rNext + 1) % RINGS;
+    m.position.copy(at); m.material.color.copy(c); m.l = m.l0 = life; m.size = size; m.visible = true;
+  }
+  // The blast that opens and closes a Crescendo: three rings rolling out from in front of you.
+  blast() {
+    const f = this.camera.getWorldDirection(new THREE.Vector3());
+    [0, 1, 2].forEach(i => this.ring(this.camera.position.clone().addScaledVector(f, 26 + i * 12), this.pal[[3, 2, 1][i]], 30 + i * 10, 0.7 + i * 0.2));
+  }
+  moveDebris(dt) {
+    const d = this.chunkDummy; let any = false;
+    for (let i = 0; i < CHUNKS; i++) {
+      const o = this.chunks[i]; if (o.l <= 0) continue;
+      any = true; o.l -= dt; o.v.multiplyScalar(1 - dt * 1.2); o.v.y -= dt * 9; o.p.addScaledVector(o.v, dt); o.r.x += o.w * dt; o.r.y += o.w * 0.7 * dt;
+      d.position.copy(o.p); d.rotation.copy(o.r); d.scale.setScalar(Math.max(0, o.l / o.l0) ** 0.6 * o.s); d.updateMatrix(); this.chunkMesh.setMatrixAt(i, d.matrix);
+    }
+    if (any) this.chunkMesh.instanceMatrix.needsUpdate = true;
+    for (const m of this.rings) {
+      if (!m.visible) continue;
+      m.l -= dt; if (m.l <= 0) { m.visible = false; continue; }
+      // Fast out, slow to stop, like a shock through air.
+      const k = 1 - m.l / m.l0; m.scale.setScalar(m.size * (1 - (1 - k) ** 3) + 0.01); m.quaternion.copy(this.camera.quaternion); m.material.opacity = (1 - k) ** 1.5 * 0.8;
+    }
+  }
+
   // The camera turns to face where the wave is coming from: a wall, the ceiling, or all the
   // way round to look behind. The turn is eased over about two seconds and always takes the
   // short way round. It banks into the turn and into the bend ahead, and leans a little
@@ -565,7 +621,7 @@ export class World {
   // view: { phase, targets, shots, locks, now, pointer:{x,y,in}, flash }
   frame(dt, view) {
     // A soft swell on each beat instead of a sharp spike, scaled by the player's setting.
-    this.t = view.t;
+    this.t = view.t; this.power += ((view.power ? 1 : 0) - this.power) * Math.min(1, dt * 3);
     const pulse = ((0.5 + 0.5 * Math.cos(view.phase * Math.PI * 2)) ** 2) * this.pulseK, speed = view.speed;
     // The background breathes slowly between the world's dark and a hint of its main colour,
     // over about 25 seconds, so it moves without ever flashing.
@@ -587,10 +643,11 @@ export class World {
         this.streakPos.set([s.x + ax, s.y + ay, s.z, s.x + ax + 0.25, s.y + ay + 1.6, s.z], i * 6);
         continue;
       }
-      s.z += dt * speed * 60; if (s.z > CAM_Z + BEHIND) s = this.streaks[i] = this.newStreak(false);
-      const z2 = s.z - 1.5 - speed * 2, [ax, ay] = this.bend(s.z), [cx, cy] = this.bend(z2);
+      s.z += dt * speed * (60 + 90 * this.power); if (s.z > CAM_Z + BEHIND) s = this.streaks[i] = this.newStreak(false);
+      const z2 = s.z - 1.5 - speed * 2 - 6 * this.power, [ax, ay] = this.bend(s.z), [cx, cy] = this.bend(z2);
       this.streakPos.set([s.x + ax, s.y + ay, s.z, s.x + cx, s.y + cy, z2], i * 6);
     }
+    this.moveDebris(dt);
     this.streakMat.opacity = this.rain ? 0.22 + 0.06 * pulse : 0.35 + 0.15 * pulse;
     this.streakMesh.geometry.attributes.position.needsUpdate = true;
     if (this.snow.visible) {
@@ -711,7 +768,11 @@ export class World {
     this.bloom.threshold += ((this.realm.glare || 0.3) - this.bloom.threshold) * Math.min(1, dt * 1.5);
     // A daylight realm also keeps more of its colour: draining a pastel sky makes it a flat grey.
     const du = this.envDim.uniforms, ek = Math.min(1, dt * 1.5);
-    du.k.value += ((this.realm.dim?.[0] ?? ENV_DIM) - du.k.value) * ek; du.sat.value += ((this.realm.dim?.[1] ?? ENV_SAT) - du.sat.value) * ek;
+    
+    // In a Crescendo the world comes up in colour and light; it eases, so it never flashes. A realm with its own dim (Opal's
+    // daylight) is already as bright as it can be with the enemies still readable, so it stays as it is.
+    const lift = this.realm.dim ? 0 : this.power;
+    du.k.value += ((this.realm.dim?.[0] ?? ENV_DIM) * (1 + 0.3 * lift) - du.k.value) * ek; du.sat.value += ((this.realm.dim?.[1] ?? ENV_SAT) + 0.45 * lift - du.sat.value) * ek;
     this.renderer.toneMappingExposure = 0.95;
     if (this.portal) {
       const P = this.portal; P.d -= dt * 85 * Math.max(0.8, speed);

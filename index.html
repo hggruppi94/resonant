@@ -72,6 +72,20 @@ body[data-reticle=glitch] #lk i{border-radius:0;transform:none;background:transp
 #stage.glitch canvas{animation:glitch .16s steps(2) 1}
 @keyframes glitch{0%{transform:translate(4px,-2px);filter:hue-rotate(40deg)}50%{transform:translate(-3px,2px);clip-path:inset(3% 0 6% 0)}100%{transform:none;filter:none;clip-path:none}}
 body[data-reticle=flake] #lk i{border-radius:0;transform:none;clip-path:polygon(50% 0,61% 31%,93% 25%,72% 50%,93% 75%,61% 69%,50% 100%,39% 69%,7% 75%,28% 50%,7% 25%,39% 31%)}
+/* Crescendo: a meter above the lock pips, a button that appears when it is full (right-click, F or a pad's X do
+   the same), and a steady rim of the world's colours while it runs. */
+#cm{left:50%;bottom:40px;transform:translateX(-50%);width:min(220px,46%);height:6px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
+#cf{height:100%;transform:scaleX(0);transform-origin:0 50%;background:linear-gradient(90deg,var(--w1),var(--w2))}
+#cm.ready{box-shadow:0 0 14px var(--w2)}#cm.ready #cf{background:linear-gradient(90deg,var(--w2),var(--w3))}
+#cres{position:absolute;right:16px;bottom:44px;min-height:52px;padding:0 20px;border-radius:999px;border:2px solid var(--w3);background:var(--w2);color:var(--w0);font:700 15px var(--hud),sans-serif;
+  cursor:pointer;touch-action:none;visibility:hidden;opacity:0;transform:scale(.8);transition:.2s;box-shadow:0 0 26px var(--w2)}
+#cres.on{visibility:visible;opacity:1;transform:none}#cres kbd{font:600 12px Figtree,sans-serif;opacity:.75;margin-left:6px}
+@media(pointer:coarse){#cres kbd{display:none}}
+#rim{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s;border-radius:inherit;box-shadow:inset 0 0 70px 4px color-mix(in srgb,var(--w2) 60%,transparent),inset 0 0 160px 10px color-mix(in srgb,var(--w1) 45%,transparent)}
+#stage.power #rim{opacity:1}
+#cb{display:inline-block;transform-origin:100% 50%;font-size:16px}#cb.hop{animation:hop .18s ease-out}
+@keyframes hop{0%{transform:scale(1.35);color:var(--w2)}100%{transform:none}}
+#ret.ready{filter:drop-shadow(0 0 9px var(--w2)) drop-shadow(0 0 3px currentColor)}
 #toast{top:16px;left:50%;transform:translate(-50%,-8px);opacity:0;transition:.3s;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:999px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 /* The aim reticle is an SVG from src/reticle.js, one design per world. Its frame turns slowly, its
@@ -97,6 +111,10 @@ body[data-reticle=flame] #ret .o{animation:retflick .5s ease-in-out infinite}
 body[data-reticle=bubble] #ret .o{animation:retsquish 2.2s ease-in-out infinite}
 body[data-reticle=glitch] #ret .o{animation:none}body[data-reticle=glitch] #ret .x{animation:retslip 1.3s steps(1) infinite}body[data-reticle=glitch] #ret .i{animation:none}
 .pop{position:absolute;transform:translate(-50%,-160%);pointer-events:none;font:700 20px var(--hud),sans-serif;color:var(--w2);text-shadow:0 0 12px var(--w2);animation:up 1s ease-out forwards}
+/* What a volley earned, a combo milestone and the Crescendo itself, each larger than the last. */
+.pop.tally{font-size:17px;color:var(--w3);text-shadow:0 0 10px var(--w1),0 1px 4px rgba(0,0,0,.7);white-space:nowrap}
+.pop.big{font-size:clamp(24px,4vw,36px);white-space:nowrap}.pop.huge{font-size:clamp(30px,7vw,72px);white-space:nowrap;color:var(--w3);text-shadow:0 0 34px var(--w2),0 0 8px var(--w2);animation:slam 1s ease-out forwards}
+@keyframes slam{0%{transform:translate(-50%,-50%) scale(1.7);opacity:0}18%{transform:translate(-50%,-50%);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-50%) scale(1.06);opacity:0}}
 @keyframes up{to{transform:translate(-50%,-320%);opacity:0}}
 #ov{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--w0) 58%,transparent);backdrop-filter:blur(3px);padding:16px;overflow:auto}
 #ov[hidden]{display:none}
@@ -123,14 +141,14 @@ body[data-reticle=glitch] #ret .o{animation:none}body[data-reticle=glitch] #ret 
 .chips button:disabled small{color:var(--mut)}
 :focus-visible{outline:3px solid var(--w2);outline-offset:2px}
 body.pad button:focus{outline:3px solid var(--w2);outline-offset:2px}
-.how{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:16px;padding-bottom:28px;counter-reset:step}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px;padding-bottom:28px;counter-reset:step}
 .how>div{position:relative;padding:14px 14px 14px;border-radius:14px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(6px)}
 .how>div::before{counter-increment:step;content:"0" counter(step);display:block;font:700 22px/1 var(--hud),sans-serif;margin-bottom:8px;
   background:linear-gradient(90deg,var(--w1),var(--w2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .how b{display:block;font:600 14px var(--hud),sans-serif;margin-bottom:3px}.how p{margin:0;color:var(--mut);font-size:14px;line-height:1.45}
 @media(max-width:900px){.chips{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){#stage{aspect-ratio:3/4}.chips{grid-template-columns:repeat(2,minmax(0,1fr))}header p{display:none}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}#toast{max-width:86%}#hy{display:none}#lk{bottom:46px}}
+@media(max-width:600px){#stage{aspect-ratio:3/4}.chips{grid-template-columns:repeat(2,minmax(0,1fr))}header p{display:none}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}#toast{max-width:86%}#hy{display:none}#lk{bottom:46px}#cm{bottom:70px}#cres{bottom:88px}}
 @media(prefers-reduced-motion:reduce){#toast,#ret,#ret svg,.chips button{transition:none}#ret g{animation:none!important}h1{animation:none}.pop{animation-duration:.01s}}
 /* Damage shows as a soft red glow at the edges that fades out, never a full-screen flash. */
 #hurt{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 10px rgba(255,45,85,.55);border-radius:inherit}
@@ -145,11 +163,11 @@ body.pad button:focus{outline:3px solid var(--w2);outline-offset:2px}
 .modes button[aria-pressed=true]{background:var(--w1);color:var(--w0)}
 #act{display:none;position:absolute;right:16px;bottom:44px;width:76px;height:76px;border-radius:50%;border:2px solid var(--w3);background:color-mix(in srgb,var(--w2) 55%,transparent);
   color:var(--w3);font:700 13px var(--hud),sans-serif;touch-action:none;cursor:pointer}
-body.soft #act{display:block}body.soft #ret,body.soft #hb,body.soft #bb{display:none!important}body.soft canvas{cursor:pointer}
+body.soft #act{display:block}body.soft #ret,body.soft #hb,body.soft #bb,body.soft #cm,body.soft #cres{display:none!important}body.soft canvas{cursor:pointer}
 @media(hover:hover) and (pointer:fine){body.soft #act{opacity:.7}}
 /* #record: the stage fills the window and only the trailer-worthy HUD stays. */
 html.rec header,html.rec .opts,html.rec .chips,html.rec .how,html.rec #toast,html.rec .pop,html.rec #ov,html.rec #hb,html.rec #hy{display:none!important}
-html.cine .hud,html.cine #ret{display:none!important}
+html.cine .hud,html.cine #ret,html.cine #rim,html.rec #cres{display:none!important}
 /* HUD-less play: the score, bars and pips go, so the world fills the screen; the reticle stays so you can still aim. */
 html.hudless .hud{display:none!important}
 html.rec body,html.rec main{margin:0;padding:0;max-width:none}html.rec .frame{position:fixed;inset:0;padding:0;border-radius:0;box-shadow:none}
@@ -158,11 +176,12 @@ html.rec #stage{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;borde
 </head>
 <body>
 <header><div class="brand"><h1>Resonant</h1><p>A rail shooter where every shot is a note. Eight worlds, eight songs, eight guardians, and a director that adjusts the pace to how you play.</p></div>
-<div class="badges"><span>7 worlds</span><span>7 bosses</span><span class="hot">Sound on</span></div></header>
+<div class="badges"><span>8 worlds</span><span>8 bosses</span><span class="hot">Sound on</span></div></header>
 <main>
 <div class="frame"><div id="stage">
 <canvas id="cv" aria-label="Game stage"></canvas>
 <div id="hurt"></div>
+<div id="rim"></div>
 <div id="ret"></div>
 <div class="hud" id="hl"><b id="nm">Tidal</b><span id="wv">Ready</span></div>
 <div class="hud" id="hr"><b id="sc">0</b><span id="cb">Combo 0</span></div>
@@ -170,7 +189,9 @@ html.rec #stage{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;borde
 <div class="hud" id="hb">Harmony<div class="bar"><div id="hf"></div></div></div>
 <div class="hud pips" id="lk"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div class="hud" id="hy">Music layers<span class="pips" id="lp"><i></i><i></i><i></i><i></i></span></div>
+<div class="hud" id="cm" role="img" aria-label="Crescendo meter"><div id="cf"></div></div>
 <div class="hud" id="toast"></div>
+<button type="button" id="cres" tabindex="-1">Crescendo<kbd>F</kbd></button>
 <button type="button" id="act" aria-label="Action">✦ Calm</button>
 <div id="ov" hidden></div>
 </div></div>
@@ -180,6 +201,7 @@ html.rec #stage{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;borde
 <div><b>Sweep</b><p>Hold and drag across targets to lock up to eight. Big ones take three locks. On a controller, aim with a stick and hold A or a trigger; on a keyboard, arrows and Space.</p></div>
 <div><b>Release</b><p>Every shot lands on the next sixteenth note and plays a note of the song.</p></div>
 <div><b>Ride the beat</b><p>Release on the pulse for ×1.5. Eight locks in one volley is an Octave, ×2.</p></div>
+<div><b>Crescendo</b><p>Kills fill the meter. When it glows, right-click, press F, press X on a controller or tap the button: eight bars where every shot chains, nothing can hurt you, and a held sweep fires itself.</p></div>
 <div><b>Guardian</b><p>After four waves a guardian rises. Shoot its petals to break the shield, then aim for the core.</p></div>
 <div><b>Adventure &amp; Creative</b><p>Soft play: move a spirit freely round a world's island. Adventure: find 8 lights, calm creatures, no game over. Creative: invincible, drop stones that loop as a tune.</p></div>
 </div>
