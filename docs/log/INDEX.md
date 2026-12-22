@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-22: Kills blow apart with bass under them; Crescendo, an eight-bar power-up (chain shot, double enemies); faster, fuller waves with dive charges; a miss halves the combo [2026-12_22-28.md; rules.js, main.js, world.js, audio.js, pad.js, index.html]
 - 2026-12-22: Trailer draft 9, upbeat action cut with gameplay takes [2026-12_22-28.md; tools/trailer/action.json]
 - 2026-12-21: YouTube Data API uploader for the trailer [2026-12_15-21.md; tools/youtube/]
 - 2026-12-20: Trailer draft 8 picked, Nicole/Heart blend voiceover [2026-12_15-21.md]

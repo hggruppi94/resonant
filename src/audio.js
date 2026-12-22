@@ -5,7 +5,7 @@ import { degToMidi, sixteenth, chordForBar, swung } from './rules.js';
 const mf = m => 440 * 2 ** ((m - 69) / 12);
 
 export class Music {
-  constructor() { this.clock = null; this.offline = 0; this.ac = null; this.timer = null; this.beats = []; this.lastBeat = 0; this.layer = 0; this.chord = 0; this.stage = null; }
+  constructor() { this.clock = null; this.offline = 0; this.ac = null; this.timer = null; this.beats = []; this.lastBeat = 0; this.layer = 0; this.chord = 0; this.stage = null; this.power = false; }
 
   // Must run inside a click: browsers only allow audio to start from a gesture.
   init() {
@@ -208,6 +208,7 @@ export class Music {
     // A swinging band (Neon) plays every second sixteenth late; the beat itself stays put.
     const q = sixteenth(this.stage.bpm);
     this.band.step.call(this, s, s % 2 ? t + (this.stage.sense?.swing || 0) * q : t, this.layer, this.chord, q);
+    if (this.power) this.drive(s, s % 2 ? t + (this.stage.sense?.swing || 0) * q : t);
     // Soft play's creative stones are scheduled from here, so they loop on the song's own clock.
     this.onStep?.(s, t);
   }
@@ -239,6 +240,26 @@ export class Music {
   note(d, t) { this.band.note.call(this, this.deg(d) + 12, t); }
   // A full lock of eight: a band can mark it with one extra sound (Ember's gong).
   full(t) { this.band.full?.call(this, this.deg(this.chord) + 12, t); }
+  // The weight under a kill: a short, round sub note in the key, dropping an octave. It has no timbre of its
+  // own, so it sits under every world's instruments. Each shot of a volley lands a little harder than the last.
+  hit(d, t, vol) {
+    const ac = this.ac, m = this.deg(d) - 12, o = ac.createOscillator(), v = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(mf(m + 12), t); o.frequency.exponentialRampToValueAtTime(mf(m), t + 0.07);
+    v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(1e-3, t + 0.2);
+    o.connect(v); v.connect(this.master); o.start(t); o.stop(t + 0.22);
+  }
+  // Crescendo opens with a run up the chord on the world's own instrument over a deep drop.
+  surge(t, q) {
+    if (!this.ac) return;
+    this.boom(); this.hit(this.chord, t, 0.6);
+    for (let i = 0; i < 8; i++) this.note(this.chord + i * 2, t + i * q / 2);
+  }
+  // While it lasts, the world's own instrument runs up the chord in sixteenths over a drum on every beat.
+  drive(s, t) {
+    if (s % 4 === 0) this.thump(t, 0.6);
+    this.band.blip.call(this, this.deg(this.chord + [0, 2, 4, 7, 9, 7, 4, 2][s % 8]) + 12, t);
+    if (s % 4 === 2) this.hiss(t, 0.05, 0.05, 'highpass', 7000);
+  }
   hurt() { if (this.ac) this.hiss(this.now, 0.35, 0.4, 'lowpass', 1400); }
   boom() { if (this.ac) this.hiss(this.now, 0.4, 1.4, 'lowpass', 3000); }
 }

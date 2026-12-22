@@ -23,4 +23,7 @@ test('A, either trigger or the right bumper holds the lock', () => {
   assert.equal(readPad(pad(BTN.START)).start, true);
   assert.equal(readPad(pad(BTN.DOWN)).down, true);
   assert.equal(readPad(pad(-1)).lock, false);
+  // X, Y or the left bumper lets a Crescendo go, and none of them locks.
+  for (const b of [BTN.X, BTN.Y, BTN.LB]) { assert.equal(readPad(pad(b)).power, true); assert.equal(readPad(pad(b)).lock, false); }
+  assert.equal(readPad(pad(BTN.A)).power, false);
 });
