@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, CRES, chargeFor, cresSeconds, twinOf, RUSH, HIT_GRACE, missCombo, comboMark, bonusSpot, constellationMult, swung, erupts } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, CRES, chargeFor, cresSeconds, twinOf, RUSH, HIT_GRACE, missCombo, comboMark, bonusSpot, constellationMult, swung, erupts, guardianAttack, RAGE_LINE, ARENA, NODE_SPOTS, STUN_BEATS, NODE_RETURN_BEATS } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -31,7 +31,7 @@ window.__app = { renderer: world.renderer, world, adv, charge(v) { charge = v; }
 
 // Missed targets waiting to sprout again (Verdant), gathered during the update and spawned after it.
 const sprouted = [];
-let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0, bossClock = 0, bossPhase = 0, bossVolley = 0, bossCall = 0;
+let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, harmony = 100, wave = 0, boss = null, bossT = 0, bossClock = 0, bossPhase = 0, bossVolley = 0, bossCall = 0, bossStun = 0, nodeBack = 0;
 // artReady: this world's own art (and so its guardian model) has arrived. artHold: how much longer the
 // guardian will wait for it before rising as the plain core instead.
 let artReady = false, artHold = 0;
@@ -129,7 +129,13 @@ function startBoss() {
 function spawnBoss() {
   boss = spawn('core', 0, 0, { z: BOSS_Z, vz: 0 }); boss.hp = boss.max = Math.round(HP.core * diff * (REC ? 3 : 1)); boss.shield = true; // A recorded fight is longer, so it lasts long enough to show.
   for (let i = 0; i < 6; i++) { const p = spawn('petal', 0, 0, { z: BOSS_Z + 1, vz: 0 }); p.ang = i / 6 * Math.PI * 2; }
-  bossT = 0; bossClock = 0; bossPhase = 0; bossVolley = 0; bossCall = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
+  bossT = 0; bossClock = 0; bossPhase = 0; bossVolley = 0; bossCall = 0; bossStun = 0; nodeBack = 0; world.setArena(stage.id); $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
+}
+// A phase's breakable world objects (rules.js ARENA, NODE_SPOTS): three crystals around the guardian. Break all
+// three and it is stunned (see the guardian block in update and kill below).
+function spawnNodes() {
+  for (const [x, y] of NODE_SPOTS) spawn('node', x, y, { z: BOSS_Z + 6, vz: 0 });
+  toast(`Break the ${ARENA[stage.id]?.node || 'crystals'} to stun ${stage.boss}!`);
 }
 function damage() {
   if (music.now - hurtAt < HIT_GRACE) return;
@@ -152,6 +158,12 @@ function kill(t, mult) {
   if (t.sig === 'shell') { targets.forEach(o => { if (o !== t && o.type !== 'core' && o.type !== 'petal') o.vz *= 0.6; }); pop('Frozen'); }
   foeKilled(t);
   if (t.type === 'seed') { harmony = Math.min(100, harmony + 20); toast('+ Harmony'); }
+  // The last of a phase's world objects broken: the guardian is stunned, and its petals shatter with it.
+  if (t.type === 'node' && boss && !targets.some(o => o !== t && o.type === 'node' && !o.dead && !o.gone)) {
+    bossStun = 60 / stage.bpm * STUN_BEATS; boss.stunned = true; flash = 0.5; pad.rumble(0.7, 0.6, 300);
+    targets.forEach(o => { if (o.type === 'petal' && !o.dead) { o.dead = true; world.burst(o, 20); } });
+    toast(`${stage.boss} is stunned! Every hit counts double`);
+  }
   if (t.type === 'core') { music.boom(); flash = 0.8; if (REC) REC.bossDead = music.now; else setTimeout(() => { if (state === 'play') stageClear(); }, 1600); }
   return got;
 }
@@ -268,7 +280,7 @@ function play() {
   music.init(); if (!REC) music.ac.resume?.();
   if (mode !== 'ride' && !REC) { playSoft(); return; }
   leaveSoft();
-  clearField(); plan = ridePlan(stage, REC ? seeded(REC.si * 7 + 1) : Math.random); sigSeen = new Set(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; endPower(); cresTold = false; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
+  world.clearArena(); clearField(); plan = ridePlan(stage, REC ? seeded(REC.si * 7 + 1) : Math.random); sigSeen = new Set(); view = 'ahead'; bossWait = 0; world.setRealm(stage.realms[0]); score = 0; combo = 0; harmony = 100; endPower(); cresTold = false; wave = 0; boss = null; tot = { hit: 0, miss: 0, dmg: 0, bv: 0 }; dlog = [];
   state = 'play'; hideOv(); applyStage(); music.start(stage);
   // #guardian in the URL skips straight to the guardian, for testing and recording.
   if (REC) { wave = REC.wave; ws = { hit: 0, miss: 0, dmg: 0 }; if (wave >= 4) startBoss(); else startWave(); } else if (location.hash === '#guardian') { wave = 4; ws = { hit: 0, miss: 0, dmg: 0 }; startBoss(); } else startWave();
@@ -449,18 +461,29 @@ function update(dt) {
       // calm, then angry (faster, lunging at you, its petals grow back once), then desperate (it calls in its
       // world's enemies). Its volleys come every four, three, then two beats, in its own shape.
       const beat = 60 / stage.bpm, g = GUARD[stage.id] || GUARD.tidal, ph = guardianPhase(boss.hp, boss.max);
-      bossClock += dt;
+      if (bossStun <= 0) bossClock += dt;
       if (ph > bossPhase) {
-        bossPhase = ph; flash = 0.6; music.boom(); pad.rumble(0.6, 0.5, 300);
-        toast(ph === 1 ? `${stage.boss} is angry!` : `${stage.boss} calls for help!`);
+        // A new phase changes the lair around you (arena.js) and brings three new things to break.
+        bossPhase = ph; flash = 0.6; music.boom(); pad.rumble(0.6, 0.5, 300); world.arena?.setPhase(ph);
+        toast(ph === 1 ? `${ARENA[stage.id]?.shift || 'The lair changes'}. ${stage.boss} ${RAGE_LINE[g.rage] || 'is angry!'}` : `${ARENA[stage.id]?.shift || 'The lair changes'}. ${stage.boss} is desperate!`);
         if (ph === 1) for (let i = 0; i < 3; i++) { const p = spawn('petal', boss.x, boss.y, { z: boss.z + 1, vz: 0 }); p.ang = i / 3 * Math.PI * 2; }
+        targets.forEach(t => { if (t.type === 'node') t.gone = true; }); spawnNodes(); nodeBack = 0;
       }
-      const gp = guardianPos(stage.id, bossClock, beat, bossPhase); boss.gx = gp.x; boss.gy = gp.y; boss.z = BOSS_Z + gp.dz;
+      // Stunned: it hangs still where it is and holds its fire until the stun wears off.
+      if (bossStun > 0) { bossStun -= dt; bossT = 0; boss.stunned = bossStun > 0; if (!boss.stunned) toast(`${stage.boss} recovers`); }
+      else {
+        // On a narrow (phone) screen the guardian keeps to a narrower path, so it never moves half off the edge.
+        const gp = guardianPos(stage.id, bossClock, beat, bossPhase), narrow = Math.min(1, cv.clientWidth / Math.max(1, cv.clientHeight) / 1.5);
+        boss.gx = gp.x * narrow; boss.gy = gp.y; boss.z = BOSS_Z + gp.dz;
+        // Once a phase's objects are all broken, a fresh set comes back after a while, so a stun can be earned again.
+        if (bossPhase > 0 && !targets.some(t => t.type === 'node' && !t.dead && !t.gone) && (nodeBack += dt) > beat * NODE_RETURN_BEATS) { nodeBack = 0; spawnNodes(); }
+      }
       if (bossT > beat * VOLLEY_BEATS[bossPhase] / Math.min(1.4, diff)) {
         bossT = 0;
-        for (const v of guardianVolley(g.attack, bossPhase, bossVolley++)) {
-          const s = spawn('shard', v.abs ? v.dx : boss.x + v.dx, v.abs ? v.dy : boss.y + v.dy, { z: boss.z + 2, vz: speedOf() * 190, vx: v.vx, vy: v.vy });
-          s.free = !v.aim;
+        const n = bossVolley++;
+        for (const v of guardianVolley(guardianAttack(g, bossPhase, n), bossPhase, n)) {
+          const s = spawn('shard', v.abs ? v.dx : boss.x + v.dx, v.abs ? v.dy : boss.y + v.dy, { z: boss.z + 2, vz: speedOf() * 190 * (v.sp || 1), vx: v.vx, vy: v.vy });
+          s.free = !v.aim; s.fall = !!v.fall; if (v.big) s.scale *= 1.6;
         }
       }
       // Desperate: one of the world's own enemies every two bars, from beside the guardian.
@@ -485,7 +508,8 @@ function update(dt) {
       // The end of a volley of four or more shows its total where it landed, with one wide ring behind it.
       const tally = () => { if (!s.at || !v.kills) return; pop(`${v.kills} hit${v.kills > 1 ? 's' : ''} +${v.pts.toLocaleString()}`, ...s.at, 'tally'); };
       if (t.dead || t.gone) { tally(); continue; }
-      t.hp--; t.pend = Math.max(0, t.pend - 1); t.hitFlash = 1; world.burst(t, 8, world.pal[3]);
+      // A stunned guardian takes double damage from every hit.
+      t.hp -= t.type === 'core' && t.stunned ? 2 : 1; t.pend = Math.max(0, t.pend - 1); t.hitFlash = 1; world.burst(t, 8, world.pal[3]);
       if (t.hp <= 0) {
         v.pts += kill(t, s.mult); v.kills++; if (last && v.n >= 4) world.ring(world.pos(t).clone(), world.pal[3], 6 + v.n * 1.4, 0.6);
         if (t.type !== 'seed') addCharge(chargeFor(s.on, s.full));
@@ -517,6 +541,8 @@ function update(dt) {
     }
     if (t.va) { const a = Math.atan2(t.y, t.x) + t.va * dt, r = Math.hypot(t.x, t.y); t.x = Math.cos(a) * r; t.y = Math.sin(a) * r; }
     if (t.type === 'shard' && !t.free) { t.x *= 1 - dt * 0.6; t.y *= 1 - dt * 0.6; }
+    // Opal's splash is thrown up and falls back down.
+    if (t.fall) t.vy -= dt * 0.9;
     // Enemies that fight back: one fires a shard at you as it comes in range (it glows first, see world.js).
     if (t.fire && !t.fired && t.z > FIRE_Z && state === 'play') {
       t.fired = true; world.burst(t, 10); spawn('shard', t.x, t.y, { z: t.z + 2, vz: speedOf() * 230 }).basis = t.basis;

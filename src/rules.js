@@ -3,8 +3,8 @@ import { SCALES } from './stages.js';
 
 export const MAX_LOCKS = 8;
 export const BEAT_WINDOW = 0.09; // seconds either side of a beat that still count as "on beat"
-export const POINTS = { note: 100, big: 300, petal: 150, core: 2500, seed: 50, shard: 75, sig: 200 };
-export const HP = { note: 1, big: 3, petal: 2, core: 18, seed: 1, shard: 1, sig: 1 };
+export const POINTS = { note: 100, big: 300, petal: 150, core: 2500, seed: 50, shard: 75, sig: 200, node: 250 };
+export const HP = { note: 1, big: 3, petal: 2, core: 18, seed: 1, shard: 1, sig: 1, node: 2 };
 // A world's own enemy ('sig' targets): how many locks it takes. Everything else about it is in sigMove.
 export const SIG_HP = { splitter: 1, bloomer: 1, shell: 2, orbiter: 1, blinker: 1, flare: 1, glitch: 1, drop: 1,
   eel: 1, puffer: 1, vine: 1, dandelion: 1, snowflake: 1, icicle: 1, comet: 1, binary: 1,
@@ -351,21 +351,36 @@ export const eruptDrop = k => ERUPT_DEPTH * Math.max(0, Math.min(1, k)) ** 2;
 // ---- Guardians that move (Hayden, Dec 14: "have guardians that actually move") ----
 
 // Each guardian's own way of moving and attacking. Every path is smooth and repeats, so you can read where it is
-// going (Hayden, Dec 15: "the movements need to make more sense"). move: drift (sways and surges), root (a slow
-// side-to-side sweep, dipping at each end), toll (swings like a bell), orbit (circles the view), sway (side-steps in swing),
-// erupt (rises out of the lava at the left, centre, then right), glitch (steps round a square, one corner
-// a bar, faster when angry), bounce (bounces
-// like goo). attack: the shape of its shard volleys (see guardianVolley).
+// going (Hayden, Dec 15: "the movements need to make more sense"), and no two guardians share a move or an attack
+// (Hayden, Dec 22: "give each guardian unique attack patterns and movements"). move is its calm and angry path,
+// move2 its desperate one (phase 3). attacks: its first attack, used alone while calm; from the angry phase it
+// alternates with the second, and when desperate both come faster and fuller (see guardianVolley).
+//   Tidal, the Lantern Mother: drifts and surges / whirls round in a wide circle; bubble rings / a tide that sweeps across.
+//   Verdant, the First Seed: sweeps side to side, dipping / lashes from corner to corner; seed fans / spore bursts.
+//   Frost, the Glass Bell: swings like a bell / tolls up and down as well; icefall / a shattered column.
+//   Orbit, the Sleeping Moon: circles the view / traces a figure eight; star spirals / a meteor shower.
+//   Neon, the Lantern Keeper: side-steps in swing / zigzags like a searchlight; lantern lines / crossfire from the edges.
+//   Ember, the Magma Choir: rises from the lava left, centre, right / stomps low then high; aimed fireballs / an eruption from below.
+//   Cipher, the Glitch Regent: steps round a square / scans fast across the screen; a grid / packets from the corners.
+//   Opal, the Molten Pearl: bounces / squishes in wide, low bounces; a splash that falls back / slow big blobs.
 export const GUARD = {
-  tidal: { move: 'drift', attack: 'ring' },
-  verdant: { move: 'root', attack: 'fan' },
-  frost: { move: 'toll', attack: 'icefall' },
-  orbit: { move: 'orbit', attack: 'spiral' },
-  neon: { move: 'sway', attack: 'line' },
-  ember: { move: 'erupt', attack: 'aimed' },
-  cipher: { move: 'glitch', attack: 'grid' },
-  opal: { move: 'bounce', attack: 'fan' },
+  tidal: { rage: 'surge', move: 'drift', move2: 'whirl', attacks: ['ring', 'tide'] },
+  verdant: { rage: 'lash', move: 'root', move2: 'lash', attacks: ['fan', 'spores'] },
+  frost: { rage: 'swing', move: 'toll', move2: 'peal', attacks: ['icefall', 'column'] },
+  orbit: { rage: 'eclipse', move: 'orbit', move2: 'eight', attacks: ['spiral', 'meteors'] },
+  neon: { rage: 'dash', move: 'sway', move2: 'search', attacks: ['line', 'crossfire'] },
+  ember: { rage: 'dive', move: 'erupt', move2: 'stomp', attacks: ['aimed', 'eruption'] },
+  cipher: { rage: 'blink', move: 'glitch', move2: 'scan', attacks: ['grid', 'corners'] },
+  opal: { rage: 'squash', move: 'bounce', move2: 'squish', attacks: ['splash', 'blobs'] },
 };
+// rage (angry phase only): how each guardian comes at you instead of one shared lunge, and what the toast says.
+export const RAGE_LINE = {
+  surge: 'rises like a wave and crashes in!', lash: 'lashes straight at you!', swing: 'swings in close at the bottom of each swing!',
+  eclipse: 'pulls in to the centre, then flings out!', dash: 'dances on every beat now!', dive: 'dives and bursts up at you!',
+  blink: 'blinks to the opposite corner!', squash: 'splats at you on every landing!',
+};
+// Which attack a guardian uses for its nth volley in a phase: the first alone while calm, then the two in turn.
+export const guardianAttack = (g, phase, n) => phase === 0 ? g.attacks[0] : g.attacks[(n + 1) % 2];
 
 // Three phases by health left: calm, angry (faster, lunges at you), and desperate (calls in its world's enemies).
 export const guardianPhase = (hp, max) => hp > max * 0.66 ? 0 : hp > max * 0.33 ? 1 : 2;
@@ -376,7 +391,7 @@ export const VOLLEY_BEATS = [4, 3, 2];
 // Where a guardian is at time t (seconds into the fight). beat is one beat in seconds. Returns x, y in the
 // usual -1.6..1.6 by -1..1 space, and dz: how far it has lunged toward you (0 at rest, up to 14).
 export function guardianPos(stageId, t, beat, phase) {
-  const move = (GUARD[stageId] || GUARD.tidal).move, bar = beat * 4, sp = 1 + phase * 0.45, b = Math.floor(t / bar), f = (t % bar) / bar;
+  const g = GUARD[stageId] || GUARD.tidal, move = phase === 2 ? g.move2 : g.move, bar = beat * 4, sp = 1 + phase * 0.45, b = Math.floor(t / bar), f = (t % bar) / bar;
   let x = 0, y = 0;
   if (move === 'drift') { x = Math.sin(t * 0.45 * sp) * 0.9; y = Math.sin(t * 0.3 * sp) * 0.35 + Math.max(0, Math.sin(t * 1.2)) * 0.15; }
   else if (move === 'root') { const a = t * 0.35 * sp; x = Math.sin(a) * 1.0; y = -0.15 - Math.abs(Math.sin(a)) * 0.25; }
@@ -386,9 +401,30 @@ export function guardianPos(stageId, t, beat, phase) {
   else if (move === 'erupt') { const k = f < 0.3 ? f / 0.3 : 1; x = [-0.8, 0, 0.8, 0][b % 4]; y = -0.8 + k * 0.8 + Math.sin(t * 3) * 0.05 * k; }
   else if (move === 'glitch') { const every = phase === 2 ? beat * 2 : phase === 1 ? beat * 3 : bar, n = Math.floor(t / every); x = [-0.8, 0.8, 0.8, -0.8][n % 4]; y = [0.35, 0.35, -0.35, -0.35][n % 4]; }
   else if (move === 'bounce') { const p = (t % (beat * 2)) / (beat * 2); x = Math.sin(t * 0.5 * sp) * 1.0; y = -0.5 + 4 * p * (1 - p) * 0.9; }
-  // From the second phase it lunges at you once every two bars: in fast, hold, then back.
+  // The desperate moves, one per guardian.
+  else if (move === 'whirl') { const a = t * 0.9; x = Math.cos(a) * 1.15; y = Math.sin(a) * 0.6; }
+  else if (move === 'lash') { const p = (t % (bar * 2)) / (bar * 2), q = p < 0.5 ? p * 2 : 2 - p * 2, e = q * q * (3 - 2 * q); x = -1.1 + 2.2 * e; y = 0.5 - 1.0 * e; }
+  else if (move === 'peal') { const a = t * Math.PI / (beat * 2); x = Math.sin(a) * 1.1; y = Math.cos(a * 2) * 0.4; }
+  else if (move === 'eight') { const a = t * 0.7; x = Math.sin(a) * 1.15; y = Math.sin(a * 2) * 0.45; }
+  else if (move === 'search') { const p = (t % bar) / bar, tri = p < 0.5 ? p * 2 : 2 - p * 2; x = -1.1 + 2.2 * tri; y = Math.sin(t * 2.4) * 0.35; }
+  else if (move === 'stomp') { const p = (t % (beat * 2)) / (beat * 2); x = Math.sin(t * 0.6) * 0.9; y = p < 0.5 ? 0.6 - p * 3 : -0.9 + (p - 0.5) * 3; }
+  else if (move === 'scan') { const p = (t % (beat * 2)) / (beat * 2), e = p * p * (3 - 2 * p); x = (Math.floor(t / (beat * 2)) % 2 ? 1.1 - 2.2 * e : -1.1 + 2.2 * e); y = Math.floor(t / (beat * 4)) % 2 ? 0.4 : -0.4; }
+  else if (move === 'squish') { const p = (t % beat) / beat; x = Math.sin(t * 0.8) * 1.2; y = -0.8 + 4 * p * (1 - p) * 0.5; }
+  // Angry (phase 2 of 3): each guardian comes at you its own way (its rage), building to a peak over the last quarter
+  // of every two bars (pulse). Desperate, it keeps its own second move and lunges on that same pulse.
   let dz = 0;
-  if (phase >= 1) { const lp = (t % (bar * 2)) / (bar * 2); if (lp > 0.75) dz = Math.sin((lp - 0.75) / 0.25 * Math.PI) * 14; }
+  const lp = (t % (bar * 2)) / (bar * 2), pulse = phase >= 1 && lp > 0.75 ? Math.sin((lp - 0.75) / 0.25 * Math.PI) : 0;
+  if (phase === 1) {
+    const r = g.rage;
+    if (r === 'surge') { y += pulse * 0.3; dz = pulse * 14; }
+    else if (r === 'lash') { x *= 1 - pulse; dz = pulse * 12; }
+    else if (r === 'swing') dz = Math.max(0, 1 - Math.abs(x) / 0.6) * 12;
+    else if (r === 'eclipse') { x *= 1 - 0.8 * pulse; y *= 1 - 0.8 * pulse; dz = pulse * 12; }
+    else if (r === 'dash') { const sx = [-0.8, 0, 0.8, 0][Math.floor(t / beat) % 4]; x = sx; dz = pulse * 10; }
+    else if (r === 'dive') { y -= pulse * 0.5; x *= 1 - pulse; dz = pulse * 14; }
+    else if (r === 'blink') { if (Math.floor(t / (beat * 3)) % 2) { x = -x; y = -y; } dz = pulse * 11; }
+    else if (r === 'squash') { const p = (t % (beat * 2)) / (beat * 2); dz = (1 - 4 * p * (1 - p)) ** 4 * 11; }
+  } else if (phase === 2) dz = pulse * 14;
   return { x: Math.max(-1.3, Math.min(1.3, x)), y: Math.max(-1.1, Math.min(0.8, y)), dz };
 }
 
@@ -396,13 +432,31 @@ export function guardianPos(stageId, t, beat, phase) {
 // aim true when the shard homes on the centre of the view (where you are). Bigger and wider when angrier.
 export function guardianVolley(attack, phase, n = 0) {
   const k = 1 + phase; const out = [];
-  if (attack === 'ring') for (let i = 0; i < 4 + k * 2; i++) { const a = i / (4 + k * 2) * Math.PI * 2 + n; out.push({ dx: 0, dy: 0, vx: Math.cos(a) * 0.35, vy: Math.sin(a) * 0.25, aim: false }); }
-  else if (attack === 'fan') for (let i = 0; i < 2 + k; i++) { const a = (i / (1 + k) - 0.5) * 1.6; out.push({ dx: 0, dy: 0, vx: Math.sin(a) * 0.4, vy: -Math.cos(a) * 0.08, aim: false }); }
-  else if (attack === 'icefall') for (let i = 0; i < 2 + k; i++) out.push({ dx: -1.2 + 2.4 * ((i + 0.5) / (2 + k)) , dy: 1.0, vx: 0, vy: -0.3, aim: false, abs: true });
-  else if (attack === 'spiral') for (let i = 0; i < 2 + k; i++) { const a = n * 0.9 + i * 2.1; out.push({ dx: Math.cos(a) * 0.3, dy: Math.sin(a) * 0.3, vx: Math.cos(a) * 0.3, vy: Math.sin(a) * 0.2, aim: false }); }
-  else if (attack === 'line') for (let i = 0; i < 2 + k; i++) out.push({ dx: (i - (1 + k) / 2) * 0.45, dy: 0, vx: 0, vy: 0, aim: false });
-  else if (attack === 'grid') for (let i = 0; i < 2 + k; i++) out.push({ dx: -1.2 + 0.8 * (i % 4), dy: 0.6 - 0.6 * Math.floor(i / 4), vx: 0, vy: 0, aim: false, abs: true });
-  else for (let i = 0; i < k; i++) out.push({ dx: (i - (k - 1) / 2) * 0.3, dy: 0, vx: 0, vy: 0, aim: true });
+  const push = (dx, dy, vx, vy, o = {}) => out.push({ dx, dy, vx, vy, aim: false, ...o });
+  // Tidal: a ring of bubbles spreading out, and a tide sweeping across in a row from one side.
+  if (attack === 'ring') for (let i = 0; i < 4 + k * 2; i++) { const a = i / (4 + k * 2) * Math.PI * 2 + n; push(0, 0, Math.cos(a) * 0.35, Math.sin(a) * 0.25); }
+  else if (attack === 'tide') { const side = n % 2 ? 1 : -1; for (let i = 0; i < 3 + k; i++) push(side * 1.5, -0.8 + i * 1.6 / (2 + k), -side * 0.5, 0, { abs: true }); }
+  // Verdant: a fan of seeds, and a burst of spores from a pod that drifts out in every direction.
+  else if (attack === 'fan') for (let i = 0; i < 2 + k; i++) { const a = (i / (1 + k) - 0.5) * 1.6; push(0, 0, Math.sin(a) * 0.4, -Math.cos(a) * 0.08); }
+  else if (attack === 'spores') { const cx = ((n * 0.37) % 1) * 2 - 1; for (let i = 0; i < 4 + k; i++) { const a = i / (4 + k) * Math.PI * 2; push(cx, 0.3, Math.cos(a) * 0.15, Math.sin(a) * 0.12, { abs: true, sp: 0.7 }); } }
+  // Frost: icicles falling across the top, and a column of shards straight down through the bell.
+  else if (attack === 'icefall') for (let i = 0; i < 2 + k; i++) push(-1.2 + 2.4 * ((i + 0.5) / (2 + k)), 1.0, 0, -0.3, { abs: true });
+  else if (attack === 'column') for (let i = 0; i < 2 + k; i++) push(0, 0.6 - i * 0.4, 0, 0, { sp: 1 + i * 0.15 });
+  // Orbit: stars thrown out on a turning spiral, and a meteor shower slanting in from a top corner.
+  else if (attack === 'spiral') for (let i = 0; i < 2 + k; i++) { const a = n * 0.9 + i * 2.1; push(Math.cos(a) * 0.3, Math.sin(a) * 0.3, Math.cos(a) * 0.3, Math.sin(a) * 0.2); }
+  else if (attack === 'meteors') { const side = n % 2 ? 1 : -1; for (let i = 0; i < 2 + k; i++) push(side * (1.4 - i * 0.3), 1.0, -side * 0.35, -0.3, { abs: true, sp: 1.2 }); }
+  // Neon: a line of lanterns, and crossfire aimed at you from both edges at once.
+  else if (attack === 'line') for (let i = 0; i < 2 + k; i++) push((i - (1 + k) / 2) * 0.45, 0, 0, 0);
+  else if (attack === 'crossfire') for (let i = 0; i < k; i++) for (const side of [-1, 1]) push(side * 1.5, 0.5 - i * 0.5, 0, 0, { abs: true, aim: true });
+  // Ember: fireballs aimed straight at you, and an eruption bursting up from the lava below.
+  else if (attack === 'aimed') for (let i = 0; i < k; i++) push((i - (k - 1) / 2) * 0.3, 0, 0, 0, { aim: true, sp: 1.15 });
+  else if (attack === 'eruption') for (let i = 0; i < 2 + k; i++) push(-1.2 + 2.4 * ((i + 0.5) / (2 + k)), -1.0, 0, 0.45, { abs: true });
+  // Cipher: a grid that blinks in, and fast packets from the four corners, aimed at you.
+  else if (attack === 'grid') for (let i = 0; i < 2 + k; i++) push(-1.2 + 0.8 * (i % 4), 0.6 - 0.6 * Math.floor(i / 4), 0, 0, { abs: true });
+  else if (attack === 'corners') for (let i = 0; i < Math.min(4, 1 + k); i++) push(i % 2 ? 1.4 : -1.4, i < 2 ? 0.9 : -0.9, 0, 0, { abs: true, aim: true, sp: 1.3 });
+  // Opal: a splash thrown up that falls back down, and a few big slow blobs aimed at you.
+  else if (attack === 'splash') for (let i = 0; i < 2 + k; i++) { const a = (i / (1 + k) - 0.5) * 1.4; push(0, 0, Math.sin(a) * 0.35, 0.4, { fall: true }); }
+  else if (attack === 'blobs') for (let i = 0; i < k; i++) push((i - (k - 1) / 2) * 0.5, -0.1, 0, 0, { aim: true, sp: 0.7, big: true });
   return out;
 }
 
@@ -425,6 +479,28 @@ export function ridePlan(stage, rand = Math.random) {
   return { waves, views: [...stage.views] };
 }
 
+// ---- Guardian arenas (Hayden, Dec 22: "interactive bosses that change the world around you and have phases") ----
+
+// What each guardian's lair turns into as the fight goes on (built in arena.js), and the world objects that
+// appear with each new phase. Break all of a phase's objects and the guardian is stunned: its petals fall, it
+// stops moving and attacking, and every hit on it counts double for a while. rage is the colour the sky and fog
+// shift towards, ring the kind of thing that closes in around you, node what the breakable objects are called.
+export const ARENA = {
+  tidal: { rage: '#02060f', ring: 'whirlpool', node: 'pearls', shift: 'The water darkens and starts to spin' },
+  verdant: { rage: '#1a0d06', ring: 'thorns', node: 'seed pods', shift: 'Thorns close in around you' },
+  frost: { rage: '#200814', ring: 'shards', node: 'bells', shift: 'The ice cracks and the aurora turns red' },
+  orbit: { rage: '#1c0f02', ring: 'meteors', node: 'stars', shift: 'An eclipse falls over the sky' },
+  neon: { rage: '#020103', ring: 'lanterns', node: 'lanterns', shift: 'The city lights go out' },
+  ember: { rage: '#3a0800', ring: 'lava', node: 'vents', shift: 'The lava rises' },
+  cipher: { rage: '#2a3600', ring: 'firewall', node: 'nodes', shift: 'The system turns inside out' },
+  opal: { rage: '#3a0a2a', ring: 'drips', node: 'bubbles', shift: 'The sky melts' },
+};
+// Where a phase's breakable objects sit, around the guardian (x, y in the usual -1.6..1.6 by -1..1 space).
+export const NODE_SPOTS = [[-1.2, 0.55], [1.2, 0.55], [0, -0.8]];
+// How long a stun lasts, in beats, and how long before a phase's objects come back after one.
+export const STUN_BEATS = 8, NODE_RETURN_BEATS = 8;
+// How strongly the lair has shifted in each phase (0 = as it was, 1 = fully changed).
+export const arenaShift = phase => [0, 0.55, 1][phase] ?? 1;
 // ---- Crescendo: the power-up (Hayden, Dec 22: "chain shot and double enemies") ----
 
 // Kills fill a meter, more of it for playing well, and the player chooses when to let it go. For BARS bars every

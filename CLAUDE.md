@@ -37,6 +37,8 @@ Read this first in every session so each one builds on the last instead of start
   clearing). `src/frost.js`: Frost's (nave, lake, belltower). `src/night.js`: Orbit's (cloudsea, starfield, moonrise). `src/market.js`: Neon's (market, canal, plaza). `src/volcano.js`: Ember's (lavariver, caldera, heart). `src/cipher.js`: Cipher's (datarain, circuit, kernel). Opal's lair `lagoon` is in realms.js. All build from the shared pieces in `src/scenery.js`. Each world's `sense` in stages.js picks its
   band (audio.js `BANDS`), motes, shots, lock rings, camera bob, current and font; every world has its own now (Hayden, Dec 13);
   Cipher keeps the tech look and leans into it.
+- `src/arena.js`: the guardian's arena: each fight phase shifts the lair's colour and closes a ring of the world's
+  things around you; its rules (`ARENA`, `GUARD`, stun crystals) are in rules.js.
 - `src/life.js`: each world's living creatures and its once-a-ride set piece (`stage.life` in stages.js).
 - `src/steer.js`: edge steering: the aim pushed into the outer 18% of the view (never while holding to lock) turns the camera on top of the
   wave's view, then eases back. Pure, so node tests it. Ride modes only; soft play has its own free movement.

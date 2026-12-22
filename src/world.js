@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VIEWS } from './stages.js';
+import { Arena } from './arena.js';
 import { viewDir, turn, eruptDrop } from './rules.js';
 import { steer, aimFrom } from './steer.js';
 import { buildRealm } from './realms.js';
@@ -92,7 +93,7 @@ const FOG_K = 0.7;
 const ENV_DIM = 0.6, ENV_SAT = 0.7;
 export const CAM_Z = 8, SPAWN_Z = -110, PASS_Z = 4, SX = 9, SY = 5.5, BOSS_Z = -38;
 const AHEAD = { f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], k: 1, side: 0 };
-export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, core: 3.4, sig: 1.3 };
+export const RADIUS = { note: 1, big: 1.8, petal: 1.2, seed: 0.9, shard: 0.9, core: 3.4, sig: 1.3, node: 2 };
 const SEED = new THREE.Color('#ffd54a'), SHARD = new THREE.Color('#ff2d55');
 // The tunnel runs from 150 units ahead to 60 behind, so it is still there when you turn round.
 const TUNNEL = 210, BEHIND = 60;
@@ -333,6 +334,9 @@ export class World {
 
   // The world's one big set piece (a whale overhead, an eruption...), once a ride.
   setPiece(view) { this.life?.spark(VIEWS[view] || VIEWS.ahead); }
+  // The guardian's arena (arena.js): built when the guardian rises, shifted each phase, gone when the fight ends.
+  setArena(stageId) { this.clearArena(); if (stageId) { this.arena = new Arena(stageId, this.pal); this.env.add(this.arena.group); } }
+  clearArena() { if (this.arena) { this.env.remove(this.arena.group); this.arena.dispose(); this.arena = null; } }
 
   // Swap straight to a realm, with no portal (stage start and palette changes).
   setRealm(name) {
@@ -383,7 +387,7 @@ export class World {
     const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.1 });
     const lit = new THREE.MeshStandardMaterial({ color: light, emissive: light, emissiveIntensity: 1.2 });
     const g = new THREE.Group(); const add = (geo, m = mat) => { const x = new THREE.Mesh(geo, m); g.add(x); return x; };
-    const kind = t.sig || (t.type === 'seed' || t.type === 'shard' || t.type === 'core' ? t.type : t.shape);
+    const kind = t.sig || (t.type === 'seed' || t.type === 'shard' || t.type === 'core' || t.type === 'node' ? t.type : t.shape);
     const wire = (geo, c = light) => { const l = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: c })); g.add(l); return l; };
     if (kind === 'orb') add(GEO.orb);
     else if (kind === 'cube') { add(GEO.cube); g.add(new THREE.LineSegments(GEO.cubeEdge, new THREE.LineBasicMaterial({ color: light }))); }
@@ -416,6 +420,8 @@ export class World {
     else if (kind === 'worm') { add(GEO.cube).scale.setScalar(t.seg ? 0.45 : 0.55); wire(GEO.cubeEdge, t.seg ? light : this.pal[1]); }
     else if (kind === 'bubble') { add(GEO.bubble, new THREE.MeshStandardMaterial({ color: col, emissive: light, emissiveIntensity: 0.35, transparent: true, opacity: 0.5, roughness: 0.1, depthWrite: false })); add(GEO.dot).scale.setScalar(1.6); }
     else if (kind === 'gummy') add(GEO.gum);
+    // A guardian's breakable world object: a big crystal in the world's light colour inside a spinning cage.
+    else if (kind === 'node') { add(GEO.seed, lit).scale.setScalar(1.4); t.cage = add(GEO.shellCage, new THREE.MeshBasicMaterial({ color: this.pal[2], wireframe: true, transparent: true, opacity: 0.8 })); t.cage.scale.setScalar(1.6); }
     else if (kind === 'shard') add(GEO.shard);
     else if (kind === 'core' && WORLD_ART[this.stageId]?.guardian) {
       // The world's own guardian model. Its picture glows in the world's main colour, and this
@@ -626,6 +632,8 @@ export class World {
     // The background breathes slowly between the world's dark and a hint of its main colour,
     // over about 25 seconds, so it moves without ever flashing.
     this.bg.copy(this.pal[0]).lerp(this.pal[1], 0.05 + 0.05 * Math.sin(view.t * 0.25));
+    // During a guardian fight the sky and fog shift towards its rage colour, more each phase.
+    if (this.arena) { this.arena.update(dt, pulse); this.arena.tint(this.bg); }
     this.env.background.copy(this.bg); this.env.fog.color.copy(this.bg); this.scene.fog.color.copy(this.bg);
     const ctx = { t: view.t, speed, pulse, bend: z => this.bend(z) };
     this.realm.update(dt, ctx); this.life?.update(dt, ctx);
@@ -680,6 +688,9 @@ export class World {
       // A strobe shows only as a faint outline while it is shut; a frost shell's cage goes once it is cracked.
       if (t.sig === 'blinker') g.scale.multiplyScalar(t.hide ? 0.55 : 1.1);
       if (t.cage) t.cage.visible = t.hp > 1;
+      if (t.type === 'node' && t.cage) t.cage.rotation.set(view.t * 0.7, view.t * 1.1, 0);
+      // A stunned guardian reels: it tips side to side and its glow dims, so the opening reads at a glance.
+      if (t.stunned) { g.rotation.z += Math.sin(t.age * 7) * 0.25; t.mat.emissiveIntensity *= 0.5; }
       // A goo drop stays upright (it is a drop, it falls) and squashes flat as it lands on the beat.
       if (t.sig === 'drop') { const q = t.sq || 1; g.rotation.set(0, Math.sin(t.age * 1.3) * 0.4, 0); g.scale.x /= Math.sqrt(q); g.scale.z /= Math.sqrt(q); g.scale.y *= q; }
       // The newer enemies: a puffer swells on the beat, an umbrella folds shut, a shut firewall brick sits small
