@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, CRES, chargeFor, cresSeconds, wantsLock, shotDamage, missCombo, comboMark, bonusSpot, constellationMult, swung, erupts } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, CRES, chargeFor, cresSeconds, twinOf, RUSH, HIT_GRACE, missCombo, comboMark, bonusSpot, constellationMult, swung, erupts } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -20,7 +20,9 @@ const store = { get(k, d) { try { return +localStorage.getItem(k) || d; } catch 
 // the camera makes that move (World.shotCamera) over the take.
 const REC = (() => { const m = location.hash.match(/^#record=(\d+),(\d+),([\d.]+),(\d)(?:,(\w+),([\d.]+),([\d.]+))?$/); return m && { si: +m[1], wave: +m[2], secs: +m[3], layer: +m[4], shot: m[5], pre: +m[6], len: +m[7], idle: 0, vt: 0 }; })();
 const cv = $('cv'), world = new World(cv), music = new Music();
-if (REC?.shot) { document.documentElement.classList.add('cine'); world.shot = { name: REC.shot, t0: REC.pre, len: REC.len }; }
+// The 'play' shot keeps the HUD and the game camera (a gameplay take for the trailer) but still plays at the
+// trailer's tempo and key below, so gameplay takes join into one song like film shots do.
+if (REC?.shot && REC.shot !== 'play') { document.documentElement.classList.add('cine'); world.shot = { name: REC.shot, t0: REC.pre, len: REC.len }; }
 if (REC) { document.documentElement.classList.add('rec'); music.clock = () => REC.vt; music.offline = REC.secs; }
 // Soft play (adventure and creative) draws its own island scene with the same renderer.
 const adv = new Adventure(world.renderer);
@@ -35,7 +37,7 @@ let si = 0, stage = STAGES[0], state = 'ready', diff = 1, score = 0, combo = 0, 
 let artReady = false, artHold = 0;
 let plan = null, sigSeen = new Set(), pieceAt = -1, bossWait = 0, view = 'ahead', queue = [], waveT = 0, flash = 0, attractT = 0, ws, tot, dlog = [], targets = [], shots = [], locks = [];
 // Crescendo (CRES in rules.js): charge fills from 0 to 1; power is the seconds left while it is running.
-let charge = 0, power = 0, bonusT = 0, bonusN = 0, cresTold = false;
+let charge = 0, power = 0, bonusT = 0, bonusN = 0, cresTold = false, hurtAt = -9;
 let best = store.get('resonant-best', 0), unlocked = Math.max(1, store.get('resonant-unlocked', 1));
 const ptr = { x: -99, y: -99, down: false, in: false };
 const pad = new Pad(); let padDown = false;
@@ -69,7 +71,7 @@ setHud((() => { try { return localStorage.getItem('resonant-hud') !== 'off'; } c
 world.setStage(stage);
 music.stage = stage;
 
-function speedOf() { return (0.1 + 0.03 * diff) * (stage.bpm / 110); }
+function speedOf() { return (0.13 + 0.03 * diff) * (stage.bpm / 110); }
 function spawn(type, x, y, o = {}) {
   const t = { type, x, y, z: o.z ?? SPAWN_Z, vx: o.vx || 0, vy: o.vy || 0, va: o.va || 0, vz: o.vz ?? speedOf() * 135, sig: type === 'sig' ? o.sig || stage.enemy : null, seg: o.seg || 0, grp: o.grp || 0, bounce: !!o.bounce, fire: !!o.fire, ph: Math.random() * 6, pend: 0, ll: 0,
     rot: Math.random() * 6, spin: (Math.random() - 0.5) * 3, shape: stage.shapes[Math.floor(Math.random() * stage.shapes.length)], ci: Math.random() < 0.5 ? 1 : 2, dead: false, gone: false };
@@ -83,6 +85,14 @@ function spawn(type, x, y, o = {}) {
   if (state === 'play' && erupts(t, stage.sense)) t.erupt = 1;
   t.max = t.hp; targets.push(t); world.addTarget(t); return t;
 }
+// One enemy from the wave list, and during a Crescendo its double with it. Doubles are extra: missing one costs
+// nothing and the director ignores them, but a doubled shard still hurts.
+function spawnEntry(e) {
+  for (const x of power > 0 ? [e, twinOf(e)] : [e]) {
+    const t = spawn(x.type, x.x, x.y, { ...x, vz: x.type === 'shard' ? speedOf() * 330 : x.rush ? speedOf() * 135 * RUSH : undefined });
+    t.twin = !!x.twin; t.rush = !!x.rush;
+  }
+}
 function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2800); }
 // Words that float up from the reticle, or from a place on screen when one is given.
 function pop(txt, x = ptr.x, y = ptr.y, cls = '') { const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = txt; e.style.left = x + 'px'; e.style.top = y + 'px'; $('stage').append(e); setTimeout(() => e.remove(), 1000); }
@@ -91,7 +101,7 @@ function startWave() {
   // Turn to face this wave's direction first; when the view changes, the first enemies wait
   // a beat or two longer so they arrive after the turn has settled.
   // The ride plan (ridePlan in rules.js) picks this ride's pattern mixes; the directions are the world's own.
-  const next = plan.views[wave % 4]; let delay = next === view ? 0 : 1.2; view = next;
+  const next = plan.views[wave % 4]; let delay = next === view ? 0 : 0.8; view = next;
   // A new realm comes through a portal (twice a stage, see realmFor); the wave waits until you are through it.
   delay = Math.max(delay, world.portalTo(realmFor(stage, wave), view));
   queue = buildWave(stage, wave, diff, Math.random, plan.waves[wave % 4]).map(e => ({ ...e, at: e.at + delay })); waveT = 0; ws = { hit: 0, miss: 0, dmg: 0 };
@@ -122,10 +132,10 @@ function spawnBoss() {
   bossT = 0; bossClock = 0; bossPhase = 0; bossVolley = 0; bossCall = 0; $('wv').textContent = 'Guardian: ' + stage.boss; $('bb').hidden = false; toast(stage.boss + ' awakens. Break its petals first.');
 }
 function damage() {
-  // Nothing can hurt you in a Crescendo.
-  if (power > 0) return;
+  if (music.now - hurtAt < HIT_GRACE) return;
+  hurtAt = music.now;
   if (REC) { flash = 1; return; }
-  charge = Math.max(0, charge - CRES.HURT);
+  if (power <= 0) charge = Math.max(0, charge - CRES.HURT);
   harmony -= 10; flash = 1; combo = 0; ws.dmg++; tot.dmg++; music.hurt(); pad.rumble(0.8, 0.4, 220);
   if (harmony <= 0) gameOver();
 }
@@ -133,10 +143,10 @@ function kill(t, mult) {
   const core = t.type === 'core', big = t.type === 'big';
   t.dead = true; world.burst(t, core ? 220 : big ? 70 : 34); world.shatter(t, core ? 90 : big ? 22 : 9, core ? 26 : big ? 8 : 4.5);
   // A puffer popped while it is puffed up is worth double.
-  const got = scoreFor(t.type, combo, mult * (t.puffed ? 2 : 1) * (power > 0 ? CRES.SCORE : 1)); score += got; combo++;
+  const got = scoreFor(t.type, combo, mult * (t.puffed ? 2 : 1)); score += got; combo++;
   bump($('cb')); if (comboMark(combo) && (power <= 0 || combo % 100 === 0)) pop(`${combo} combo!`, world.W / 2, world.H * 0.34, 'big');
   if (t.puffed) pop('Puffed ×2');
-  if (t.type !== 'seed' && t.type !== 'shard' && !t.bonus) { ws.hit++; tot.hit++; }
+  if (t.type !== 'seed' && t.type !== 'shard' && !t.twin) { ws.hit++; tot.hit++; }
   // Some worlds' own enemies leave something behind: a twin jelly splits, a frost shell slows the field.
   if (t.sig === 'splitter') for (const d of [-1, 1]) spawn('note', t.x + d * 0.15, t.y, { z: t.z, vz: t.vz * 0.8, vx: d * 0.45 }).basis = t.basis;
   if (t.sig === 'shell') { targets.forEach(o => { if (o !== t && o.type !== 'core' && o.type !== 'petal') o.vz *= 0.6; }); pop('Frozen'); }
@@ -165,24 +175,16 @@ function addCharge(v) {
   charge = Math.min(1, charge + v);
   if (charge >= 1 && !cresTold) { cresTold = true; toast(`Crescendo ready: ${pad.active ? 'press X' : matchMedia('(pointer: coarse)').matches ? 'tap the glowing button' : 'right-click or press F'}`); }
 }
-// Lets the Crescendo go: shards in the air burst, the band surges, and the next BARS bars are yours.
+// Lets the Crescendo go: everything in view splits in two, and for the next BARS bars every enemy comes with its double and every shot chains.
 function crescendo() {
   if (state !== 'play' || adv.on || charge < 1 || power > 0) return;
   power = cresSeconds(stage.bpm); bonusT = 0; bonusN = 0; music.power = true;
   music.surge(nextSixteenth(music.now, music.lastBeat, sixteenth(stage.bpm)), sixteenth(stage.bpm)); world.blast(); pad.rumble(1, 0.8, 400);
-  for (const t of targets) if (t.type === 'shard' && !t.dead && !t.gone) kill(t, 1);
-  pop('CRESCENDO', world.W / 2, world.H * 0.3, 'huge');
-}
-// It ends in a blast that hits everything in view, the guardian too (unless its petals still shield it).
-function finale() {
-  endPower(); music.surge(nextSixteenth(music.now, music.lastBeat, sixteenth(stage.bpm)), sixteenth(stage.bpm), true); world.blast(); pad.rumble(1, 1, 500);
-  let n = 0, pts = 0;
-  // A copy of the list, because some enemies leave new targets behind when they break.
-  for (const t of [...targets]) {
-    if (t.dead || t.gone || (t.type === 'core' && t.shield) || !world.screen(t).front) continue;
-    t.hp -= CRES.FINALE; t.hitFlash = 1; if (t.hp <= 0) { pts += kill(t, CRES.SCORE); n++; }
+  // Groups are left whole, because half-way through their dance a new member would have no place in it.
+  for (const t of [...targets]) if (!t.dead && !t.gone && !t.grp && !t.rush && (t.type === 'note' || t.type === 'big' || t.type === 'sig')) {
+    const e = twinOf(t), c = spawn(e.type, e.x, e.y, { z: t.z, vz: t.vz, vx: e.vx, vy: e.vy, va: e.va, sig: t.sig, bounce: t.bounce, fire: t.fire && !t.fired });
+    c.basis = t.basis; c.fz = t.fz; c.twin = true;
   }
-  if (n) pop(`Finale +${pts.toLocaleString()}`, world.W / 2, world.H / 2, 'big');
 }
 function endPower() { power = 0; charge = 0; music.power = false; }
 
@@ -190,15 +192,13 @@ function tryLock() {
   if (!ptr.down || state !== 'play' || locks.length >= MAX_LOCKS) return;
   const now = music.now;
   for (const t of targets) {
-    if (t.dead || t.gone || !wantsLock(t, shotDamage(t.type, power > 0)) || now - t.ll < 0.12 || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield) || t.hide) continue;
-    const s = world.screen(t), r = s.r + 18 + (power > 0 ? CRES.REACH : 0);
+    if (t.dead || t.gone || t.pend >= t.hp || now - t.ll < 0.12 || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield) || t.hide) continue;
+    const s = world.screen(t), r = s.r + 18;
     if (s.front && (s.x - ptr.x) ** 2 + (s.y - ptr.y) ** 2 < r * r) {
       t.pend++; t.ll = now; locks.push(t); music.blip(locks.length);
       if (locks.length >= MAX_LOCKS) break;
     }
   }
-  // In a Crescendo a held sweep fires itself each time it fills, so you never have to let go.
-  if (power > 0 && locks.length >= MAX_LOCKS) release();
   drawLockPips();
 }
 function release() {
@@ -208,7 +208,7 @@ function release() {
   const degs = volleyDegrees(music.chord, n);
   // The volley's own tally: its last shot shows what the whole volley earned.
   const volley = { n, left: n, kills: 0, pts: 0 };
-  locks.forEach((target, i) => { const t = swung(first + i * q, music.lastBeat, q, stage.sense?.swing); shots.push({ target, t, t0, mult, on, volley, full: n === MAX_LOCKS, side: (i % 2 ? 1 : -1) * (0.4 + 0.1 * i) }); music.note(degs[i], t); music.hit(music.chord, t, i === n - 1 && n >= 4 ? 0.42 : 0.12 + 0.02 * i); });
+  locks.forEach((target, i) => { const t = swung(first + i * q, music.lastBeat, q, stage.sense?.swing); shots.push({ target, t, t0, mult, on, volley, deg: degs[i], hops: power > 0 ? CRES.HOPS : 0, full: n === MAX_LOCKS, side: (i % 2 ? 1 : -1) * (0.4 + 0.1 * i) }); music.note(degs[i], t); music.hit(music.chord, t, i === n - 1 && n >= 4 ? 0.42 : 0.12 + 0.02 * i); });
   tot.bv = Math.max(tot.bv, n); pad.rumble(0, 0.15 + 0.05 * n, 60 + 10 * n);
   if (n === MAX_LOCKS) music.full(first);
   // In a Crescendo volleys come too fast for their names to be read, so only their totals show.
@@ -363,7 +363,7 @@ addEventListener('keydown', e => {
 function autopilot(dt) {
   let best = null, bd = Infinity;
   for (const t of targets) {
-    if (t.dead || t.gone || !wantsLock(t, shotDamage(t.type, power > 0)) || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield) || t.hide) continue;
+    if (t.dead || t.gone || t.pend >= t.hp || t.z < SPAWN_Z + 8 || (t.type === 'core' && t.shield) || t.hide) continue;
     const s = world.screen(t);
     if (!s.front || s.x < 40 || s.y < 40 || s.x > world.W - 40 || s.y > world.H - 40) continue;
     const d = (s.x - ptr.x) ** 2 + (s.y - ptr.y) ** 2; if (d < bd) { bd = d; best = s; }
@@ -425,15 +425,15 @@ function update(dt) {
   if (REC && state === 'play') autopilot(dt);
   if (state === 'play') {
     waveT += dt; if (pieceAt >= 0 && waveT >= pieceAt) { pieceAt = -1; world.setPiece(view); }
-    while (queue.length && queue[0].at <= waveT) { const e = queue.shift(); spawn(e.type, e.x, e.y, { vx: e.vx, vy: e.vy, va: e.va, sig: e.sig, seg: e.seg, grp: e.grp, bounce: e.bounce, fire: e.fire, vz: e.type === 'shard' ? speedOf() * 330 : undefined }); }
+    while (queue.length && queue[0].at <= waveT) { spawnEntry(queue.shift()); }
     // A self-playing recording lets it go as soon as it is ready; a film shot never does, to keep its framing.
     if (REC && !REC.shot && charge >= 1) crescendo();
     if (power > 0) {
       power -= dt;
-      // Bonus notes rush in every half beat, close and fast, for as long as there is time left to shoot them.
+      // A guardian comes alone, so its fight is doubled with a pair of notes rushing in on every beat.
       bonusT -= dt;
-      if (bonusT <= 0 && power > 1.5) { bonusT += 30 / stage.bpm; const b = bonusSpot(bonusN++); spawn('note', b.x, b.y, { z: -75, vz: 42 }).bonus = true; }
-      if (power <= 0) finale();
+      if (boss && !boss.dead && bonusT <= 0) { bonusT += 60 / stage.bpm; const b = bonusSpot(bonusN++); for (const d of [-1, 1]) spawn('note', b.x * d, b.y, { z: -75, vz: 40 }).twin = true; }
+      if (power <= 0) endPower();
     }
     tryLock();
     if (bossWait > 0) {
@@ -472,21 +472,28 @@ function update(dt) {
     }
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]; if (now < s.t) continue;
-      shots.splice(i, 1); const t = s.target, v = s.volley, last = --v.left === 0;
+      shots.splice(i, 1); const t = s.target, v = s.volley;
+      // Chain shot: a shot that lands jumps on to the nearest enemy nobody has locked, a sixteenth later and a third
+      // higher, so the chain is heard as well as seen. A jump counts as part of the volley that started it.
+      const o = s.hops > 0 && !t.gone && shatterPick(t, targets, CRES.REACH, 60);
+      if (o) {
+        const q = sixteenth(stage.bpm), at = Math.max(s.t + q, now + 0.02); o.pend++; o.ll = now; v.left++;
+        shots.push({ target: o, t: at, t0: now, from: world.pos(t).clone(), mult: s.mult, on: s.on, volley: v, deg: s.deg + 2, hops: s.hops - 1, side: s.side }); music.note(s.deg + 2, at); music.hit(music.chord, at, 0.16);
+      }
+      const last = --v.left === 0;
       if (last && v.n >= 4) { const p = world.screen(t); s.at = [Math.min(world.W - 70, Math.max(70, p.x)), Math.min(world.H - 30, Math.max(120, p.y))]; }
       // The end of a volley of four or more shows its total where it landed, with one wide ring behind it.
       const tally = () => { if (!s.at || !v.kills) return; pop(`${v.kills} hit${v.kills > 1 ? 's' : ''} +${v.pts.toLocaleString()}`, ...s.at, 'tally'); };
       if (t.dead || t.gone) { tally(); continue; }
-      t.hp -= shotDamage(t.type, power > 0); t.pend = Math.max(0, t.pend - 1); t.hitFlash = 1; world.burst(t, 8, world.pal[3]);
+      t.hp--; t.pend = Math.max(0, t.pend - 1); t.hitFlash = 1; world.burst(t, 8, world.pal[3]);
       if (t.hp <= 0) {
         v.pts += kill(t, s.mult); v.kills++; if (last && v.n >= 4) world.ring(world.pos(t).clone(), world.pal[3], 6 + v.n * 1.4, 0.6);
         if (t.type !== 'seed') addCharge(chargeFor(s.on, s.full));
         // Cipher: the screen glitches for a moment on each kill (not with the light pulse off, and not too often).
         if (stage.sense?.glitch && pulseMode !== 'off' && now - glitchT > 0.12) { glitchT = now; const e = $('stage'); e.classList.remove('glitch'); void e.offsetWidth; e.classList.add('glitch'); }
         // Frost: a full lock shatters the nearest target beside each one it breaks.
-        // In a Crescendo every kill does it, in every world, and reaches a little further.
-        const o = power > 0 ? shatterPick(t, targets, CRES.CHAIN) : s.full && stage.sense?.shatter && shatterPick(t, targets);
-        if (o) { o.hp = 0; world.burst(o, 40, world.pal[3]); v.pts += kill(o, s.mult); v.kills++; }
+        const c = s.full && stage.sense?.shatter && shatterPick(t, targets);
+        if (c) { c.hp = 0; world.burst(c, 40, world.pal[3]); v.pts += kill(c, s.mult); v.kills++; }
       }
       tally();
     }
@@ -523,15 +530,15 @@ function update(dt) {
     t.fz += t.basis.side * stage.bpm / 110 * 9 * dt;
     if (t.z > PASS_Z || t.fz > 45) {
       t.gone = true;
-      if (state === 'play') { if ((t.type === 'shard' || HURTS.includes(t.sig)) && t.z > PASS_Z) damage(); else if (t.type === 'note' || t.type === 'big' || t.type === 'sig') { if (!t.bonus) { ws.miss++; tot.miss++; combo = missCombo(combo); } } }
-      if (state === 'play' && !t.bonus && sprouts(t, stage.sense)) sprouted.push(t);
+      if (state === 'play') { if ((t.type === 'shard' || HURTS.includes(t.sig)) && t.z > PASS_Z) damage(); else if (t.type === 'note' || t.type === 'big' || t.type === 'sig') { if (!t.twin) { ws.miss++; tot.miss++; combo = missCombo(combo); } } }
+      if (state === 'play' && !t.twin && sprouts(t, stage.sense)) sprouted.push(t);
     }
   }
   // Sprouts are added after the loop, so the list isn't growing while it is walked.
   for (const t of sprouted.splice(0)) { const s = spawn('note', t.x * 0.8, t.y * 0.8, { z: SPAWN_Z * 0.6, vz: t.vz }); s.sprout = true; s.basis = t.basis; s.scale *= 0.75; }
   targets = targets.filter(t => { if (t.dead || t.gone) { world.removeTarget(t); return false; } return true; });
-  // The next wave rolls in while the last two or three stragglers are still out (Hayden: "more consistent waves").
-  if (state === 'play' && !boss && bossWait <= 0 && !queue.length && targets.filter(t => t.type !== 'shard' && !t.bonus).length <= 2 && waveT > 1) endWave();
+  // The next wave rolls in while the last few stragglers are still out (Hayden: "more consistent waves").
+  if (state === 'play' && !boss && bossWait <= 0 && !queue.length && targets.filter(t => t.type !== 'shard' && !t.twin).length <= 5 && waveT > 1) endWave();
   music.layer = power > 0 ? 3 : REC ? REC.layer : layerFor(combo, wave, !!boss);
   flash = Math.max(0, flash - dt * 2);
   $('sc').textContent = score.toLocaleString(); $('cb').textContent = 'Combo ' + combo; $('hf').style.width = Math.max(0, harmony) + '%';

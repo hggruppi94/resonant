@@ -111,10 +111,9 @@ body[data-reticle=flame] #ret .o{animation:retflick .5s ease-in-out infinite}
 body[data-reticle=bubble] #ret .o{animation:retsquish 2.2s ease-in-out infinite}
 body[data-reticle=glitch] #ret .o{animation:none}body[data-reticle=glitch] #ret .x{animation:retslip 1.3s steps(1) infinite}body[data-reticle=glitch] #ret .i{animation:none}
 .pop{position:absolute;transform:translate(-50%,-160%);pointer-events:none;font:700 20px var(--hud),sans-serif;color:var(--w2);text-shadow:0 0 12px var(--w2);animation:up 1s ease-out forwards}
-/* What a volley earned, a combo milestone and the Crescendo itself, each larger than the last. */
+/* What a volley earned, and larger, a combo milestone. */
 .pop.tally{font-size:17px;color:var(--w3);text-shadow:0 0 10px var(--w1),0 1px 4px rgba(0,0,0,.7);white-space:nowrap}
-.pop.big{font-size:clamp(24px,4vw,36px);white-space:nowrap}.pop.huge{font-size:clamp(30px,7vw,72px);white-space:nowrap;color:var(--w3);text-shadow:0 0 34px var(--w2),0 0 8px var(--w2);animation:slam 1s ease-out forwards}
-@keyframes slam{0%{transform:translate(-50%,-50%) scale(1.7);opacity:0}18%{transform:translate(-50%,-50%);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-50%) scale(1.06);opacity:0}}
+.pop.big{font-size:clamp(24px,4vw,36px);white-space:nowrap}
 @keyframes up{to{transform:translate(-50%,-320%);opacity:0}}
 #ov{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--w0) 58%,transparent);backdrop-filter:blur(3px);padding:16px;overflow:auto}
 #ov[hidden]{display:none}
@@ -201,7 +200,7 @@ html.rec #stage{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;borde
 <div><b>Sweep</b><p>Hold and drag across targets to lock up to eight. Big ones take three locks. On a controller, aim with a stick and hold A or a trigger; on a keyboard, arrows and Space.</p></div>
 <div><b>Release</b><p>Every shot lands on the next sixteenth note and plays a note of the song.</p></div>
 <div><b>Ride the beat</b><p>Release on the pulse for ×1.5. Eight locks in one volley is an Octave, ×2.</p></div>
-<div><b>Crescendo</b><p>Kills fill the meter. When it glows, right-click, press F, press X on a controller or tap the button: eight bars where every shot chains, nothing can hurt you, and a held sweep fires itself.</p></div>
+<div><b>Crescendo</b><p>Kills fill the meter. When it glows, right-click, press F, press X on a controller or tap the button: for eight bars every shot chains on to the next enemy, and every enemy comes in pairs.</p></div>
 <div><b>Guardian</b><p>After four waves a guardian rises. Shoot its petals to break the shield, then aim for the core.</p></div>
 <div><b>Adventure &amp; Creative</b><p>Soft play: move a spirit freely round a world's island. Adventure: find 8 lights, calm creatures, no game over. Creative: invincible, drop stones that loop as a tune.</p></div>
 </div>

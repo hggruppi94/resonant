@@ -97,7 +97,7 @@ const SEED = new THREE.Color('#ffd54a'), SHARD = new THREE.Color('#ff2d55');
 // The tunnel runs from 150 units ahead to 60 behind, so it is still there when you turn round.
 const TUNNEL = 210, BEHIND = 60;
 const RINGS = 24, CHUNKS = 360;
-const STREAKS = 260, PARTS = 1600, SHOTS = 64, TRAIL = 8, RETICLES = 24;
+const STREAKS = 260, PARTS = 1600, SHOTS = 64, TRAIL = 8, RETICLES = 40;
 
 function starShape(r, ir) {
   const s = new THREE.Shape();
@@ -525,7 +525,7 @@ export class World {
     const m = this.rings[this.rNext]; this.rNext = (this.rNext + 1) % RINGS;
     m.position.copy(at); m.material.color.copy(c); m.l = m.l0 = life; m.size = size; m.visible = true;
   }
-  // The blast that opens and closes a Crescendo: three rings rolling out from in front of you.
+  // The blast that opens a Crescendo: three rings rolling out from in front of you.
   blast() {
     const f = this.camera.getWorldDirection(new THREE.Vector3());
     [0, 1, 2].forEach(i => this.ring(this.camera.position.clone().addScaledVector(f, 26 + i * 12), this.pal[[3, 2, 1][i]], 30 + i * 10, 0.7 + i * 0.2));
@@ -730,8 +730,10 @@ export class World {
       if (k >= SHOTS) return;
       if (s.target.mesh) s.end = this.pos(s.target).clone();
       const end = s.end || this.origin, p = Math.min(1, Math.max(0, (view.now - s.t0) / Math.max(0.01, s.t - s.t0)));
-      const mid = this.v.copy(this.origin).lerp(end, 0.5); mid.x += s.side * 6; mid.y += 2.5; const cx = mid.x, cy = mid.y, cz = mid.z;
-      const at = u => { const a = (1 - u) ** 2, b = 2 * u * (1 - u), c = u * u; return [a * this.origin.x + b * cx + c * end.x, a * this.origin.y + b * cy + c * end.y, a * this.origin.z + b * cz + c * end.z]; };
+      // A chain jump starts from the enemy it just hit, in a low, tight arc, instead of from below the view.
+      const from = s.from || this.origin, bow = s.from ? 0.25 : 1;
+      const mid = this.v.copy(from).lerp(end, 0.5); mid.x += s.side * 6 * bow; mid.y += 2.5 * bow; const cx = mid.x, cy = mid.y, cz = mid.z;
+      const at = u => { const a = (1 - u) ** 2, b = 2 * u * (1 - u), c = u * u; return [a * from.x + b * cx + c * end.x, a * from.y + b * cy + c * end.y, a * from.z + b * cz + c * end.z]; };
       for (let j = 0; j < TRAIL; j++) {
         const u0 = Math.max(0, p - 0.3 + 0.3 * j / TRAIL), u1 = Math.max(0, p - 0.3 + 0.3 * (j + 1) / TRAIL);
         this.trailPos.set([...at(u0), ...at(u1)], (k * TRAIL + j) * 6);

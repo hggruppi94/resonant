@@ -248,11 +248,11 @@ export class Music {
     v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(1e-3, t + 0.2);
     o.connect(v); v.connect(this.master); o.start(t); o.stop(t + 0.22);
   }
-  // Crescendo opens and closes with a run up the chord on the world's own instrument over a deep drop.
-  surge(t, q, end = false) {
+  // Crescendo opens with a run up the chord on the world's own instrument over a deep drop.
+  surge(t, q) {
     if (!this.ac) return;
     this.boom(); this.hit(this.chord, t, 0.6);
-    for (let i = 0; i < 8; i++) this.note(this.chord + (end ? 14 - i * 2 : i * 2), t + i * q / 2);
+    for (let i = 0; i < 8; i++) this.note(this.chord + i * 2, t + i * q / 2);
   }
   // While it lasts, the world's own instrument runs up the chord in sixteenths over a drum on every beat.
   drive(s, t) {

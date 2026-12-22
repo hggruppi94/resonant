@@ -106,7 +106,7 @@ function place(pat, i, n, gap, r) {
 export const FIRE_Z = -55;
 export function fightBack(type, wave, rand) {
   const f = {};
-  if ((type === 'big' || type === 'sig') && wave >= 1 && rand() < 0.2 + wave * 0.1) f.fire = true;
+  if ((type === 'big' || type === 'sig') && wave >= 1 && rand() < 0.35 + wave * 0.12) f.fire = true;
   return f;
 }
 
@@ -122,11 +122,11 @@ export const sigPool = (stage, wave) => stage.enemy ? [stage.enemy, ...(stage.fo
 // mix overrides the stage's own pattern mix for this wave (a ride plan shuffles them, see ridePlan).
 export function buildWave(stage, wave, diff, rand = Math.random, mix) {
   const pats = (mix || stage.waves[wave % 4]).split('+');
-  const n = Math.round((11 + wave * 3) * (stage.density || 1) * diff);
-  const gap = (60 / stage.bpm) / Math.min(1.8, diff);
+  const n = Math.round((15 + wave * 4) * (stage.density || 1) * diff);
+  const gap = (60 / stage.bpm) / Math.min(1.8, diff) / 1.15;
   const pool = sigPool(stage, wave);
   const out = [];
-  let at = 0.8, grp = 0;
+  let at = 0.4, grp = 0;
   const r = (a, b) => a + rand() * (b - a);
   for (let i = 0; i < n; i++) {
     const [p, step] = place(pats[Math.floor(i / 6) % pats.length], i, n, gap, r);
@@ -145,6 +145,9 @@ export function buildWave(stage, wave, diff, rand = Math.random, mix) {
     delete e.group;
     out.push(e);
   }
+  // The charges are spread through the wave, one from each side in turn.
+  const dives = chargesIn(wave);
+  for (let i = 0; i < dives; i++) out.push(...chargeSquad(at * (i + 1) / (dives + 1), (i % 2 ? 1 : -1) * r(0.3, 0.9), r(-0.5, 0.4)));
   const shards = Math.floor(n * 0.1 * diff);
   for (let i = 0; i < shards; i++) out.push({ at: r(1.5, Math.max(2, at)), type: 'shard', x: r(-1.4, 1.4), y: r(-0.9, 0.9), vx: 0, vy: 0, va: 0 });
   return out.sort((a, b) => a.at - b.at);
@@ -422,25 +425,36 @@ export function ridePlan(stage, rand = Math.random) {
   return { waves, views: [...stage.views] };
 }
 
-// ---- Crescendo: the power-up moment (Hayden, Dec 22: "make the game itself funner and cooler") ----
+// ---- Crescendo: the power-up (Hayden, Dec 22: "chain shot and double enemies") ----
 
-// Kills fill a meter, more of it for playing well, and the player chooses when to let it go. For BARS bars
-// every shot hits twice as hard (DMG) and chains to a neighbour, locks reach further (REACH, extra pixels),
-// a held sweep fires by itself each time it fills, nothing can hurt you, and extra notes rush in to be
-// shot. It ends with a blast that hits everything in view (FINALE locks' worth).
-export const CRES = { KILL: 0.014, HURT: 0.1, BARS: 8, DMG: 2, REACH: 34, FINALE: 3, CHAIN: 0.9, SCORE: 2 };
+// Kills fill a meter, more of it for playing well, and the player chooses when to let it go. For BARS bars every
+// shot that lands jumps on to the nearest enemy, HOPS times, and every enemy comes as a pair, so there is twice as
+// much to hit and twice as much that can hit you. REACH is how far (in wave units) a jump can go.
+export const CRES = { KILL: 0.014, HURT: 0.1, BARS: 8, HOPS: 2, REACH: 2 };
 // How much of the meter one kill is worth: an on-beat release and a full lock each count half as much again.
 export const chargeFor = (onBeat, full) => CRES.KILL * (onBeat ? 1.5 : 1) * (full ? 1.5 : 1);
 export const cresSeconds = bpm => CRES.BARS * 4 * 60 / bpm;
-// How much one shot takes off a target. A Crescendo doesn't hit the guardian any harder, or it would melt in
-// two volleys; saving one for the fight still pays off, through broken petals, safety and the finale.
-export const shotDamage = (type, powered) => (powered && type !== 'core' ? CRES.DMG : 1);
-// Whether a target still needs another lock, when each shot takes dmg off it.
-export const wantsLock = (t, dmg = 1) => t.pend * dmg < t.hp;
+// An enemy's double: mirrored across the view, or stepped aside when it is too near the middle to mirror. A group's
+// doubles get a group of their own, so the two groups move and break separately.
+export function twinOf(e) {
+  const grp = e.grp ? e.grp + 1000 : 0;
+  if (Math.abs(e.x) < 0.3) return { ...e, x: e.x + (e.x < 0 ? -0.75 : 0.75), grp, twin: true };
+  return { ...e, x: -e.x, vx: -(e.vx || 0), va: -(e.va || 0), grp, twin: true };
+}
 // One missed note used to throw the whole combo away, so it rarely grew and the music kept thinning out.
 // A miss now costs half of it; being hit still costs all of it.
 export const missCombo = combo => Math.floor(combo / 2);
 // Combo milestones worth calling out: every 25.
 export const comboMark = combo => combo > 0 && combo % 25 === 0;
-// Where the bonus notes of a Crescendo come in: two arms of a slow spiral, so a circling sweep catches them.
-export const bonusSpot = i => { const a = i * 0.55 + (i % 2) * Math.PI, r = 0.45 + 0.35 * (0.5 + 0.5 * Math.sin(i * 0.3)); return { x: Math.cos(a) * r * 1.5, y: Math.sin(a) * r }; };
+// During a guardian fight there are no waves to double, so pairs of notes rush in from both sides instead.
+export const bonusSpot = i => { const a = i * 0.7; return { x: 0.75 + 0.45 * Math.sin(a), y: 0.75 * Math.cos(a) }; };
+
+// ---- More action (Hayden, Dec 22: "Then I want you to up the action") ----
+
+// A charge: five notes in a V that dive in at RUSH times the usual speed, so each wave has moments that spike
+// above its steady flow. They fly dead straight, because Hayden (Dec 15) wants movement he can follow.
+export const RUSH = 1.9;
+export const chargesIn = wave => 1 + Math.floor(wave / 2);
+export const chargeSquad = (at, x, y) => [0, 1, 2, 3, 4].map(k => { const d = Math.abs(k - 2); return { at: at + d * 0.07, type: 'note', x: x + (k - 2) * 0.26, y: y + d * 0.16, vx: 0, vy: 0, va: 0, rush: true }; });
+// After a hit nothing else can hurt you for this many seconds, so a busy field can't take half your harmony at once.
+export const HIT_GRACE = 0.6;

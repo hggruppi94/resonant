@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [cap, outFile] = process.argv.slice(2);
-const cine = JSON.parse(await readFile(join(here, 'cine.json'), 'utf8'));
+const cine = JSON.parse(await readFile(join(here, process.env.CINE || 'cine.json'), 'utf8')) // CINE=action.json picks another cut;
 const BAR = 2, LEAD = 0.08; // the game's song starts 0.08 s after a take begins, then a bar every 2 s
 const pieces = [...cine.titles.map(t => ({ ...t, seg: t.name, title: true })), ...cine.clips].sort((a, b) => a.at - b.at);
 
@@ -49,8 +49,9 @@ args.push('-i', join(cap, 'score.wav'));
 aud.push(`[${n}:a]aresample=48000,volume=1.1[a${n}]`); const labels = aud.map(s => s.match(/\[(a\d+)\]$/)[1]); n++;
 const L = cine.length;
 fv.push(`${vl.join('')}concat=n=${pieces.length}:v=1:a=0,` +
-  // The grade: gentle S-curve and colour, a vignette, fine moving grain, then letterbox bars.
-  `eq=contrast=1.07:saturation=1.12,vignette=PI/5,noise=alls=3:allf=t,crop=1920:804,pad=1920:1080:0:138:black,format=yuv420p[vout]`);
+  // The grade: gentle S-curve and colour, a vignette, fine moving grain, then letterbox bars (a cut with
+  // "letterbox": false keeps the full frame, so gameplay takes keep their score and combo).
+  `eq=contrast=1.07:saturation=1.12,vignette=PI/5,noise=alls=3:allf=t,${cine.letterbox === false ? '' : 'crop=1920:804,pad=1920:1080:0:138:black,'}format=yuv420p[vout]`);
 aud.push(`${labels.map(l => `[${l}]`).join('')}amix=inputs=${labels.length}:normalize=0:dropout_transition=0,atrim=duration=${L},alimiter=limit=0.89,afade=t=out:st=${L - 1.5}:d=1.5[aout]`);
 args.push('-filter_complex', [...fv, ...aud].join(';'), '-map', '[vout]', '-map', '[aout]', '-t', String(L),
   '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-maxrate', '14M', '-bufsize', '28M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', outFile);

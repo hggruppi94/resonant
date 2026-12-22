@@ -15,7 +15,7 @@ const run = promisify(execFile);
 const { chromium } = createRequire(import.meta.url)('playwright');
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..', '..');
 const [cap, fps = '30'] = process.argv.slice(2);
-const cine = JSON.parse(await readFile(join(here, 'cine.json'), 'utf8'));
+const cine = JSON.parse(await readFile(join(here, process.env.CINE || 'cine.json'), 'utf8')) // CINE=action.json picks another cut;
 
 const b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = []; page.on('pageerror', e => errors.push(String(e)));
@@ -84,6 +84,18 @@ const wav = await page.evaluate(async ({ cues, length }) => {
         if (beat % 2 === 0) m.thump(x, 0.35 * v);
         m.brush(x + 0.25, 0.05 * v, beat % 2 ? 0.18 : 0.1);
         if (beat % 2 === 0) m.tone(d(root) - 24, x, 0.9, 'triangle', 0.16 * v, false, 380);
+      }
+    }
+    else if (kind === 'drive') {
+      // The upbeat beat for the action cut (Hayden: "doesnt look fun enough"): four on the floor, claps on two
+      // and four, sixteenth-note brushes and a bass pumping eighths on the chord root. Soft attacks, no sub or noise bursts.
+      const roots = [0, -2, 2, -1], v = b || 1;
+      for (let x = t; x < t + a - 0.01; x += 0.125) {
+        const s16 = Math.round((x - t) / 0.125), root = roots[Math.floor(x / 4) % 4];
+        if (s16 % 4 === 0) m.thump(x, 0.4 * v);
+        if (s16 % 8 === 4) m.hiss(x, 0.12 * v, 0.14, 'bandpass', 1500);
+        m.brush(x, (s16 % 2 ? 0.025 : 0.045) * v, 0.06);
+        if (s16 % 2 === 0) m.tone(d(root) - 24 + (s16 % 4 === 2 ? 12 : 0), x, 0.22, 'triangle', 0.15 * v, false, 600);
       }
     }
     else if (kind === 'air') m.swell(t, a, 0.18);

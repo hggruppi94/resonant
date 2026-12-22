@@ -6,7 +6,8 @@
 //
 // Wave 4 is the guardian. Writes out-dir/f00000.jpg ... and out-dir/song.wav (warm-up trimmed off by
 // the edit script, which reads out-dir/meta.json). Set THREE_DIR to a local three@0.169.0 package to
-// avoid fetching it from jsDelivr. SHOT=push|drift|low|rise|reveal|orbit makes it a film shot (no HUD, a
+// avoid fetching it from jsDelivr. SHOT=play is a gameplay take (HUD and game camera) at the trailer tempo;
+// SHOT=push|drift|low|rise|reveal|orbit makes it a film shot (no HUD, a
 // camera move over the take); SLOW=0.4 plays the take at 40% speed for slow motion.
 import { createRequire } from 'node:module';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
