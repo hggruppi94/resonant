@@ -45,6 +45,8 @@ Read this first in every session so each one builds on the last instead of start
 - `src/pad.js`: controller and keyboard input, read once a frame; `ASSIST` sets the aim assist.
 - `src/adventure.js`: soft play (Adventure and Creative modes): a spirit you move freely round a world's island,
   with its own scene and composer on the shared renderer. Its rules (`SOFT`, `stoneNote`, `bump`...) are in `rules.js`.
+- Crescendo (the power-up): numbers in `rules.js` (`CRES`), run by `crescendo()` and `spawnEntry()` in main.js, kill debris and shock
+  rings in world.js (`shatter`, `ring`, `blast`), the sub hit and drive in audio.js. `__app.charge(1)` in the console fills it.
 - `src/main.js`: game state, spawning, lock-on, the guardian, HUD and menus.
 - `tests/*.test.mjs`: node tests for stages and rules.
 - `docs/log/`: the work log, one file per week, newest entry at the top, plus `INDEX.md`.
