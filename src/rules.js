@@ -361,14 +361,20 @@ export const eruptDrop = k => ERUPT_DEPTH * Math.max(0, Math.min(1, k)) ** 2;
 //   Cipher, the Glitch Regent: steps round a square / scans fast across the screen; a grid / packets from the corners.
 //   Opal, the Molten Pearl: bounces / squishes in wide, low bounces; a splash that falls back / slow big blobs.
 export const GUARD = {
-  tidal: { move: 'drift', move2: 'whirl', attacks: ['ring', 'tide'] },
-  verdant: { move: 'root', move2: 'lash', attacks: ['fan', 'spores'] },
-  frost: { move: 'toll', move2: 'peal', attacks: ['icefall', 'column'] },
-  orbit: { move: 'orbit', move2: 'eight', attacks: ['spiral', 'meteors'] },
-  neon: { move: 'sway', move2: 'search', attacks: ['line', 'crossfire'] },
-  ember: { move: 'erupt', move2: 'stomp', attacks: ['aimed', 'eruption'] },
-  cipher: { move: 'glitch', move2: 'scan', attacks: ['grid', 'corners'] },
-  opal: { move: 'bounce', move2: 'squish', attacks: ['splash', 'blobs'] },
+  tidal: { rage: 'surge', move: 'drift', move2: 'whirl', attacks: ['ring', 'tide'] },
+  verdant: { rage: 'lash', move: 'root', move2: 'lash', attacks: ['fan', 'spores'] },
+  frost: { rage: 'swing', move: 'toll', move2: 'peal', attacks: ['icefall', 'column'] },
+  orbit: { rage: 'eclipse', move: 'orbit', move2: 'eight', attacks: ['spiral', 'meteors'] },
+  neon: { rage: 'dash', move: 'sway', move2: 'search', attacks: ['line', 'crossfire'] },
+  ember: { rage: 'dive', move: 'erupt', move2: 'stomp', attacks: ['aimed', 'eruption'] },
+  cipher: { rage: 'blink', move: 'glitch', move2: 'scan', attacks: ['grid', 'corners'] },
+  opal: { rage: 'squash', move: 'bounce', move2: 'squish', attacks: ['splash', 'blobs'] },
+};
+// rage (angry phase only): how each guardian comes at you instead of one shared lunge, and what the toast says.
+export const RAGE_LINE = {
+  surge: 'rises like a wave and crashes in!', lash: 'lashes straight at you!', swing: 'swings in close at the bottom of each swing!',
+  eclipse: 'pulls in to the centre, then flings out!', dash: 'dances on every beat now!', dive: 'dives and bursts up at you!',
+  blink: 'blinks to the opposite corner!', squash: 'splats at you on every landing!',
 };
 // Which attack a guardian uses for its nth volley in a phase: the first alone while calm, then the two in turn.
 export const guardianAttack = (g, phase, n) => phase === 0 ? g.attacks[0] : g.attacks[(n + 1) % 2];
@@ -401,9 +407,21 @@ export function guardianPos(stageId, t, beat, phase) {
   else if (move === 'stomp') { const p = (t % (beat * 2)) / (beat * 2); x = Math.sin(t * 0.6) * 0.9; y = p < 0.5 ? 0.6 - p * 3 : -0.9 + (p - 0.5) * 3; }
   else if (move === 'scan') { const p = (t % (beat * 2)) / (beat * 2), e = p * p * (3 - 2 * p); x = (Math.floor(t / (beat * 2)) % 2 ? 1.1 - 2.2 * e : -1.1 + 2.2 * e); y = Math.floor(t / (beat * 4)) % 2 ? 0.4 : -0.4; }
   else if (move === 'squish') { const p = (t % beat) / beat; x = Math.sin(t * 0.8) * 1.2; y = -0.8 + 4 * p * (1 - p) * 0.5; }
-  // From the second phase it lunges at you once every two bars: in fast, hold, then back.
+  // Angry (phase 2 of 3): each guardian comes at you its own way (its rage), building to a peak over the last quarter
+  // of every two bars (pulse). Desperate, it keeps its own second move and lunges on that same pulse.
   let dz = 0;
-  if (phase >= 1) { const lp = (t % (bar * 2)) / (bar * 2); if (lp > 0.75) dz = Math.sin((lp - 0.75) / 0.25 * Math.PI) * 14; }
+  const lp = (t % (bar * 2)) / (bar * 2), pulse = phase >= 1 && lp > 0.75 ? Math.sin((lp - 0.75) / 0.25 * Math.PI) : 0;
+  if (phase === 1) {
+    const r = g.rage;
+    if (r === 'surge') { y += pulse * 0.3; dz = pulse * 14; }
+    else if (r === 'lash') { x *= 1 - pulse; dz = pulse * 12; }
+    else if (r === 'swing') dz = Math.max(0, 1 - Math.abs(x) / 0.6) * 12;
+    else if (r === 'eclipse') { x *= 1 - 0.8 * pulse; y *= 1 - 0.8 * pulse; dz = pulse * 12; }
+    else if (r === 'dash') { const sx = [-0.8, 0, 0.8, 0][Math.floor(t / beat) % 4]; x = sx; dz = pulse * 10; }
+    else if (r === 'dive') { y -= pulse * 0.5; x *= 1 - pulse; dz = pulse * 14; }
+    else if (r === 'blink') { if (Math.floor(t / (beat * 3)) % 2) { x = -x; y = -y; } dz = pulse * 11; }
+    else if (r === 'squash') { const p = (t % (beat * 2)) / (beat * 2); dz = (1 - 4 * p * (1 - p)) ** 4 * 11; }
+  } else if (phase === 2) dz = pulse * 14;
   return { x: Math.max(-1.3, Math.min(1.3, x)), y: Math.max(-1.1, Math.min(0.8, y)), dz };
 }
 

@@ -265,7 +265,7 @@ test('every guardian moves, lunges when angry, and fires its own volleys', async
     assert.ok(span > 0.8, `${s.id} moves (${span.toFixed(2)})`);
     assert.ok(ps.every(p => Math.abs(p.x) <= 1.3 && p.y >= -1.1 && p.y <= 0.8 && p.dz === 0), s.id);
     const angry = Array.from({ length: 200 }, (_, i) => guardianPos(s.id, i * 0.05, 0.5, 1));
-    assert.ok(Math.max(...angry.map(p => p.dz)) > 10, `${s.id} lunges`);
+    assert.ok(Math.max(...angry.map(p => p.dz)) > 9, `${s.id} comes at you`);
     for (const at of GUARD[s.id].attacks) { const v0 = guardianVolley(at, 0), v2 = guardianVolley(at, 2); assert.ok(v0.length >= 1 && v2.length > v0.length, `${s.id} ${at}`); }
   }
 });
@@ -316,6 +316,7 @@ test('no two guardians share a move or an attack, and each phase fights differen
   const gs = Object.values(GUARD);
   assert.equal(new Set(gs.flatMap(g => [g.move, g.move2])).size, gs.length * 2);
   assert.equal(new Set(gs.flatMap(g => g.attacks)).size, gs.length * 2);
+  assert.equal(new Set(gs.map(g => g.rage)).size, gs.length);
   for (const s of STAGES) {
     const g = GUARD[s.id];
     assert.deepEqual([0, 1, 2, 3].map(n => guardianAttack(g, 0, n)), Array(4).fill(g.attacks[0]));

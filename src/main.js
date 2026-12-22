@@ -1,6 +1,6 @@
 // The game: state, waves, lock-on, scoring, the director, the HUD and the menus.
 import { STAGES, SCALE_NAMES, REALMS, ENEMIES } from './stages.js';
-import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, guardianAttack, ARENA, NODE_SPOTS, STUN_BEATS, NODE_RETURN_BEATS, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
+import { MAX_LOCKS, HP, sixteenth, nextSixteenth, isOnBeat, volleyMult, scoreFor, volleyDegrees, layerFor, direct, buildWave, realmFor, SIG_HP, HURTS, sigMove, GUARD, guardianAttack, RAGE_LINE, ARENA, NODE_SPOTS, STUN_BEATS, NODE_RETURN_BEATS, ridePlan, seeded, guardianPhase, guardianPos, guardianVolley, VOLLEY_BEATS, FIRE_Z, BLOOM_Z, sprouts, shatterPick, constellationMult, swung, erupts } from './rules.js';
 import { Music } from './audio.js';
 import { World, SPAWN_Z, PASS_Z, BOSS_Z } from './world.js';
 import { loadAllArt, loadWorldArt } from './art.js';
@@ -410,7 +410,7 @@ function update(dt) {
       if (ph > bossPhase) {
         // A new phase changes the lair around you (arena.js) and brings three new things to break.
         bossPhase = ph; flash = 0.6; music.boom(); pad.rumble(0.6, 0.5, 300); world.arena?.setPhase(ph);
-        toast(`${ARENA[stage.id]?.shift || 'The lair changes'}: ${stage.boss} is ${ph === 1 ? 'angry' : 'desperate'}!`);
+        toast(ph === 1 ? `${ARENA[stage.id]?.shift || 'The lair changes'}. ${stage.boss} ${RAGE_LINE[g.rage] || 'is angry!'}` : `${ARENA[stage.id]?.shift || 'The lair changes'}. ${stage.boss} is desperate!`);
         if (ph === 1) for (let i = 0; i < 3; i++) { const p = spawn('petal', boss.x, boss.y, { z: boss.z + 1, vz: 0 }); p.ang = i / 3 * Math.PI * 2; }
         targets.forEach(t => { if (t.type === 'node') t.gone = true; }); spawnNodes(); nodeBack = 0;
       }
