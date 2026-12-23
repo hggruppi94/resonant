@@ -34,11 +34,14 @@ const SKYF = `vec3 skyAt(vec3 d, float time){ float h = d.y;
 // Shared vertex code. The goo wobbles along its normals (harder on the beat), so even the
 // castles look soft. With SEA defined, the flat plane becomes a rolling liquid floor instead,
 // its normal worked out from the slope of the waves.
+// The varyings are centroid because the scene is drawn with several samples a pixel: on a sliver of a triangle, such as the
+// sea at the horizon, the pixel's middle lies off the triangle, and values worked out there are wildly wrong (NaN, once
+// normalised), which the bloom spread into black flashes. Centroid keeps them inside the triangle.
 const VERT = `
 uniform float time, wob, wf, pulse, off;
 uniform float pscale;
-varying vec3 vN, vW, vP;
-varying float vD;
+centroid varying vec3 vN, vW, vP;
+centroid varying float vD;
 // Slow, round swells, so the sea moves like thick goo rather than choppy water.
 float wave(vec2 p){ return sin(p.x * .04 + time * .5) * 1.4 + cos(p.y * .045 + time * .65) * 1.5 + sin((p.x + p.y) * .02 + time * .3) * 2.2 + sin(p.x * .12 - p.y * .1 + time * 1.) * .45; }
 void main(){
@@ -81,8 +84,8 @@ void main(){
 const FRAG = `
 uniform vec3 r0, r1, r2, r3, r4, r5, b0, b1, light, haze, see;
 uniform float time, opacity, hazeK, bump, clear;
-varying vec3 vN, vW, vP;
-varying float vD;
+centroid varying vec3 vN, vW, vP;
+centroid varying float vD;
 ${FILM}
 ${SKYF}
 vec3 ramp(float t){
@@ -96,15 +99,21 @@ float marble(vec3 P){
 }
 void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  // Never behind the eye: a negative distance would make every fade below grow without limit.
+  float dist = max(vD, 0.);
   float m = marble(vP);
   // Streaks run along the marble's crests; a raised rim stands up along each one. Both fade with distance,
   // where they are too fine to draw and would only shimmer.
-  float fade = exp(-vD * .008), streak = smoothstep(-.2, .85, m) * exp(-vD * .0015);
+  float fade = exp(-dist * .008), streak = smoothstep(-.2, .85, m) * exp(-dist * .0015);
   float h = pow(max(0., 1. - abs(m - .7)), 5.) * bump * fade;
   vec3 dpx = dFdx(vW), dpy = dFdy(vW), r1 = cross(dpy, n), r2 = cross(n, dpx);
   float det = dot(dpx, r1);
   vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-  n = normalize(abs(det) * n - grad);
+  // At a shape's edge det can be exactly 0, or endless when the next pixel over misses the shape. Normalising either gives
+  // NaN, which the bloom spreads into a black flash, so such a pixel keeps its plain, unbent normal.
+  vec3 bent = abs(det) * n - grad;
+  float bl = dot(bent, bent);
+  if (bl > 1e-24 && bl < 1e24) n = bent * inversesqrt(bl);
   vec3 v = normalize(cameraPosition - vW);
   float ndv = clamp(dot(n, v), 0., 1.), fr = pow(1. - ndv, 2.2);
   vec3 L = normalize(vec3(.35, .85, .4)), hv = normalize(L + v);
@@ -121,7 +130,7 @@ void main(){
   float slick = smoothstep(.82, .98, m) * fade;
   w = mix(w, film(m * .8 + vP.x * .3 + time * .04) * 1.15, slick * .7);
   w += light * (pow(nh, 260.) * 4. + pow(nh, 40.) * .3);
-  w = mix(w, haze, clamp(1. - exp(-vD * hazeK), 0., .5));
+  w = mix(w, haze, clamp(1. - exp(-dist * hazeK), 0., .5));
   gl_FragColor = vec4(w, opacity);
   return;
 #endif
@@ -140,7 +149,7 @@ void main(){
   c = mix(c, rf, .35 * fr) + rf * fr * .08;
   // Plastic: a hard, bright highlight on a soft glossy sheen, like a clear coat.
   c += light * (pow(nh, 200.) * 3.5 + pow(nh, 30.) * .35 + pow(nh, 6.) * .08 + fr * .15);
-  c = mix(c, haze, clamp(1. - exp(-vD * hazeK * .45), 0., .35));
+  c = mix(c, haze, clamp(1. - exp(-dist * hazeK * .45), 0., .35));
   // Translucent like clear plastic: you see through the middle of a surface facing you, while its edges
   // and highlights stay solid. clear is how see-through the middle gets (0 is opaque).
   float a = 1. - clear * (1. - fr) * (1. - smoothstep(.3, 1., pow(nh, 30.)));

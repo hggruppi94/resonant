@@ -176,7 +176,11 @@ export class World {
       uniforms: { tDiffuse: { value: null }, k: { value: ENV_DIM }, sat: { value: ENV_SAT } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
       fragmentShader: `uniform sampler2D tDiffuse; uniform float k, sat; varying vec2 vUv;
-        void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.299, .587, .114));
+        void main(){ vec4 c = texture2D(tDiffuse, vUv);
+          // Last guard for every world: one broken (NaN or endless) pixel stays one dark pixel here, instead of the
+          // bloom spreading it into a black flash.
+          if (any(isnan(c)) || any(isinf(c))) c = vec4(0., 0., 0., 1.);
+          float l = dot(c.rgb, vec3(.299, .587, .114));
           // Bright parts are pressed down harder than dark ones, which is what takes the glare out of pale art.
           vec3 d = mix(vec3(l), c.rgb, sat) * k; gl_FragColor = vec4(d / (1. + d * .6), c.a); }`,
     });
