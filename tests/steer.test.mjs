@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { edgePush, steer, aimFrom, EDGE, MAX_YAW, MAX_PITCH } from '../src/steer.js';
+import { edgePush, steer, aimFrom, EDGE, MAX_YAW, MAX_PITCH, PAN, panFor, panStep } from '../src/steer.js';
 
 test('only the outer part of the view pushes', () => {
   assert.equal(edgePush(0), 0); assert.equal(edgePush(EDGE), 0); assert.equal(edgePush(-0.5), 0);
@@ -31,4 +31,14 @@ test('off the edge the camera waits, then eases back to the ride', () => {
 test('screen positions map to -1..1 from the centre', () => {
   assert.deepEqual(aimFrom(50, 25, 100, 50), { x: 0, y: 0 });
   assert.deepEqual(aimFrom(100, 0, 100, 50), { x: 1, y: -1 });
+});
+test('the pan follows the middle of the enemies, within its limit, and ignores ones long gone', () => {
+  assert.equal(panFor([]), 0);
+  assert.ok(Math.abs(panFor([{ off: 0.2, w: 1 }, { off: 0.6, w: 1 }]) - 0.4) < 1e-9);
+  assert.equal(panFor([{ off: 1.4, w: 1 }]), PAN.MAX); assert.equal(panFor([{ off: 2, w: 1 }]), 0); assert.equal(panFor([{ off: -0.5, w: 1 }]), 0);
+});
+test('the pan moves smoothly, never past its top speed, and never swings back while you hold', () => {
+  let p = 0; for (let i = 0; i < 600; i++) { const n = panStep(p, 0.6, 1 / 60, false); assert.ok(n >= p && n - p <= PAN.SPEED / 60 + 1e-9); p = n; }
+  assert.ok(Math.abs(p - 0.6) < 0.01);
+  assert.equal(panStep(p, 0, 1 / 60, true), p); assert.ok(panStep(p, 0.8, 1 / 60, true) > p); assert.ok(panStep(p, 0, 1 / 60, false) < p);
 });

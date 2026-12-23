@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-23: The camera pans along with enemies in waves from the left and right [2026-12_22-28.md; steer.js, world.js]
 - 2026-12-22: Edge arrows to enemies out of view, and more camera drift that pivots on the enemies [2026-12_22-28.md; indicators.js, steer.js, world.js, main.js, index.html]
 - 2026-12-22: Opal's black flicker fixed (NaN at goo edges and the horizon), a guard for every world, tools/debug/nanprobe.mjs [2026-12_22-28.md; goo.js, world.js]
 - 2026-12-23: Frost's pillars, arches and icicles rebuilt as carved ice; the ice floor shows at last [2026-12_22-28.md; frost.js]
