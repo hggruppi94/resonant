@@ -2,6 +2,7 @@
 
 Newest first. Each line points at the weekly file with the full entry.
 
+- 2026-12-22: Opal's black flicker fixed (NaN at goo edges and the horizon), a guard for every world, tools/debug/nanprobe.mjs [2026-12_22-28.md; goo.js, world.js]
 - 2026-12-23: Frost's pillars, arches and icicles rebuilt as carved ice; the ice floor shows at last [2026-12_22-28.md; frost.js]
 - 2026-12-22: Trailer draft 10 on the faster game, Crescendo on cue [2026-12_22-28.md; tools/trailer/capture.mjs]
 - 2026-12-22: Guardian arenas shift each phase, crystals to break for a stun, unique attacks and moves per guardian [2026-12_22-28.md; arena.js, rules.js, main.js, world.js]
