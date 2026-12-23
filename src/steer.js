@@ -22,6 +22,20 @@ export const MAX_PITCH = 0.5;
 export const HOLD = 0.8;
 export const RETURN = 0.9;
 
+// The slow drift that keeps the ride feeling afloat (Sofi, Dec 22: more camera drift). On Dec 15 Hayden found an
+// earlier drift made enemies hard to follow, so this one only slides the camera's position: moveCamera keeps it
+// looking at the same point PIVOT units ahead, out where the enemies are. The world glides past while they stay put.
+export const DRIFT = { x: 2.2, y: 1.1, roll: 0.035, PIVOT: 42 };
+// While you hold to lock, the drift runs at this share of its speed. It slows down rather than shrinking, because
+// shrinking it would pull the view sideways just as you start to aim.
+export const DRIFT_HELD = 0.2;
+// The drift at a moment p (in seconds of drift time): one long figure of eight, about 28 seconds round, always the
+// same, so it can be learned. It starts from the middle.
+export function driftAt(p, k = 1) {
+  const a = p * Math.PI * 2 / 28;
+  return { x: Math.sin(a) * DRIFT.x * k, y: Math.sin(a * 2) * DRIFT.y * k, roll: -Math.sin(a) * DRIFT.roll * k };
+}
+
 // How hard one axis of the aim pushes on the edge: zero inside EDGE, rising to 1 at the edge.
 export function edgePush(v) {
   const a = Math.abs(v);

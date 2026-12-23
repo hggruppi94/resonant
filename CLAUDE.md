@@ -42,6 +42,8 @@ Read this first in every session so each one builds on the last instead of start
 - `src/life.js`: each world's living creatures and its once-a-ride set piece (`stage.life` in stages.js).
 - `src/steer.js`: edge steering: the aim pushed into the outer 18% of the view (never while holding to lock) turns the camera on top of the
   wave's view, then eases back. Pure, so node tests it. Ride modes only; soft play has its own free movement.
+  `driftAt` there is the slow camera drift: it moves the camera but keeps it looking at one point out by the enemies, so they stay put.
+- `src/indicators.js`: arrows on the edge of the view pointing at enemies out of sight (placing and grouping are pure; `drawMarks()` in main.js feeds it).
 - `src/pad.js`: controller and keyboard input, read once a frame; `ASSIST` sets the aim assist.
 - `src/adventure.js`: soft play (Adventure and Creative modes): a spirit you move freely round a world's island,
   with its own scene and composer on the shared renderer. Its rules (`SOFT`, `stoneNote`, `bump`...) are in `rules.js`.
