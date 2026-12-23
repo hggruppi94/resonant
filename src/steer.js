@@ -36,6 +36,26 @@ export function driftAt(p, k = 1) {
   return { x: Math.sin(a) * DRIFT.x * k, y: Math.sin(a * 2) * DRIFT.y * k, roll: -Math.sin(a) * DRIFT.roll * k };
 }
 
+// In waves from the left and right, the ride carries enemies back past you, so many slid out of the side of the view
+// before they arrived. The camera pans along with them (Hayden, Dec 23). MAX is the furthest it turns from the
+// wave's own direction, SPEED its top speed in radians a second, and EASE how gently it closes in on the enemies.
+export const PAN = { MAX: 0.8, SPEED: 0.45, EASE: 1.2, REACH: 1.5 };
+// How far to pan for a set of enemies. Each is { off, w }: off is its angle from the wave's own direction, positive
+// the way the ride carries it, and w how much it matters. The answer is their weighted middle. Ones past REACH are
+// behind you for good, so chasing them would only lose the rest.
+export function panFor(list) {
+  let sum = 0, all = 0;
+  for (const { off, w } of list) if (off < PAN.REACH) { sum += Math.max(0, off) * w; all += w; }
+  return all ? Math.min(PAN.MAX, sum / all) : 0;
+}
+// One step of the pan. While you hold to lock it only ever moves the way the enemies are going, which steadies them on
+// screen; it never swings back against them in the middle of a sweep.
+export function panStep(pan, want, dt, held) {
+  if (held && want < pan) return pan;
+  const step = (want - pan) * Math.min(1, dt * PAN.EASE), most = PAN.SPEED * dt;
+  return pan + Math.max(-most, Math.min(most, step));
+}
+
 // How hard one axis of the aim pushes on the edge: zero inside EDGE, rising to 1 at the edge.
 export function edgePush(v) {
   const a = Math.abs(v);

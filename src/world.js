@@ -9,7 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VIEWS } from './stages.js';
 import { Arena } from './arena.js';
 import { viewDir, turn, eruptDrop } from './rules.js';
-import { steer, aimFrom, driftAt, DRIFT, DRIFT_HELD } from './steer.js';
+import { steer, aimFrom, driftAt, DRIFT, DRIFT_HELD, panFor, panStep } from './steer.js';
 import { buildRealm } from './realms.js';
 import { buildLife } from './life.js';
 import { WORLD_ART } from './art.js';
@@ -576,7 +576,9 @@ export class World {
     // and no longer leans after the pointer; it only turns when you deliberately push an empty aim to the edge.
     const on = view.steer && view.pointer.in && !view.pointer.down;
     this.steerOff = steer(this.steerOff || {}, on ? aimFrom(view.pointer.x, view.pointer.y, this.W, this.H) : null, dt);
-    const so = this.steerOff, d = { yaw: c.yaw + so.yaw, pitch: c.pitch + so.pitch };
+    // In a wave from the left or right, pan along with its enemies as the ride carries them past (steer.js).
+    this.panBy = this.pan(dt, v, view);
+    const so = this.steerOff, d = { yaw: c.yaw + this.panBy + so.yaw, pitch: c.pitch + so.pitch };
     const px = 0, py = 0;
     this.look.x += (px - this.look.x) * Math.min(1, dt * 3); this.look.y += (py - this.look.y) * Math.min(1, dt * 3);
     const f = new THREE.Vector3(...viewDir(d)), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f);
@@ -604,6 +606,21 @@ export class World {
     // Shots leave from just below the view, wherever the camera is facing.
     this.origin.set(0, -2.9, -4.8).applyMatrix4(this.camera.matrixWorld);
     this.emitter.position.copy(this.origin); this.emitter.quaternion.copy(this.camera.quaternion); this.emitter.rotateX(-Math.PI / 2);
+  }
+
+  // The pan for this frame, in radians added to the wave's own direction. Right is positive, so a left wave pans negative.
+  pan(dt, v, view) {
+    const f = viewDir(v), side = Math.abs(f[0]) > 0.5 ? Math.sign(f[0]) : 0, list = [];
+    // Film shots keep the framing they were made with.
+    if (side && !this.shot) for (const t of view.targets) {
+      // Only this wave's own enemies count: stragglers from the last one came from another side.
+      if (t.dead || t.gone || !t.basis || t.type === 'seed' || t.basis.f[0] * f[0] + t.basis.f[2] * f[2] < 0.9) continue;
+      const p = this.pos(t), x = p.x, z = p.z - CAM_Z, far = Math.hypot(x, z);
+      list.push({ off: turn(v.yaw, Math.atan2(x, -z)) * side, w: 0.3 + Math.max(0, 1 - far / 60) });
+    }
+    // The pan keeps its sign apart from its size, so when the next wave turns the other way it eases back first.
+    const now = this.panBy || 0, s = side || Math.sign(now) || 1;
+    return panStep(now * s, panFor(list), dt, view.steer && view.pointer.down && side) * s;
   }
 
   // A trailer shot (#record with a shot name): a slow film-style camera move laid over the ride
