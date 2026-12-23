@@ -110,6 +110,15 @@ body[data-reticle=drop] #ret .o{animation:retsquish 1.4s ease-in-out infinite}
 body[data-reticle=flame] #ret .o{animation:retflick .5s ease-in-out infinite}
 body[data-reticle=bubble] #ret .o{animation:retsquish 2.2s ease-in-out infinite}
 body[data-reticle=glitch] #ret .o{animation:none}body[data-reticle=glitch] #ret .x{animation:retslip 1.3s steps(1) infinite}body[data-reticle=glitch] #ret .i{animation:none}
+/* Arrows at the edge that point at enemies out of view (src/indicators.js). The dark outline keeps them readable
+   on bright worlds; danger is a red double arrow. */
+#marks{position:absolute;inset:0;pointer-events:none}
+#marks i{position:absolute;left:0;top:0;width:0;height:0;color:var(--w2);animation:markin .18s ease-out}
+#marks svg{position:absolute;left:-23px;top:-23px;width:46px;height:46px;overflow:visible;fill:currentColor;stroke:rgba(0,0,0,.75);stroke-width:3;stroke-linejoin:round;paint-order:stroke;filter:drop-shadow(0 0 5px currentColor)}
+#marks .d{display:none;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round}
+#marks .danger{color:#ff3b5c}#marks .danger .d{display:inline}
+#marks b{position:absolute;font:700 16px/1 Figtree,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 5px #000}
+@keyframes markin{from{opacity:0}}
 .pop{position:absolute;transform:translate(-50%,-160%);pointer-events:none;font:700 20px var(--hud),sans-serif;color:var(--w2);text-shadow:0 0 12px var(--w2);animation:up 1s ease-out forwards}
 /* What a volley earned, and larger, a combo milestone. */
 .pop.tally{font-size:17px;color:var(--w3);text-shadow:0 0 10px var(--w1),0 1px 4px rgba(0,0,0,.7);white-space:nowrap}
@@ -166,9 +175,9 @@ body.soft #act{display:block}body.soft #ret,body.soft #hb,body.soft #bb,body.sof
 @media(hover:hover) and (pointer:fine){body.soft #act{opacity:.7}}
 /* #record: the stage fills the window and only the trailer-worthy HUD stays. */
 html.rec header,html.rec .opts,html.rec .chips,html.rec .how,html.rec #toast,html.rec .pop,html.rec #ov,html.rec #hb,html.rec #hy{display:none!important}
-html.cine .hud,html.cine #ret,html.cine #rim,html.rec #cres{display:none!important}
+html.cine .hud,html.cine #marks,html.cine #ret,html.cine #rim,html.rec #cres{display:none!important}
 /* HUD-less play: the score, bars and pips go, so the world fills the screen; the reticle stays so you can still aim. */
-html.hudless .hud{display:none!important}
+html.hudless .hud,html.hudless #marks{display:none!important}
 html.rec body,html.rec main{margin:0;padding:0;max-width:none}html.rec .frame{position:fixed;inset:0;padding:0;border-radius:0;box-shadow:none}
 html.rec #stage{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;border-radius:0}
 </style>
@@ -181,6 +190,7 @@ html.rec #stage{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;borde
 <canvas id="cv" aria-label="Game stage"></canvas>
 <div id="hurt"></div>
 <div id="rim"></div>
+<div id="marks" aria-hidden="true"></div>
 <div id="ret"></div>
 <div class="hud" id="hl"><b id="nm">Tidal</b><span id="wv">Ready</span></div>
 <div class="hud" id="hr"><b id="sc">0</b><span id="cb">Combo 0</span></div>
@@ -201,6 +211,7 @@ html.rec #stage{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;borde
 <div><b>Release</b><p>Every shot lands on the next sixteenth note and plays a note of the song.</p></div>
 <div><b>Ride the beat</b><p>Release on the pulse for ×1.5. Eight locks in one volley is an Octave, ×2.</p></div>
 <div><b>Crescendo</b><p>Kills fill the meter. When it glows, right-click, press F, press X on a controller or tap the button: for eight bars every shot chains on to the next enemy, and every enemy comes in pairs.</p></div>
+<div><b>Edge arrows</b><p>An arrow at the edge points to enemies out of view, with a count when there are several. A red double arrow is something that can hurt you.</p></div>
 <div><b>Guardian</b><p>After four waves a guardian rises. Shoot its petals to break the shield, then aim for the core.</p></div>
 <div><b>Adventure &amp; Creative</b><p>Soft play: move a spirit freely round a world's island. Adventure: find 8 lights, calm creatures, no game over. Creative: invincible, drop stones that loop as a tune.</p></div>
 </div>

@@ -9,7 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VIEWS } from './stages.js';
 import { Arena } from './arena.js';
 import { viewDir, turn, eruptDrop } from './rules.js';
-import { steer, aimFrom } from './steer.js';
+import { steer, aimFrom, driftAt, DRIFT, DRIFT_HELD } from './steer.js';
 import { buildRealm } from './realms.js';
 import { buildLife } from './life.js';
 import { WORLD_ART } from './art.js';
@@ -498,6 +498,9 @@ export class World {
     return { f, r: rv.toArray(), u: uv.toArray(), k: 1 - 0.55 * side - 0.4 * back, side };
   }
 
+  // Where a target is from the camera's own point of view (x right, y up, -z ahead), for the edge arrows.
+  inView(t) { return this.pos(t).clone().applyMatrix4(this.camera.matrixWorldInverse); }
+
   // Screen position and on-screen radius in CSS pixels, for lock-on.
   screen(t) {
     const p = this.pos(t).clone(), d = p.distanceTo(this.camera.position);
@@ -586,10 +589,16 @@ export class World {
     // In the goo (Opal) the camera bounces like jelly on each beat: a quick dip that wobbles back.
     const jl = (this.sense?.jelly || 0) * (this.pulseK / 0.35) * Math.sin((view.phase || 0) * Math.PI * 4) * Math.exp(-(view.phase || 0) * 3) * 0.3;
     const cp = new THREE.Vector3(Math.sin(bt * 0.37) * 0.3 * bob + Math.sin(bt * 71) * sk, pulse * 0.03 + Math.sin(bt * 0.6) * 0.35 * bob + Math.sin(bt * 57 + 1) * sk - jl, CAM_Z).addScaledVector(r, this.look.x * 0.8).addScaledVector(u, -this.look.y * 0.5);
-    const tgt = cp.clone().addScaledVector(f, 40).addScaledVector(r, this.look.x * 2).addScaledVector(u, -this.look.y * 1.2);
+    // The slow drift (steer.js) moves where the camera is but not what it looks at. It eases almost to a stop while
+    // you hold to lock, and film shots go without it to keep their framing.
+    const held = view.steer && view.pointer.down ? DRIFT_HELD : 1;
+    this.driftV = (this.driftV ?? 1) + (held - (this.driftV ?? 1)) * Math.min(1, dt * 5); this.driftT = (this.driftT || 0) + dt * this.driftV;
+    const dr = driftAt(this.driftT, this.shot || this.calm ? 0 : 1);
+    const tgt = cp.clone().addScaledVector(f, DRIFT.PIVOT).addScaledVector(r, this.look.x * 2).addScaledVector(u, -this.look.y * 1.2);
     tgt.x += lx * 0.12 * ahead; tgt.y += ly * 0.12 * ahead;
+    cp.addScaledVector(r, dr.x).addScaledVector(u, dr.y);
     this.camera.position.copy(cp); this.camera.lookAt(tgt);
-    this.camera.rotateZ(c.roll - (lx - nx) * 0.012 * ahead + Math.sin(this.t * 0.45) * 0.025 * (this.bob || 0));
+    this.camera.rotateZ(c.roll - (lx - nx) * 0.012 * ahead + Math.sin(this.t * 0.45) * 0.025 * (this.bob || 0) + dr.roll);
     this.camera.updateMatrixWorld();
     if (this.shot) this.shotCamera(view);
     // Shots leave from just below the view, wherever the camera is facing.

@@ -8,6 +8,7 @@ import { Pad, AIM_SPEED, ASSIST } from './pad.js';
 import { Adventure, secretsFound } from './adventure.js';
 import { SOFT } from './rules.js';
 import { reticleSVG } from './reticle.js';
+import { Indicators, edgeSpot, TOO_LATE } from './indicators.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,6 +29,9 @@ if (REC) { document.documentElement.classList.add('rec'); music.clock = () => RE
 const adv = new Adventure(world.renderer);
 const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); world.resize(r.width, r.height); adv.resize(r.width, r.height); }); ro.observe(cv);
 window.__app = { renderer: world.renderer, world, adv, charge(v) { charge = v; }, crescendo: () => crescendo() }; // crescendo() lets the trailer capture fire it on cue.
+
+// A device set to reduce motion gets no camera drift.
+world.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Missed targets waiting to sprout again (Verdant), gathered during the update and spawned after it.
 const sprouted = [];
@@ -579,6 +583,26 @@ function update(dt) {
   $('ret').style.setProperty('--b', ((1 - music.phase()) ** 4).toFixed(3));
 }
 
+// The arrows at the edge of the view (indicators.js). Drawn after the camera has moved, so they match this frame.
+const marks = new Indicators($('marks'));
+function drawMarks() {
+  if (state === 'pause') return;
+  if (state !== 'play') { marks.clear(); return; }
+  const list = [];
+  for (const t of targets) {
+    // Petals circle the guardian, which has its own arrow, and seeds are gifts rather than enemies.
+    if (t.dead || t.gone || t.hide || t.type === 'petal' || t.type === 'seed') continue;
+    const s = world.screen(t);
+    if (s.front && s.x > -s.r * 0.5 && s.x < world.W + s.r * 0.5 && s.y > -s.r * 0.5 && s.y < world.H + s.r * 0.5) continue;
+    // About to be gone, either past you or (from the walls) carried back by the ride, as in update().
+    const slide = t.basis.side * stage.bpm / 110 * 9;
+    if ((t.vz > 0 && (PASS_Z - t.z) / t.vz < TOO_LATE) || (slide > 0 && (45 - t.fz) / slide < TOO_LATE)) continue;
+    const p = world.inView(t);
+    list.push({ ...edgeSpot(p.x, p.y, p.z, world.W, world.H), danger: t.type === 'shard' || HURTS.includes(t.sig), near: Math.min(1, Math.max(0, 1 - (PASS_Z - t.z) / (PASS_Z - SPAWN_Z))), key: t });
+  }
+  marks.draw(list);
+}
+
 let last = performance.now() / 1000, t = 0, softIn = null;
 function frame() {
   const tp = performance.now() / 1000, dt = Math.min(0.05, tp - last); last = tp;
@@ -586,6 +610,7 @@ function frame() {
 }
 function step(dt, noRender = false) {
   if (adv.on) {
+    marks.clear();
     // Soft play runs its own island instead of the tunnel; the song keeps time underneath.
     if (state === 'play') {
       music.update(); t += dt;
@@ -608,6 +633,7 @@ function step(dt, noRender = false) {
     if (tour !== world.realmName) world.portalTo(tour, view);
   }
   world.frame(state === 'pause' ? 0 : dt, { phase: music.phase(), speed: stage.bpm / 110, targets, shots, now: music.now, pointer: ptr, flash, t, view, noRender, power: power > 0, steer: state === 'play' && !REC });
+  if (!noRender) drawMarks();
 }
 showReady();
 if (REC) {
