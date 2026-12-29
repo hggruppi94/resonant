@@ -1,0 +1,22 @@
+<!doctype html><html><body style="margin:0;background:#223">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+<script type="module">
+// Shows each code-built decoration on its own, in a row, so its shape can be checked without riding to it.
+// Open tools/debug/decor.html?forest (or ?frost, ?market, ?guardian) from the static server.
+import * as THREE from 'three';
+const which = location.search.slice(1) || 'forest';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1200, 500); document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#334'); const cam = new THREE.PerspectiveCamera(35, 1200 / 500, 0.1, 100);
+const mod = await import(`../../src/${which === 'guardian' ? 'built' : which}.js`);
+const set = mod[`_${which === 'guardian' ? 'built' : which === 'forest' ? 'lush' : which}Geo`]();
+const list = Object.entries(set);
+list.forEach(([k, g], i) => {
+  const geo = g.geo || g, box = new THREE.Box3().setFromBufferAttribute(geo.attributes.position), s = box.getSize(new THREE.Vector3());
+  const mat = g.map ? new THREE.MeshBasicMaterial({ map: g.map, side: THREE.DoubleSide }) : geo.attributes.color ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }) : new THREE.MeshNormalMaterial({ flatShading: true });
+  const m = new THREE.Mesh(geo, mat), k2 = 1.6 / Math.max(s.x, s.y, s.z);
+  m.scale.setScalar(k2); m.position.set((i - (list.length - 1) / 2) * 2.1 - (box.min.x + box.max.x) / 2 * k2, -(box.min.y + box.max.y) / 2 * k2, 0);
+  m.rotation.set(+(new URLSearchParams(location.hash.slice(1)).get('rx') || 0.25), +(new URLSearchParams(location.hash.slice(1)).get('ry') || 0.5), 0);
+  sc.add(m);
+});
+cam.position.set(0, 0, list.length * 1.25 + 2); r.render(sc, cam); window.__done = true;
+</script></body></html>

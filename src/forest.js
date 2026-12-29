@@ -3,6 +3,7 @@
 // light, never glowing lines or grids, because Hayden asked for each world to drop the technology look.
 import * as THREE from 'three';
 import { LO, L, rnd, tint, dummy, wrap, shafts, specks, moonlit, scenery, side, assemble } from './scenery.js';
+import { painted, at, strew } from './decor.js';
 
 const FLOOR = -16, CANOPY = 78;
 // Sunlight in the forest (Hayden: "add light from above, like it's a plant world"): a warm colour and how
@@ -116,6 +117,127 @@ const FALLBACK = {
   pitcher: () => new THREE.CylinderGeometry(0.3, 0.15, 1, 10, 1, true).translate(0, 0.5, 0),
   bud: () => new THREE.SphereGeometry(0.4, 10, 8).scale(1, 1.4, 1).translate(0, 0.5, 0),
 };
+
+// Rainforest decor (Hayden, Dec 29: "inspiration from decorative wreaths and lush botanical arrangements ...
+// a Rainforest Cafe atmosphere: dense greenery, tropical foliage, immersive jungle-inspired decor, an almost
+// whimsical rainforest"). Big wreaths of leaves and flowers the ride passes through, smaller ones hung on the
+// trunks, and tropical plants packed along the path: split-leaf monsteras, palms, bromeliads with red hearts,
+// giant hibiscus and vines hanging from the canopy. The colours are fixed, bright and a little storybook,
+// so the forest reads as lush and playful rather than only green.
+const GREENS = ['#1d6b2f', '#2f9142', '#46b552', '#6fd16a', '#2a8a6b', '#8fe06a'];
+const BLOOMS = ['#ff4f9a', '#ff8a2a', '#ffd23d', '#b067ff', '#ff3b5c', '#ffffff'];
+const sphere = new THREE.SphereGeometry(1, 10, 6);
+// A flat oval leaf, its length along x and its face towards +z.
+const leaf = (len, wid) => sphere.clone().scale(len, wid, 0.05 * wid);
+
+// A wreath one unit across, facing along the ride: two rings of overlapping leaves, eight little flowers
+// round it and clusters of berries, like a garden-shop wreath grown to the size of a gateway.
+function wreathGeo() {
+  const parts = [];
+  for (let layer = 0; layer < 2; layer++) {
+    const n = layer ? 30 : 36, r = layer ? 0.9 : 1;
+    for (let k = 0; k < n; k++) {
+      const a = (k + layer * 0.5) / n * Math.PI * 2, j = Math.sin(k * 12.9898) * 0.5;
+      parts.push([at(leaf(0.2, 0.08), Math.cos(a) * (r + j * 0.04), Math.sin(a) * (r + j * 0.04), layer * 0.04 + j * 0.03, 0, j * 0.6, a + Math.PI / 2 + j * 0.5), GREENS[(k + layer * 3) % GREENS.length]]);
+    }
+  }
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * Math.PI * 2 + 0.2, x = Math.cos(a) * 0.96, y = Math.sin(a) * 0.96, col = BLOOMS[k % 5];
+    for (let q = 0; q < 5; q++) { const b = q / 5 * Math.PI * 2; parts.push([at(leaf(0.075, 0.05), x + Math.cos(b) * 0.06, y + Math.sin(b) * 0.06, 0.1, 0, 0, b), col]); }
+    parts.push([at(sphere, x, y, 0.12, 0, 0, 0, 0.035), '#ffe36b', 1.2]);
+    const b = a + Math.PI / 8;
+    for (let q = 0; q < 3; q++) parts.push([at(sphere, Math.cos(b) * 0.98 + q * 0.03, Math.sin(b) * 0.98 - q * 0.02, 0.09, 0, 0, 0, 0.025), '#e0233b', 1.1]);
+  }
+  return painted(parts, [0.75, 0.5]);
+}
+
+// A split-leaf monstera: four big heart-shaped leaves with deep notches and holes, on stems from one root.
+function monsteraGeo() {
+  const sh = new THREE.Shape(), N = 48;
+  for (let k = 0; k <= N; k++) {
+    const t = k / N * Math.PI * 2, notch = Math.abs(Math.sin(t * 4.5)) > 0.93 && Math.abs(Math.cos(t)) < 0.85 ? 0.55 : 1;
+    const r = (0.5 + 0.12 * Math.cos(t)) * notch, x = Math.sin(t) * r, y = 0.5 - Math.cos(t) * r * 0.95 + (t > 2.9 && t < 3.4 ? -0.12 : 0);
+    k ? sh.lineTo(x, y) : sh.moveTo(x, y);
+  }
+  for (const sx of [-1, 1]) for (const [hx, hy] of [[0.22, 0.32], [0.28, 0.55], [0.2, 0.75]]) {
+    const h = new THREE.Path(); h.absellipse(sx * hx, hy, 0.035, 0.06, 0, Math.PI * 2, false, sx * 0.6); sh.holes.push(h);
+  }
+  const blade = new THREE.ShapeGeometry(sh, 4).translate(0, -0.08, 0), parts = [], up = new THREE.Vector3(0, 1, 0);
+  // Each leaf on its own stem, leaning out from the root and turned up to face the light.
+  [[0.3, 0.75, 0.35, '#1f7a34'], [1.9, 0.6, 0.6, '#2f9142'], [3.4, 0.7, 0.45, '#1d6b2f'], [4.9, 0.55, 0.75, '#3aa64a'], [2.6, 0.85, 0.2, '#46b552']].forEach(([ry, h, lean, col]) => {
+    const tip = new THREE.Vector3(Math.sin(ry) * Math.sin(lean) * h, Math.cos(lean) * h, Math.cos(ry) * Math.sin(lean) * h);
+    const stem = new THREE.CylinderGeometry(0.012, 0.018, h, 5).translate(0, h / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, tip.clone().normalize()));
+    parts.push([stem, '#3c7a2a']);
+    parts.push([blade.clone().scale(0.6, 0.6, 0.6).rotateX(-0.9 - lean * 0.5).rotateY(ry).translate(tip.x, tip.y, tip.z), col]);
+  });
+  return painted(parts, [0.7, 0.55]);
+}
+
+// A palm: a short ringed trunk and seven arching fronds of fine leaflets.
+function palmGeo() {
+  const parts = [[new THREE.CylinderGeometry(0.03, 0.05, 0.9, 7).translate(0, 0.45, 0), '#7a5a32']];
+  for (let k = 0; k < 6; k++) parts.push([at(new THREE.TorusGeometry(0.045 - k * 0.003, 0.008, 4, 10), 0, 0.12 + k * 0.14, 0, Math.PI / 2), '#5e4426']);
+  const leaflet = new THREE.PlaneGeometry(0.04, 0.26).translate(0, -0.13, 0);
+  for (let f = 0; f < 8; f++) {
+    const ry = f / 8 * Math.PI * 2;
+    for (let k = 1; k <= 13; k++) {
+      const u = k / 13, x = u * 0.85, y = 0.9 + 0.35 * u - 0.75 * u * u;
+      for (const s of [-1, 1]) parts.push([at(leaflet, 0, 0, 0, s * 1.1, 0, 0, 1, 1 - u * 0.55).translate(x, y, s * 0.01).applyMatrix4(new THREE.Matrix4().makeRotationY(ry)), GREENS[(f + k) % 4 + 1]]);
+    }
+  }
+  return painted(parts, [0.7, 0.55]);
+}
+
+// A bromeliad: a rosette of long strap leaves, green outside and fiery red in the middle, with a flower spike.
+function bromeliadGeo() {
+  const strap = new THREE.ConeGeometry(0.07, 0.7, 4).translate(0, 0.35, 0).scale(1.6, 1, 0.3), parts = [];
+  for (let k = 0; k < 14; k++) {
+    const inner = k >= 9, ry = k * 2.4, tilt = inner ? 0.35 : 0.8 + (k % 3) * 0.15;
+    parts.push([at(strap, 0, 0, 0, 0, 0, tilt, inner ? 0.7 : 1).applyMatrix4(new THREE.Matrix4().makeRotationY(ry)), inner ? (k % 2 ? '#ff3b5c' : '#ff4f9a') : GREENS[k % 4]]);
+  }
+  parts.push([at(new THREE.ConeGeometry(0.05, 0.4, 6).translate(0, 0.2, 0), 0, 0.15, 0), '#ffd23d', 1.15]);
+  return painted(parts, [0.7, 0.55]);
+}
+
+// A giant hibiscus on its stem: five wide petals in a cup, a long stamen and a few glossy leaves.
+function hibiscusGeo(petal) {
+  const parts = [[new THREE.CylinderGeometry(0.015, 0.02, 0.6, 5).translate(0, 0.3, 0), '#2f7a2a']];
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; parts.push([at(sphere, Math.cos(a) * 0.17, 0.66, Math.sin(a) * 0.17, 0, -a, 0.5, 0.2, 0.025, 0.15), petal, 1.05]); }
+  parts.push([at(sphere, 0, 0.64, 0, 0, 0, 0, 0.05), '#a3123a']);
+  parts.push([at(new THREE.CylinderGeometry(0.008, 0.008, 0.26, 4).translate(0, 0.13, 0), 0, 0.64, 0, 0, 0, 0.3), '#ffe36b', 1.2]);
+  parts.push([at(sphere, -0.08, 0.89, 0, 0, 0, 0, 0.025), '#ffd23d', 1.3]);
+  for (let k = 0; k < 3; k++) parts.push([at(leaf(0.16, 0.08), Math.cos(k * 2.1) * 0.12, 0.3 + k * 0.08, Math.sin(k * 2.1) * 0.12, 0.4, -k * 2.1, 0.5), GREENS[k + 1]]);
+  return painted(parts, [0.75, 0.5]);
+}
+
+// A vine hanging from the canopy: one unit long, downwards from its top, with heart leaves all the way down
+// and a flower at its tip.
+function vineGeo() {
+  const parts = [[new THREE.CylinderGeometry(0.004, 0.004, 1, 4).translate(0, -0.5, 0), '#3c6e2a']];
+  for (let k = 1; k < 26; k++) { const y = -k / 26, s = k % 2 ? 1 : -1; parts.push([at(leaf(0.03, 0.02), s * 0.022, y, 0, 0, k * 0.9, s * 0.6), GREENS[k % GREENS.length]]); }
+  for (let q = 0; q < 5; q++) { const b = q / 5 * Math.PI * 2; parts.push([at(leaf(0.022, 0.014), Math.cos(b) * 0.018, -1.01 + Math.sin(b) * 0.018, 0.005, 0, 0, b), BLOOMS[q % 2 ? 0 : 3], 1.05]); }
+  return painted(parts, [0.75, 0.5]);
+}
+
+let LUSH = null;
+const lushGeo = () => (LUSH ??= { wreath: wreathGeo(), monstera: monsteraGeo(), palm: palmGeo(), brom: bromeliadGeo(), pink: hibiscusGeo('#ff4f9a'), orange: hibiscusGeo('#ff7a2a'), vine: vineGeo() });
+// The whole lush layer for one realm. k scales the plants (the undergrowth is seen beetle-sized), and n
+// scales how many there are.
+function lush({ arches = 3, trunkWreaths = 12, k = 1, n = 1, near = 11, far = 45, canopy = CANOPY }) {
+  const G = lushGeo(), F = FLOOR, c = x => Math.max(1, Math.round(x * n));
+  const parts = [
+    strew(G.wreath, arches, () => ({ x: 0, y: F + 20, s: rnd(25, 30), ry: rnd(-0.15, 0.15), rz: rnd(0, 6.3), sway: 0.02 }), { side: THREE.DoubleSide }),
+    strew(G.monstera, c(24), i => ({ x: side(i) * rnd(near, far * 0.8), y: F, s: rnd(8, 13) * k, ry: rnd(0, 6.3), sway: 0.04 }), { side: THREE.DoubleSide }),
+    strew(G.palm, c(12), i => ({ x: side(i) * rnd(far * 0.55, far * 1.3), y: F, s: rnd(16, 24) * k, ry: rnd(0, 6.3), sway: 0.03 }), { side: THREE.DoubleSide }),
+    strew(G.brom, c(22), i => ({ x: side(i) * rnd(near - 2, far * 0.6), y: F, s: rnd(3.5, 6) * k, ry: rnd(0, 6.3) })),
+    strew(G.pink, c(10), i => ({ x: side(i) * rnd(near, far * 0.6), y: F, s: rnd(4, 6.5) * k, ry: rnd(0, 6.3), sway: 0.05 }), { side: THREE.DoubleSide }),
+    strew(G.orange, c(8), i => ({ x: side(i) * rnd(near, far * 0.6), y: F, s: rnd(4, 6.5) * k, ry: rnd(0, 6.3), sway: 0.05 }), { side: THREE.DoubleSide }),
+    strew(G.vine, c(26), i => ({ x: side(i) * rnd(6, far), y: canopy - rnd(4, 12), s: rnd(35, 62), ry: rnd(0, 6.3), sway: 0.03 }), { side: THREE.DoubleSide }),
+  ];
+  if (trunkWreaths) parts.push(strew(G.wreath, trunkWreaths, i => ({ x: side(i) * rnd(28, 44), y: F + rnd(8, 26), s: rnd(4.5, 7), ry: Math.PI / 2, rz: rnd(0, 6.3) }), { side: THREE.DoubleSide }));
+  return parts;
+}
+
 const sunOf = pal => tint(pal[3], new THREE.Color(SUN), 0.6);
 const plant = (world, key, n, color, place) => scenery(world, key, n, color, place, FALLBACK, FLOOR);
 
@@ -132,6 +254,7 @@ export const FOREST_REALMS = {
       plant(world, 'tree', 10, tint(pal[1], pal[3], 0.2), i => ({ x: side(i) * rnd(50, 110), s: rnd(60, 95), ry: rnd(0, 6.3) })),
       plant(world, 'fern', 30, tint(pal[1], pal[3], 0.3), i => ({ x: side(i) * rnd(14, 55), s: rnd(6, 12), ry: rnd(0, 6.3), sway: 0.06 })),
       plant(world, 'mushrooms', 18, tint(pal[2], pal[3], 0.3), i => ({ x: side(i) * rnd(15, 45), s: rnd(2.5, 5), ry: rnd(0, 6.3) })),
+      ...lush({ arches: 3, trunkWreaths: 12 }),
     ], { fog: 0.011, bend: 0.6, ...LEAF });
   },
 
@@ -146,6 +269,7 @@ export const FOREST_REALMS = {
       plant(world, 'pitcher', 10, tint(pal[2], pal[1], 0.3), i => ({ x: side(i) * rnd(20, 50), s: rnd(12, 20), ry: rnd(0, 6.3) })),
       plant(world, 'bud', 10, tint(pal[2], pal[3], 0.2), i => ({ x: side(i) * rnd(20, 55), s: rnd(10, 18), ry: rnd(0, 6.3), sway: 0.05 })),
       plant(world, 'mushrooms', 10, tint(pal[2], pal[3], 0.3), i => ({ x: side(i) * rnd(18, 50), s: rnd(8, 14), ry: rnd(0, 6.3) })),
+      ...lush({ arches: 2, trunkWreaths: 0, k: 3, n: 0.55, near: 16, far: 70, canopy: CANOPY + 20 }),
     ], { fog: 0.012, bend: 0.5, ...LEAF });
   },
 
@@ -158,6 +282,8 @@ export const FOREST_REALMS = {
       plant(world, 'tree', 12, tint(pal[1], pal[3], 0.2), i => ({ x: side(i) * rnd(70, 130), s: rnd(70, 100), ry: rnd(0, 6.3) })),
       plant(world, 'seedhead', 10, tint(pal[3], pal[2], 0.2), i => ({ x: side(i) * rnd(25, 60), s: rnd(10, 18), ry: rnd(0, 6.3), sway: 0.06 })),
       plant(world, 'bud', 8, tint(pal[2], pal[3], 0.2), i => ({ x: side(i) * rnd(22, 55), s: rnd(6, 10), ry: rnd(0, 6.3), sway: 0.06 })),
+      ...lush({ arches: 4, trunkWreaths: 10, n: 0.8, near: 18, far: 60 }),
     ], { fog: 0.008, bend: 0.3, ...LEAF });
   },
 };
+export { lushGeo as _lushGeo }; // for tools/debug/decor.html

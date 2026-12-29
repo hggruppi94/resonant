@@ -3,6 +3,7 @@
 // used, and the realm falls back to its built-in shapes, so the game works with or without the art.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { BUILT_GUARDIANS } from './built.js';
 
 export const ART = {}, WORLD_ART = {};
 const gltf = new GLTFLoader(), tex = new THREE.TextureLoader();
@@ -22,7 +23,9 @@ async function loadArt(base, name, into) {
       const g = await gltf.loadAsync(`${base}/${name}/${file}`);
       art.props[key] = normalise(g.scene);
     }
-    if (man.guardian) art.guardian = normalise((await gltf.loadAsync(`${base}/${name}/${man.guardian}`)).scene, true);
+    // A world whose guardian is built in code (built.js) skips its generated model, even if one is listed.
+    if (base === 'assets/worlds' && BUILT_GUARDIANS[name]) art.guardian = BUILT_GUARDIANS[name]();
+    else if (man.guardian) art.guardian = normalise((await gltf.loadAsync(`${base}/${name}/${man.guardian}`)).scene, true);
     into[name] = art;
   } catch (e) { console.warn(`No art for ${name} yet`, e); }
 }

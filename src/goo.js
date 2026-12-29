@@ -145,10 +145,21 @@ void main(){
   c *= .6 + .4 * dif;
   // Reflective: every surface mirrors the sky (its gradient and rainbow streamers), faintly where it faces
   // you and strongly towards its edges, like wet glossy goo.
+  // Hayden, Dec 29: more shine, iridescence and gloss, "reflective and visually dimensional". So the mirror
+  // is stronger (a faint reflection even face on, nearly a mirror at the edges) ...
   vec3 rf = skyAt(reflect(-v, n), time);
-  c = mix(c, rf, .35 * fr) + rf * fr * .08;
-  // Plastic: a hard, bright highlight on a soft glossy sheen, like a clear coat.
-  c += light * (pow(nh, 200.) * 3.5 + pow(nh, 30.) * .35 + pow(nh, 6.) * .08 + fr * .15);
+  c = mix(c, rf, .04 + .4 * fr) + rf * fr * .1;
+  // ... opal's play of colour: small patches of pure spectral colour, set deep in the surface, that change
+  // hue as you move past them (the hue turns with the view angle), the way a real opal flashes ...
+  vec3 cell = floor(vP * 2.6 + vec3(m * .4)); float ck = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+  float fleck = smoothstep(.55, .95, ck) * smoothstep(.2, .8, .5 + .5 * sin(dot(vP, vec3(3.1, 2.3, 2.7)) + ck * 6.3)) * fade;
+  c = mix(c, film(ck * 3. + ndv * 1.6 + time * .02) * 1.3, fleck * .85);
+  // ... a clear-coat rim whose colour slides round the rainbow towards the edge, like the film on a pearl ...
+  c = mix(c, film(ndv * 1.8 + vP.y * .05 + time * .03) * 1.2, fr * .45);
+  // ... and the plastic's hard highlight, now with a second, smaller glint from a light low on the other
+  // side and a broad soft window, so every round surface carries a few bright points of shine.
+  vec3 L2 = normalize(vec3(-.6, .25, .7)); float nh2 = max(dot(n, normalize(L2 + v)), 0.);
+  c += light * (pow(nh, 200.) * 3.5 + pow(nh, 30.) * .4 + pow(nh, 6.) * .08 + fr * .15) + light * (pow(nh2, 160.) * 1.8 + pow(nh2, 24.) * .12);
   c = mix(c, haze, clamp(1. - exp(-dist * hazeK * .45), 0., .35));
   // Translucent like clear plastic: you see through the middle of a surface facing you, while its edges
   // and highlights stay solid. clear is how see-through the middle gets (0 is opaque).
@@ -162,7 +173,7 @@ void main(){
 const shared = { time: { value: 0 }, pulse: { value: 0 } };
 export function tick(t, pulse) { shared.time.value = t; shared.pulse.value = pulse; }
 
-export function gooMaterial(pal, { wob = 0.08, wf = 7, sea = false, hazeK = 0.0045, transparent = false, pscale = 5, bump = 1.2, clear = sea ? 0 : 0.42 } = {}) {
+export function gooMaterial(pal, { wob = 0.08, wf = 7, sea = false, hazeK = 0.0045, transparent = false, pscale = 5, bump = 1.2, clear = sea ? 0 : 0.3 } = {}) {
   // See-through goo is drawn after the water and sky, so they show through it. It still writes depth,
   // so a structure hides what is behind its far side instead of flickering as the draw order changes.
   if (clear > 0) transparent = true;

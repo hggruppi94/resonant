@@ -205,6 +205,64 @@ function arches(pal, n, s = 32, per = 9) {
   } };
 }
 
+
+// Hayden, Dec 29: "explore a possible castle-inspired direction. Alternatively, incorporate crystalline
+// elements, diamonds, and icicles. The direction is not finalized." So both are sketched in, lightly: ice
+// castles stand on the far horizon (a keep and towers with pointed spires), while near the path the ice grows
+// into crystal clusters and cut diamonds, big diamonds turn slowly in the air, and beams of ice hung with
+// icicles cross the frozen lake. All of it is cut ice in the same material as the columns, so it belongs.
+const box = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); return g.translate(x, y, z); };
+// A cut diamond one unit tall: a pointed pavilion below the girdle, a crown and a flat table on top.
+const diamondGeo = () => cut([[0, 0], [0.55, 0.5], [0.62, 0.52], [0.82, 0.32], [0.84, 0]]);
+// A cluster of long six-sided crystals leaning out from one root, with two diamonds lying among them.
+function clusterGeo() {
+  const parts = [];
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, h = rnd(0.6, 1.2), r = rnd(0.07, 0.13); parts.push(cut([[0, r], [h * 0.82, r], [h, 0]], Math.cos(a) * 0.08, Math.sin(a) * 0.08, a, i ? rnd(0.25, 0.6) : 0)); }
+  parts.push(diamondGeo().scale(0.35, 0.35, 0.35).rotateZ(2.2).translate(0.35, 0.12, 0.1), diamondGeo().scale(0.25, 0.25, 0.25).rotateX(-2).translate(-0.3, 0.1, -0.2));
+  return mergeGeometries(parts);
+}
+// An ice castle, about a unit across: a tall keep, four corner towers with pointed spires, curtain walls with
+// battlements between them, and a diamond on the keep's spire.
+function castleGeo() {
+  const parts = [], spire = (x, z, r, h, top) => { parts.push(cut([[0, r], [h, r * 0.95], [h + 0.02, r * 1.2], [h + 0.06, r * 1.2], [h + 0.06, r], [h + r * 3.4, 0]], x, z)); if (top) parts.push(diamondGeo().scale(r * 0.8, r * 1.2, r * 0.8).translate(x, h + r * 3.3, z)); };
+  spire(0, 0, 0.13, 0.75, true);
+  for (const [x, z] of [[-0.42, -0.2], [0.42, -0.2], [-0.42, 0.2], [0.42, 0.2]]) spire(x, z, 0.07, 0.45);
+  for (const [x, z, w, d] of [[0, -0.2, 0.84, 0.05], [0, 0.2, 0.84, 0.05], [-0.42, 0, 0.05, 0.4], [0.42, 0, 0.05, 0.4]]) {
+    parts.push(box(w, 0.3, d, x, 0.15, z));
+    const n = Math.round(Math.max(w, d) / 0.07);
+    for (let k = 0; k < n; k++) { const u = (k + 0.5) / n - 0.5; if (k % 2) parts.push(box(w > d ? 0.035 : d * 1.2, 0.05, w > d ? d * 1.2 : 0.035, x + (w > d ? u * w : 0), 0.32, z + (w > d ? 0 : u * d))); }
+  }
+  spire(-0.2, 0.05, 0.05, 0.6); spire(0.22, -0.05, 0.05, 0.55);
+  return mergeGeometries(parts);
+}
+// A straight beam of ice hung with a fringe of icicles, one unit wide, to lay across the way.
+function fringeGeo() {
+  const parts = [box(1, 0.03, 0.035, 0, 0, 0)];
+  for (let k = 0; k < 34; k++) { const x = (k + rnd(0.2, 0.8)) / 34 - 0.5, len = rnd(0.03, 0.14) * (1 + Math.sin(k * 0.6) * 0.4); parts.push(cut([[0, 0.006], [-len, 0]], x, 0)); }
+  return mergeGeometries(parts);
+}
+// Cut-ice pieces spread along the ride in the columns' material. place(i) as in scenery.js, plus spin and bob.
+function iceScatter(geo, pal, n, place) {
+  const m = iceMesh(geo, pal, n, 0), z0 = rnd(0, L / n);
+  const items = Array.from({ length: n }, (_, i) => ({ z: LO + z0 + i * (L / n) + rnd(-5, 5), ph: rnd(0, 6.3), spin: 0, bob: 0, rx: 0, rz: 0, par: 1, ...place(i) }));
+  return { mesh: m, update(dt, c, off) {
+    m.material.uniforms.t.value = c.t;
+    items.forEach((p, i) => {
+      const z = wrap(p.z + off * p.par), [bx] = c.bend(z);
+      dummy.position.set(bx + p.x, p.y + Math.sin(c.t * 0.7 + p.ph) * p.bob, z); dummy.rotation.set(p.rx, p.ry + c.t * p.spin, p.rz);
+      dummy.scale.set(p.s * (p.w || 1), p.s, p.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+  } };
+}
+let FG = null;
+const frostGeo = () => (FG ??= { diamond: diamondGeo(), cluster: clusterGeo(), castle: castleGeo(), fringe: fringeGeo() });
+export { frostGeo as _frostGeo }; // for tools/debug/decor.html
+const castles = (pal, n, near, far) => iceScatter(frostGeo().castle.clone(), pal, n, i => ({ x: side(i) * rnd(near, far), y: FLOOR - 2, s: rnd(70, 110), ry: rnd(-0.4, 0.4), par: 0.35 }));
+const clusters = (pal, n, near, far, k = 1) => iceScatter(frostGeo().cluster.clone(), pal, n, i => ({ x: side(i) * rnd(near, far), y: FLOOR, s: rnd(5, 10) * k, ry: rnd(0, 6.3) }));
+const floaters = (pal, n, spread, y0, y1) => iceScatter(frostGeo().diamond.clone().translate(0, -0.42, 0), pal, n, i => ({ x: side(i) * rnd(6, spread), y: rnd(y0, y1), s: rnd(3, 6), ry: rnd(0, 6.3), rz: Math.PI, spin: rnd(0.2, 0.5) * side(i), bob: rnd(0.6, 1.4) }));
+const fringes = (pal, n, w, y) => iceScatter(frostGeo().fringe.clone(), pal, n, () => ({ x: 0, y, s: 40, w: w / 40, ry: rnd(-0.2, 0.2) }));
+
 const FALLBACK = {
   icespire: () => new THREE.ConeGeometry(0.25, 1, 6).translate(0, 0.5, 0),
   chandelier: () => new THREE.OctahedronGeometry(0.4).translate(0, 0.5, 0),
@@ -231,6 +289,7 @@ export const FROST_REALMS = {
       piece(world, 'chandelier', 7, tint(pal[3], pal[1], 0.3), () => ({ x: rnd(-8, 8), y: 22, s: rnd(8, 12), ry: rnd(0, 6.3), sway: 0.03 })),
       piece(world, 'icelantern', 16, tint(pal[3], pal[2], 0.2), i => ({ x: side(i) * rnd(16, 24), s: rnd(3, 5), ry: rnd(0, 6.3) })),
       piece(world, 'icespire', 12, tint(pal[1], pal[3], 0.4), i => ({ x: side(i) * rnd(45, 90), ...sunk(40, 70), ry: rnd(0, 6.3) })),
+      clusters(pal, 14, 11, 22), floaters(pal, 8, 22, 6, 26), castles(pal, 4, 120, 170),
     ], { fog: 0.01, bend: 0.4, ...ICE });
   },
 
@@ -242,6 +301,7 @@ export const FROST_REALMS = {
       piece(world, 'icespire', 18, tint(pal[1], pal[3], 0.4), i => ({ x: side(i) * rnd(40, 120), ...sunk(30, 80), ry: rnd(0, 6.3) })),
       piece(world, 'geode', 14, tint(pal[2], pal[3], 0.3), i => ({ x: side(i) * rnd(14, 50), s: rnd(3, 7), ry: rnd(0, 6.3) })),
       piece(world, 'snowflake', 10, tint(pal[3], pal[1], 0.2), i => ({ x: side(i) * rnd(25, 60), y: rnd(0, 30), s: rnd(6, 12), ry: rnd(0, 6.3), sway: 0.2 })),
+      castles(pal, 6, 110, 180), clusters(pal, 16, 12, 45, 1.3), floaters(pal, 10, 30, 4, 30), fringes(pal, 4, 70, 30),
     ], { fog: 0.006, bend: 0.3, ...ICE });
   },
 
@@ -253,6 +313,7 @@ export const FROST_REALMS = {
       columns(pal, 24, 30, 40, 110), arches(pal, 5, 36, 11),
       piece(world, 'iceharp', 8, tint(pal[3], pal[2], 0.25), i => ({ x: side(i) * rnd(22, 30), s: rnd(10, 14), ry: side(i) * Math.PI / 2 })),
       piece(world, 'icelantern', 12, tint(pal[3], pal[2], 0.2), i => ({ x: side(i) * rnd(14, 22), s: rnd(3, 5), ry: rnd(0, 6.3) })),
+      clusters(pal, 10, 12, 26), floaters(pal, 6, 24, 10, 34), castles(pal, 4, 130, 180),
     ], { fog: 0.008, bend: 0.2, ...ICE });
   },
 };

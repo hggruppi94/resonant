@@ -4,6 +4,7 @@
 // screens, because Hayden asked for each world to drop the shared technology look.
 import * as THREE from 'three';
 import { LO, L, rnd, tint, dummy, wrap, moonlit, scenery, side, assemble, LITE } from './scenery.js';
+import { painted, at, strew, swag } from './decor.js';
 
 const FLOOR = -16;
 const WARM = new THREE.Color('#ffb46b');
@@ -183,6 +184,79 @@ function houses(pal, n, near = 30, far = 44) {
 
 // The market's smaller things, from the world's generated props (or these code shapes until they load): a
 // paper parasol, a lantern post, a lantern boat, a food cart, a stack of steamer baskets and a paper lantern.
+
+// Hayden, Dec 29: the world of lights and zen, "a distinctive fusion of Asian and Mexican visual
+// influences", pink as a noticeable colour, "backyard BBQ string lights, warm outdoor gathering spaces, and
+// charming Mexican household decor", eclectic and inviting rather than themed. So the market gains: bistro
+// string lights of warm and pink globes zigzagging overhead, rows of cut-paper banners whose bright
+// colours glow with the lamps behind them, pink stucco moon gates with blue-and-white tiles round the
+// opening under a little upturned roof, painted pots of agave, succulents and tidy cloud-pruned pines, and
+// stone garden lanterns. Each kind is one painted mesh, so all of it costs a handful of draw calls.
+const PINK = '#ff5fa8', PAPER = ['#ff4f9a', '#2ed3c6', '#ff9a2e', '#ffd23f', '#9b5cff', '#5ad16a'];
+// Bistro lights: round bulbs on a dark cord, mostly warm white with every third one pink.
+const bulbs = () => swag(14, 0.07, '#2a1a22', (u, k) => [[new THREE.SphereGeometry(0.011, 8, 6).translate(0, -0.016, 0), k % 3 === 1 ? PINK : '#ffd9a0', 1.6], [new THREE.CylinderGeometry(0.004, 0.004, 0.01, 5).translate(0, -0.005, 0), '#3a2a2a']]);
+// Cut-paper banners: a row of small flags, each with a scalloped hem and a few holes punched out of it.
+function paperFlag(col) {
+  const sh = new THREE.Shape(), w = 0.034, h = 0.046;
+  sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w / 2, -h);
+  for (let k = 4; k >= 0; k--) sh.lineTo(-w / 2 + (k / 4) * w, -h - (k % 2 ? 0.006 : 0));
+  sh.lineTo(-w / 2, 0);
+  [[0, -0.016, 0.006], [-0.009, -0.03, 0.004], [0.009, -0.03, 0.004]].forEach(([x, y, r]) => { const hole = new THREE.Path(); hole.absarc(x, y, r, 0, Math.PI * 2, true); sh.holes.push(hole); });
+  return [new THREE.ShapeGeometry(sh), col, 1.05];
+}
+const banners = () => swag(16, 0.05, '#f4e6d0', (u, k) => [paperFlag(PAPER[k % PAPER.length])]);
+// A moon gate, about one unit tall: a pink stucco wall with a round opening, a ring of blue and white tiles
+// round it, a teal tiled roof whose ends curl up, and a lamp hung in the opening.
+function moonGateGeo() {
+  const wall = new THREE.Shape(); wall.moveTo(-0.6, 0); wall.lineTo(0.6, 0); wall.lineTo(0.6, 0.9); wall.lineTo(-0.6, 0.9); wall.lineTo(-0.6, 0);
+  const hole = new THREE.Path(); hole.absarc(0, 0.43, 0.33, 0, Math.PI * 2, true); wall.holes.push(hole);
+  const parts = [[new THREE.ExtrudeGeometry(wall, { depth: 0.1, bevelEnabled: false, curveSegments: 32 }).translate(0, 0, -0.05), '#f08bb6']];
+  for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; parts.push([at(new THREE.BoxGeometry(0.07, 0.07, 0.11), Math.cos(a) * 0.37, 0.43 + Math.sin(a) * 0.37, 0, 0, 0, a + Math.PI / 4), k % 2 ? '#f6f1e6' : '#2456b8']); }
+  parts.push([new THREE.BoxGeometry(1.3, 0.04, 0.2).translate(0, 0.92, 0), '#f6f1e6']);
+  // The roof: a low tiled ridge whose two ends sweep upwards.
+  parts.push([new THREE.CylinderGeometry(0.1, 0.1, 1.3, 4, 1).rotateZ(Math.PI / 2).rotateX(Math.PI / 4).scale(1, 0.6, 1.6).translate(0, 1.0, 0), '#1f9e94']);
+  for (const s of [-1, 1]) parts.push([at(new THREE.ConeGeometry(0.06, 0.22, 4), s * 0.7, 1.05, 0, 0, 0, -s * 1.0), '#1f9e94']);
+  parts.push([new THREE.BoxGeometry(1.36, 0.03, 0.3).translate(0, 0.95, 0), '#147a72']);
+  parts.push([new THREE.CylinderGeometry(0.002, 0.002, 0.14, 4).translate(0, 0.69, 0), '#3a2a2a'], [new THREE.SphereGeometry(0.06, 12, 8).scale(1, 1.25, 1).translate(0, 0.58, 0), '#ff6fae', 1.5]);
+  return painted(parts, [0.6, 0.5]);
+}
+// A painted pot, blue and white bands on cream like hand-painted ware, holding one of three plants.
+function potGeo(kind) {
+  const prof = [[0, 0], [0.16, 0], [0.2, 0.06], [0.22, 0.2], [0.18, 0.3], [0.2, 0.34], [0.18, 0.36]].map(([x, y]) => new THREE.Vector2(x, y));
+  const parts = [[new THREE.LatheGeometry(prof, 14), '#f3e8d2'], [new THREE.CylinderGeometry(0.222, 0.21, 0.05, 14).translate(0, 0.17, 0), '#2456b8'], [new THREE.CylinderGeometry(0.205, 0.2, 0.025, 14).translate(0, 0.08, 0), '#ff9a2e']];
+  if (kind === 0) for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2, lean = 0.3 + (i % 3) * 0.2; parts.push([at(new THREE.ConeGeometry(0.035, 0.5, 4), Math.cos(a) * 0.06, 0.55, Math.sin(a) * 0.06, 0, -a, 0).rotateZ(0).applyMatrix4(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), lean)).translate(0, -0.05, 0), '#4f9a74']); }
+  else if (kind === 1) { [[0, 0.42, 0, 0.13, '#7fbf8e'], [0.1, 0.4, 0.06, 0.08, '#b48fd0'], [-0.1, 0.4, -0.04, 0.09, '#9ccf7a'], [0.02, 0.4, -0.12, 0.07, PINK]].forEach(([x, y, z, r, c]) => { for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; parts.push([at(new THREE.SphereGeometry(r * 0.5, 6, 4).scale(1, 0.45, 0.6), x + Math.cos(a) * r * 0.55, y, z + Math.sin(a) * r * 0.55, 0, -a, 0.5), c]); } parts.push([new THREE.SphereGeometry(r * 0.35, 6, 4).translate(x, y + 0.02, z), c]); }); }
+  else { parts.push([new THREE.CylinderGeometry(0.025, 0.04, 0.7, 6).applyMatrix4(new THREE.Matrix4().makeRotationZ(0.25)).translate(-0.06, 0.65, 0), '#6b4a36']); [[0.05, 0.9, 0, 0.22], [-0.18, 0.75, 0.05, 0.17], [0.12, 0.62, -0.05, 0.14], [-0.12, 1.02, 0, 0.13]].forEach(([x, y, z, r]) => parts.push([new THREE.SphereGeometry(r, 10, 6).scale(1, 0.42, 0.85).translate(x, y, z), '#3f8a5a'])); }
+  return painted(parts, [0.6, 0.5]);
+}
+// A stone garden lantern: a footing, a post, a lit fire box with windows, a wide cap and a knob on top.
+function stoneLanternGeo() {
+  const st = '#9a8f88', parts = [[new THREE.CylinderGeometry(0.22, 0.26, 0.1, 6).translate(0, 0.05, 0), st], [new THREE.CylinderGeometry(0.08, 0.1, 0.45, 8).translate(0, 0.32, 0), st], [new THREE.CylinderGeometry(0.2, 0.17, 0.07, 6).translate(0, 0.58, 0), st]];
+  parts.push([new THREE.BoxGeometry(0.22, 0.2, 0.22).translate(0, 0.71, 0), '#ffcf7a', 1.6]);
+  for (const [x, z] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]]) parts.push([new THREE.BoxGeometry(0.04, 0.22, 0.04).translate(x, 0.71, z), st]);
+  parts.push([new THREE.ConeGeometry(0.34, 0.2, 6).translate(0, 0.92, 0), st], [new THREE.SphereGeometry(0.05, 8, 6).translate(0, 1.04, 0), st]);
+  return painted(parts, [0.6, 0.5]);
+}
+let NG = null;
+const neonGeo = () => (NG ??= { bulbs: bulbs(), banners: banners(), gate: moonGateGeo(), agave: potGeo(0), succulents: potGeo(1), pine: potGeo(2), lantern: stoneLanternGeo() });
+export { neonGeo as _marketGeo }; // for tools/debug/decor.html
+// The lights and banners cross the way in a zigzag at a little above head height; gates, pots and lanterns
+// line the sides. o tunes counts and distances per realm.
+function fiesta({ lights = 10, flags = 6, span = 40, high = 13, gates = 6, gateX = [24, 30], pots = 24, potX = [11, 16], lanterns = 10, lanternX = [18, 24], across = 0 } = {}) {
+  const g = neonGeo(), DS = { side: THREE.DoubleSide };
+  const pot = (geo, n) => strew(geo, n, i => ({ x: side(i) * rnd(...potX), y: FLOOR, s: rnd(2.6, 4), ry: rnd(0, 6.3) }));
+  const list = [
+    strew(g.bulbs, lights, i => ({ x: rnd(-3, 3), y: FLOOR + high + rnd(-1, 2), s: span * rnd(0.9, 1.2), ry: side(i) * rnd(0.25, 0.6), sway: 0.02 })),
+    strew(g.banners, flags, i => ({ x: rnd(-3, 3), y: FLOOR + high + rnd(2, 5), s: span * rnd(0.9, 1.1), ry: side(i) * rnd(0.1, 0.3), sway: 0.04 }), DS),
+    strew(g.gate, gates, i => ({ x: side(i) * rnd(...gateX), y: FLOOR, s: rnd(13, 17), ry: side(i) * Math.PI / 2 })),
+    pot(g.agave, Math.round(pots / 3)), pot(g.succulents, Math.round(pots / 3)), pot(g.pine, Math.round(pots / 3)),
+    strew(g.lantern, lanterns, i => ({ x: side(i) * rnd(...lanternX), y: FLOOR, s: rnd(3.5, 5), ry: rnd(0, 6.3) })),
+  ];
+  // A few gates stand right across the way, so the ride passes through the round opening.
+  if (across) list.push(strew(g.gate, across, () => ({ x: 0, y: FLOOR - 4, s: 46, ry: 0 })));
+  return list;
+}
+
 const FALLBACK = {
   parasol: () => new THREE.ConeGeometry(0.6, 0.25, 10, 1, true).translate(0, 0.9, 0),
   lanternpost: () => new THREE.CylinderGeometry(0.04, 0.05, 1, 6).translate(0, 0.5, 0),
@@ -204,7 +278,7 @@ export const MARKET_REALMS = {
       piece(world, 'foodcart', 8, tint(pal[3], WARM, 0.4), i => ({ x: side(i) * rnd(23, 28), s: rnd(6, 8), ry: side(i) * Math.PI / 2 })),
       piece(world, 'steamer', 10, tint(pal[3], WARM, 0.5), i => ({ x: side(i) * rnd(12.5, 13.5), y: FLOOR + 3.2, s: rnd(1.6, 2.4), ry: rnd(0, 6.3) })),
       piece(world, 'parasol', 14, tint(pal[1], pal[2], 0.3), i => ({ x: side(i) * rnd(21, 26), y: FLOOR + 3, s: rnd(5, 7), ry: rnd(0, 6.3), sway: 0.08 })),
-      houses(pal, 16, 34, 48),
+      houses(pal, 16, 34, 48), ...fiesta(),
     ], { fog: 0.011, bend: 0.4, ...WET });
   },
 
@@ -215,6 +289,7 @@ export const MARKET_REALMS = {
       rainSky(pal), wetFloor(pal, true), houses(pal, 24, 42, 58), bridges(pal, 5), lanternStrings(pal, 7, 60, 12, 20),
       piece(world, 'lanternboat', 12, tint(pal[0], WARM, 0.4), i => ({ x: side(i) * rnd(16, 24), y: FLOOR + 0.2, s: rnd(8, 11), ry: rnd(-0.2, 0.2), sway: 0.05 })),
       piece(world, 'lanternpost', 16, tint(pal[0], pal[3], 0.4), i => ({ x: side(i) * rnd(30, 34), s: 9, ry: 0 })),
+      ...fiesta({ lights: 8, flags: 5, span: 64, high: 18, gates: 8, gateX: [36, 40], pots: 12, potX: [30, 36], lanterns: 8, lanternX: [26, 30], across: 2 }),
     ], { fog: 0.009, bend: 0.3, ...WET });
   },
 
@@ -224,6 +299,7 @@ export const MARKET_REALMS = {
     return assemble([
       rainSky(pal), wetFloor(pal), stalls(pal, 16, 34, 40), lanternStrings(pal, 8, 80, 14, 24), skyLanterns(pal, LITE ? 20 : 40), steam(pal, 30, 36),
       piece(world, 'paperlantern', 10, tint(WARM, pal[1], 0.3), i => ({ x: side(i) * rnd(30, 60), y: rnd(4, 30), s: rnd(4, 7), ry: rnd(0, 6.3), sway: 0.1 })),
+      ...fiesta({ lights: 14, flags: 9, span: 58, high: 18, gates: 10, gateX: [26, 32], pots: 18, potX: [20, 28], lanterns: 12, lanternX: [16, 22] }),
     ], { fog: 0.007, bend: 0.15, ...WET });
   },
 };
